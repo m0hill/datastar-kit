@@ -32,11 +32,9 @@ export type {
   DatastarStyleValue,
   DatastarTextExpression,
   DatastarTextValue,
-  DatastarTruthyExpression,
-  SignalFilter,
-  SignalFilterPaths
+  DatastarTruthyExpression
 } from "./attribute-types.js"
-export type { SignalPath } from "./signal-filter.js"
+export type { SignalFilter, SignalFilterPaths, SignalPath } from "./signal-filter.js"
 
 export { preserve } from "./attributes.js"
 

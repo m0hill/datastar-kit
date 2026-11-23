@@ -1,11 +1,23 @@
 import { read as core, type AnyState, type SignalState } from "datastar-kit"
 import { Data, Effect, Schema, SchemaIssue } from "effect"
-import { HttpServerRequest, type HttpServerError } from "effect/http"
+import {
+  HttpServerRequest,
+  HttpServerRespondable,
+  HttpServerResponse,
+  type HttpServerError
+} from "effect/http"
 
-/** Error when the request's Datastar signals are not JSON, or not a JSON object. */
+/**
+ * Error when the request's Datastar signals are not JSON, or not a JSON object. A route that
+ * leaves it unhandled answers `400`, as Effect does for a `SchemaError`.
+ */
 export class SignalReadError extends Data.TaggedError("SignalReadError")<{
   readonly cause: core.SignalParseError | core.SignalShapeError
-}> {}
+}> {
+  [HttpServerRespondable.symbol]() {
+    return Effect.succeed(HttpServerResponse.empty({ status: 400 }))
+  }
+}
 
 /**
  * Reads the current request's Datastar signals. The body is read through Effect, so other
@@ -34,7 +46,8 @@ export const signals: Effect.Effect<
 /**
  * Reads the signals of one `state(...)` from the current request and decodes them with an Effect
  * schema. The schema describes the state's own fields, so issue paths line up with its keys, and
- * every field it reads must be a field of the state.
+ * every top-level field it reads must be a field of the state that the browser sends, so not
+ * one starting with `_`.
  *
  * @param state State whose signals to decode.
  * @param schema Effect schema for the state's fields. Decoding reports every issue.

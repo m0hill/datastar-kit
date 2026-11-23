@@ -83,7 +83,7 @@ export interface State<T extends SignalState, Name extends string = string> {
    * Returns this state with other starting values, for `data-signals` on a page whose first
    * render depends on backend data: `data-signals={profile.from({ name: user.name })}`.
    */
-  from(values: StatePatch<T>): AnyState
+  from(values: StatePatch<T>): State<T, Name>
 }
 
 /** Any `state(...)` helper, whatever its fields. `data-signals` and the request readers take it. */
@@ -117,7 +117,6 @@ export const initialSignals = (value: unknown): SignalState | undefined => {
   return initial
 }
 
-// Walking a JSON tree requires telling objects apart from primitives and arrays.
 const isSignalObject = (value: SignalValue): value is SignalState =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
@@ -158,6 +157,37 @@ const buildRefs = (value: SignalState, prefix = ""): SignalRefTree =>
     })
   )
 
+const buildState = <T extends SignalState, Name extends string>(
+  name: Name,
+  initial: T
+): State<T, Name> => {
+  // SAFETY: buildRefs mirrors the defaults tree with a Signal per leaf and a subtree per object.
+  const refs = buildRefs(initial, name) as StateSignalRefs<T, Name>
+  const initialWith = (values: StatePatch<T> | undefined): SignalState =>
+    values === undefined
+      ? structuredClone(initial)
+      : // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for
+        // a generic mapped type.
+        mergeSignalState(initial, values as SignalState)
+
+  return {
+    name,
+    [stateDefaults]: initial,
+    refs,
+    patch(values) {
+      // SAFETY: as in initialWith(), StatePatch values are always SignalValues or null.
+      return { [name]: structuredClone(values as SignalState) }
+    },
+    from(values) {
+      // SAFETY: a StatePatch<T> only holds T's keys with T's value types, so merging it keeps T.
+      return buildState(name, initialWith(values) as T)
+    },
+    reset(overrides) {
+      return { [name]: initialWith(overrides) }
+    }
+  }
+}
+
 /**
  * Creates a typed helper for one named piece of signal state.
  *
@@ -193,29 +223,5 @@ export const state = <T extends SignalState, const Name extends string>(
 ): State<WidenSignalObject<T>, Name> => {
   assertStateKey(name)
   // SAFETY: WidenSignalObject<T> only widens literal types, so the cloned defaults still match it.
-  const initial = structuredClone(defaults) as WidenSignalObject<T>
-  // SAFETY: buildRefs mirrors the defaults tree with a Signal per leaf and a subtree per object.
-  const refs = buildRefs(initial, name) as StateSignalRefs<WidenSignalObject<T>, Name>
-  const initialWith = (values: StatePatch<WidenSignalObject<T>> | undefined): SignalState =>
-    values === undefined
-      ? structuredClone(initial)
-      : // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for
-        // a generic mapped type.
-        mergeSignalState(initial, values as SignalState)
-
-  return {
-    name,
-    [stateDefaults]: initial,
-    refs,
-    patch(values) {
-      // SAFETY: as in initialWith(), StatePatch values are always SignalValues or null.
-      return { [name]: structuredClone(values as SignalState) }
-    },
-    from(values) {
-      return { name, [stateDefaults]: initialWith(values) }
-    },
-    reset(overrides) {
-      return { [name]: initialWith(overrides) }
-    }
-  }
+  return buildState(name, structuredClone(defaults) as WidenSignalObject<T>)
 }

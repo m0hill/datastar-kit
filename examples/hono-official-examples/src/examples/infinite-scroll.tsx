@@ -72,11 +72,7 @@ example.get("/", () =>
         id="demo"
         class="stack"
         data-signals={scrollState}
-        data-init={get("/examples/infinite_scroll/initial", {
-          payload: {
-            [scrollState.name]: { limit: js`Math.ceil(window.innerHeight / 44) + 4` }
-          }
-        })}
+        data-init={js`${scrollState.refs.limit} = Math.ceil(window.innerHeight / 44) + 4; ${get("/examples/infinite_scroll/initial")}`}
       >
         <table>
           <caption>Agents</caption>

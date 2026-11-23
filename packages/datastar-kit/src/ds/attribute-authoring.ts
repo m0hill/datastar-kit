@@ -7,11 +7,10 @@ import {
   takesSignalName,
   type ResolvedDatastarAttribute
 } from "./attribute-metadata.js"
-import type { SignalFilter } from "./attribute-types.js"
 import { isExpr, toJs } from "./expression.js"
 import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
 import { isDatastarModifiedValue, mod } from "./modifiers.js"
-import { resolveSignalFilter } from "./signal-filter.js"
+import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import { Signal } from "./signals.js"
 import { initialSignals } from "./state.js"
 
@@ -23,7 +22,6 @@ export type NormalizedDatastarAttribute = {
   readonly value: unknown
 }
 
-// Filter attributes also take booleans, strings, and expressions; only a plain object is a filter.
 const isSignalFilter = (value: unknown): value is SignalFilter =>
   typeof value === "object" && value !== null && !isExpr(value) && !Array.isArray(value)
 

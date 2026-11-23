@@ -31,5 +31,6 @@ Run commands from the repository root. Node, Bun, and Deno examples usually serv
 | `examples/worker-do-hono-live-todos` | Durable Object-owned SQLite persistence and live fan-out.                                  | `pnpm run dev:worker-do-hono-live-todos` |
 | `examples/elysia-layout`             | Bun/Elysia app structure, shared shell, named slots, and targeted `#project-list` patches. | `pnpm run dev:elysia-layout`             |
 | `examples/deno-search-list`          | `Deno.serve(...)`, `@std/http` routing, search patches, and appended list items.           | `pnpm run dev:deno-search-list`          |
+| `examples/effect-helpdesk`           | Effect services, typed errors, schema decoding, and a `Stream`-backed live view.           | `pnpm run dev:effect-helpdesk`           |
 
 Related: [Actions and responses](actions-and-responses.md), [Realtime](realtime.md), [Testing](testing.md).

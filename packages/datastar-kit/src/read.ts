@@ -89,27 +89,31 @@ export async function signals(request: Request): Promise<SignalState> {
   return parseSignals({ method: request.method, url: request.url, body })
 }
 
-/** What a reader's `schema` parameter shows when the schema names fields the state lacks. */
-export interface SchemaFieldsNotInState<Fields> {
-  readonly fieldsNotInState: Fields
+/** What a reader's `schema` parameter shows when the schema reads fields the browser never sends. */
+export interface SchemaFieldsNotSent<Fields> {
+  readonly fieldsNotSent: Fields
 }
 
+// Datastar leaves signals whose name starts with "_" out of requests.
+type SentFields<T extends SignalState> = Exclude<keyof T, `_${string}`>
+
 /**
- * Accepts a schema only when every field it reads is a field of the state, so a misspelled
- * schema key is a type error instead of a validation that can never pass.
+ * Accepts a schema only when every top-level field it reads is one the browser sends: a field of
+ * the state whose name does not start with `_`. A misspelled or local top-level key is a type
+ * error instead of a validation that can never pass.
  */
 export type SchemaFieldCheck<T extends SignalState, Input> = [
-  Exclude<keyof Input, keyof T>
+  Exclude<keyof Input, SentFields<T>>
 ] extends [never]
   ? unknown
-  : SchemaFieldsNotInState<Exclude<keyof Input, keyof T>>
+  : SchemaFieldsNotSent<Exclude<keyof Input, SentFields<T>>>
 
 /**
  * Decodes the signals of one `state(...)` from a request and validates them with any Standard
  * Schema validator. The schema describes the state's own fields, and issue paths are relative to
  * the state, so they line up with its keys. When the request sent none of the state's signals,
- * the schema receives `undefined` and reports that as an issue. Every field the schema reads
- * must be a field of the state.
+ * the schema receives `undefined` and reports that as an issue. Every top-level field the
+ * schema reads must be a field of the state that the browser sends, so not one starting with `_`.
  *
  * @param request Native request received by a Datastar action handler.
  * @param state State whose signals to validate.

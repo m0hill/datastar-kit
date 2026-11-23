@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { SignalNameError, state } from "../src/ds/index.js"
+import * as reply from "../src/reply.js"
 
 if (false) {
   const form = state("form", { name: "", subscribed: false, errors: { name: "", email: "" } })
+  // @ts-expect-error A state is not a signal payload; send form.patch(...) or form.reset(...).
+  reply.signals(form)
+  // @ts-expect-error Neither is a state with other starting values.
+  reply.signals(form.from({ name: "Ada" }))
   // @ts-expect-error Unknown top-level signal key.
   form.patch({ missing: "" })
   // @ts-expect-error Unknown nested signal key.

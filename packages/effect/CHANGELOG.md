@@ -4,8 +4,10 @@
 
 ### Changed
 
+- **Breaking:** requires datastar-kit 0.9.0 or newer, which names every `state(...)`.
 - **Breaking:** `read.decode(state, schema)` now takes the `state(...)` to read and decodes only that state's signals, matching datastar-kit's named state. The schema describes the state's own fields.
-- **Breaking:** the schema passed to `read.decode` may only read fields the state has. A schema key the state lacks, such as a misspelling, is now a type error.
+- **Breaking:** the schema passed to `read.decode` may only read top-level fields the browser sends: the state's fields, minus the ones starting with `_`. A top-level schema key outside those, such as a misspelling, is now a type error.
+- A route that leaves `SignalReadError` unhandled now answers `400` instead of `500`, as Effect does for a `SchemaError`. Catch either one only to show something on the page.
 
 ## 0.1.0 - 2026-11-21
 

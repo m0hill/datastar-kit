@@ -238,6 +238,22 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(text("#filtered")).toBe('{"counter":1}')
   })
 
+  it("filters signals with a state and a ref in data-json-signals", async () => {
+    const shown = state("shown", { a: 1, hidden: 2 })
+    const shownOther = state("shownOther", { a: 3 })
+
+    await mount(
+      <main data-signals={[shown, shownOther]}>
+        <pre
+          id="filtered-state"
+          data-json-signals={mod({ include: shown, exclude: shown.refs.hidden }, { terse: true })}
+        />
+      </main>
+    )
+
+    expect(text("#filtered-state")).toBe('{"shown":{"a":1}}')
+  })
+
   it("reacts to signal patches matching data-on-signal-patch-filter", async () => {
     const watched = signal<number, "watched">("watched")
     const changes = local<number>("changes")

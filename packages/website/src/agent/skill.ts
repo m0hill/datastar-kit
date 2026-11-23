@@ -95,11 +95,13 @@ const Signup = () => (
 - \`signup.refs.email\` is the typed ref for attributes and \`js\` templates.
 - Never write a state's signal names by hand (\`event.signals({ email: "" })\`,
   \`"$email"\`, a filter regex). A hand-written name silently misses the state.
-- Signal filters take refs and states, not regexes:
+- Signal filters take refs and states:
   \`filterSignals: { include: [signup.refs.email] }\`, \`{ include: signup }\`.
-  Each selects its own path and everything below it.
-- The schema you pass to \`read.validate\` may only read fields the state has; a
-  misspelled schema key is a type error.
+  Each selects its own path and everything below it. Use a regex only for a
+  pattern no list of refs can express, such as every underscore signal.
+- The schema you pass to \`read.validate\` may only read fields the browser sends:
+  the state's fields, minus the ones starting with \`_\`. A misspelled or local
+  top-level schema key is a type error. Nested keys are not checked.
 - Field types come from the defaults. When a default cannot show the type, such as
   an empty array, pass the fields and the name as type arguments:
   \`state<{ tags: string[] }, "filters">("filters", { tags: [] })\`.

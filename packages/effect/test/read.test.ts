@@ -79,6 +79,21 @@ describe("read.decode", () => {
     }
   )
 
+  it("answers 400 when a route leaves SignalReadError and SchemaError unhandled", async () => {
+    const handler = serve(
+      HttpRouter.add(
+        "POST",
+        "/signup",
+        Effect.map(read.decode(signup, Signup), () => HttpServerResponse.empty())
+      )
+    )
+    const post = (body: string) =>
+      handler(new Request("http://localhost/signup", { method: "POST", body }))
+
+    expect((await post("not json")).status).toBe(400)
+    expect((await post(JSON.stringify({ signup: { email: "nope" } }))).status).toBe(400)
+  })
+
   it("reads a body that something else already read", async () => {
     const handler = serve(
       HttpRouter.add(

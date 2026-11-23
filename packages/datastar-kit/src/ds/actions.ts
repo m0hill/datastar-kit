@@ -1,6 +1,5 @@
 import { raw, toJs, type DatastarFunction, type Expr, type ExprInput } from "./expression.js"
-import type { SignalFilter } from "./attribute-types.js"
-import { resolveSignalFilter } from "./signal-filter.js"
+import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import type { SignalStateInput } from "./signals.js"
 
 /**
@@ -85,12 +84,13 @@ const fetchAction = (
   url: ExprInput<string>,
   options: FetchActionOptions = {}
 ): Expr<void> => {
+  const rendered =
+    options.filterSignals === undefined
+      ? options
+      : { ...options, filterSignals: resolveSignalFilter(options.filterSignals) }
   const entries = fetchOptionKeys
-    .filter((key) => options[key] !== undefined)
-    .map(
-      (key) =>
-        `${key}: ${toJs(key === "filterSignals" && options.filterSignals !== undefined ? resolveSignalFilter(options.filterSignals) : options[key])}`
-    )
+    .filter((key) => rendered[key] !== undefined)
+    .map((key) => `${key}: ${toJs(rendered[key])}`)
   const args = entries.length === 0 ? toJs(url) : `${toJs(url)}, {${entries.join(", ")}}`
   return raw(`@${method}(${args})`)
 }

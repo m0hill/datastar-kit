@@ -8,6 +8,7 @@ import {
   queryUrl,
   setAll,
   signal,
+  state,
   toggleAll,
   type DatastarFunction
 } from "../../src/ds/index.js"
@@ -93,6 +94,24 @@ describe("Datastar actions built by ds helpers", () => {
     await expect.poll(() => inspectedJson("body")).toEqual({ count: 4, note: "hi" })
   })
 
+  it("sends only the signals of the state a filter names", async () => {
+    const sent = state("sent", { a: 1, nested: { b: 2 } })
+    const sentOther = state("sentOther", { a: 3 })
+
+    await mount(
+      <main data-signals={[sent, sentOther]}>
+        <button
+          id="filtered-state"
+          type="button"
+          data-on:click={post("/fixtures/inspect", { filterSignals: { include: sent } })}
+        />
+      </main>
+    )
+
+    query("#filtered-state").click()
+    await expect.poll(() => inspectedJson("body")).toEqual({ sent: { a: 1, nested: { b: 2 } } })
+  })
+
   it("submits a selected form as URL-encoded form data", async () => {
     await mount(
       <main>
@@ -144,6 +163,37 @@ describe("Datastar actions built by ds helpers", () => {
       true,
       false
     ])
+  })
+
+  it("sets and toggles the signals of a state or a ref, and nothing that only shares a prefix", async () => {
+    const flags = state("flags", { a: false, b: true })
+    const flagsOther = state("flagsOther", { a: false })
+
+    await mount(
+      <main data-signals={[flags, flagsOther]}>
+        <button
+          id="toggle-state"
+          type="button"
+          data-on:click={toggleAll({ include: flags })}
+        />
+        <button
+          id="set-ref"
+          type="button"
+          data-on:click={setAll(false, { include: [flags.refs.a] })}
+        />
+      </main>
+    )
+    const values = () => [
+      signalValue("flags.a"),
+      signalValue("flags.b"),
+      signalValue("flagsOther.a")
+    ]
+
+    query("#toggle-state").click()
+    expect(values()).toEqual([true, false, false])
+
+    query("#set-ref").click()
+    expect(values()).toEqual([false, false, false])
   })
 
   it("reads signals without subscribing through peek", async () => {
