@@ -31,7 +31,7 @@ const commentSchema = z.object({
     .max(1200, "Keep it under 1200 characters")
 })
 
-const issueState = state({
+const issueState = state("issue", {
   commentBody: "",
   _validation: {
     commentBody: ""
@@ -41,7 +41,7 @@ const issueState = state({
 const IssuePage = (props: { detail: IssueDetail }) => (
   <main
     class="min-h-screen bg-bg text-fg"
-    data-signals={mod(issueState.defaults, { ifMissing: true })}
+    data-signals={issueState}
     data-init={get(`/issues/${props.detail.issue.id}/live`)}
   >
     <header class="h-15 border-b border-border flex items-center justify-between px-5 lg:px-8 bg-surface/40 backdrop-blur-md">
@@ -245,20 +245,19 @@ export const registerIssuePage = (app: App) => {
   app.post("/issues/:id/comments", async (c) => {
     const issueId = issueIdParam.parse(c.req.param("id"))
     const user = c.get("user")
-    const parsedComment = commentSchema.safeParse(await read.signals(c.req.raw))
-    if (!parsedComment.success) {
-      const { fieldErrors } = z.flattenError(parsedComment.error)
+    const parsedComment = await read.validate(c.req.raw, issueState, commentSchema)
+    if (parsedComment.issues) {
+      const { fields: fieldErrors } = read.flattenIssues(parsedComment.issues)
       return reply.signals(
         issueState.patch({
           _validation: {
-            ...issueState.defaults._validation,
             commentBody: fieldErrors.commentBody?.[0] ?? ""
           }
         })
       )
     }
 
-    await createComment(user, issueId, parsedComment.data.commentBody)
+    await createComment(user, issueId, parsedComment.value.commentBody)
     invalidations.publish()
     return reply.stream([
       event.signals(issueState.reset()),

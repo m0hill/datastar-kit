@@ -6,12 +6,12 @@ Do not treat signals as durable application state. Decode and validate them at t
 
 ## Start with `state`
 
-For a related group of signals, define the defaults once:
+Give each piece of UI, such as a form, a dialog, or a filter bar, its own named state:
 
 ```tsx
 import { state } from "datastar-kit"
 
-const signup = state({
+const signup = state("signup", {
   name: "",
   email: "",
   errors: {
@@ -20,23 +20,28 @@ const signup = state({
 })
 ```
 
-`state(...)` gives you four useful things:
+Every signal of a state lives under its name. This one owns `$signup.name`, `$signup.email`, and `$signup.errors.email`, and nothing else. Two states can both have an `email` field, and resetting one never touches the other.
 
-| API                 | Use                                                           |
-| ------------------- | ------------------------------------------------------------- |
-| `signup.defaults`   | Cloned, frozen initial signal values for `data-signals`.      |
-| `signup.refs`       | Typed nested leaf signal refs for attributes and expressions. |
-| `signup.patch(...)` | Type-checked partial signal patches.                          |
-| `signup.reset(...)` | Defaults, optionally merged with overrides.                   |
+There are five things you do with a state, and one way to do each:
 
-Use those refs in Datastar attributes:
+| Step             | Write                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| Declare it       | `state("signup", { ... })`                                                                     |
+| Put it on a page | `data-signals={signup}`, or `data-signals={signup.from({ ... })}` to start from backend values |
+| Point at a field | `signup.refs.email`                                                                            |
+| Read it          | `read.validate(request, signup, schema)`                                                       |
+| Change it        | `signup.patch({ ... })` or `signup.reset({ ... })`                                             |
+
+`patch(...)` and `reset(...)` return complete signal payloads, already under the state's name. You pass them the state's own fields, and they return `{ signup: { ... } }`, ready for `reply.signals(...)` or `event.signals(...)`.
+
+Put the state on the page and use its refs in Datastar attributes:
 
 ```tsx
 import { mod, post } from "datastar-kit"
 
 const SignupForm = () => (
   <form
-    data-signals={mod(signup.defaults, { ifMissing: true })}
+    data-signals={signup}
     data-on:submit={mod(post("/signup"), { prevent: true })}
   >
     <label>
@@ -60,13 +65,27 @@ const SignupForm = () => (
 )
 ```
 
-Use `data-signals={mod(state.defaults, { ifMissing: true })}` for missing-only initialization. That keeps
-reconnects and partial page updates from overwriting existing browser input unless you opt into that
-behavior.
+`data-signals={signup}` sets the state's initial values only where the browser has none. If the
+server sends that element again, such as in a live update, what the user already typed stays. To
+overwrite values on purpose, send `reply.signals(signup.reset({ ... }))`.
 
-The one-argument `mod({ ... })` form is only for valueless presence attributes, such as
-`data-ignore={mod({ self: true })}`. Signal initialization is value-bearing, so keep using
-`mod(state.defaults, { ifMissing: true })` or `mod(false, { ifMissing: true })` for `data-signals`.
+When the starting values come from backend data, such as a form prefilled from the database, use `from`:
+
+```tsx
+<form data-signals={profile.from({ name: user.name })} />
+```
+
+Fields you leave out keep the values from the declaration.
+
+A page with several pieces of UI lists their states:
+
+```tsx
+<main data-signals={[signup, search]} />
+```
+
+Two states on one page need different names, because states with the same name share signals. Listing two with the same name throws when the page renders. When the same piece of UI appears several times, such as an edit form per row, put the row in the name: ``state(`row${id}`, { ... })``.
+
+Change a state's signals only through its helpers. A signal name written by hand, such as `reply.signals({ email: "" })`, creates a separate top-level `$email` and leaves `$signup.email` as it was.
 
 ## Patch signal state
 
@@ -92,7 +111,7 @@ Signal patches are best for messages, validation, toggles, and UI flags. If visi
 
 ## Standalone signals
 
-Use `signal(...)` when you only need one signal ref or when the signal name is not part of a grouped state helper:
+Use `signal(...)` for one top-level signal that belongs to no state, such as a ref to an element or a flag shared by the whole page:
 
 ```tsx
 import { signal } from "datastar-kit"
@@ -129,7 +148,7 @@ Private names are a convention, not a security boundary. The browser still contr
 ```tsx
 import { computed, js, state } from "datastar-kit"
 
-const cart = state({ price: 10, qty: 2 })
+const cart = state("cart", { price: 10, qty: 2 })
 const total = computed<number>("total")
 
 <div data-computed:total={js`${cart.refs.price} * ${cart.refs.qty}`}>
@@ -163,16 +182,22 @@ const open = signal<boolean>("open")
 
 ## Read signal payloads
 
-Use `read.signals(request)` for Datastar action requests that carry JSON signal state:
+A Datastar action request carries the page's signals as JSON. Read one state at a time, with a schema for that state's own fields:
 
 ```ts
 import { read } from "datastar-kit"
 
-const signals = await read.signals(request)
-const input = FormSchema.parse(signals)
+const result = await read.validate(request, signup, SignupInput)
+if (result.issues) {
+  return reply.signals(signup.patch({ errors: { email: result.issues[0]?.message ?? "" } }))
+}
+
+result.value.email
 ```
 
-Datastar Kit decodes the transport and verifies that the payload is a JSON object signal tree. Your application still owns schema validation and domain validation.
+`read.validate(request, state, schema)` accepts any [Standard Schema](https://standardschema.dev) validator. A request that sent none of the state's signals fails validation. For signals that belong to no state, `read.signals(request)` returns every signal the request sent.
+
+Datastar Kit decodes the transport and verifies that the payload is a JSON object signal tree. Your application still owns schema validation and domain validation. See [Validation and errors](validation-and-errors.md).
 
 `GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON. For ordinary HTML forms, multipart uploads, and non-Datastar APIs, use platform or framework readers instead.
 

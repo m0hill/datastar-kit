@@ -1,4 +1,4 @@
-import { mod, unsafeHtml } from "datastar-kit"
+import { unsafeHtml } from "datastar-kit"
 import { AppLayout, SiteFooter, SiteHeader } from "../../ui/layout"
 import { flatNav, sidebar } from "./nav"
 import { DocSearch, searchState } from "./search"
@@ -112,7 +112,7 @@ export const DocsLayout = (props: { page: DocPage }) => (
   <AppLayout>
     <div
       class="min-h-dvh"
-      data-signals={mod(searchState.defaults, { ifMissing: true })}
+      data-signals={searchState}
     >
       <SiteHeader
         active="docs"

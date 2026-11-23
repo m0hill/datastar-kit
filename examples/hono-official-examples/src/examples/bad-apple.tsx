@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { gunzip } from "node:zlib"
 import { Hono } from "hono"
-import { event, reply, state, get, js, mod } from "datastar-kit"
+import { event, reply, state, get, js } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const gunzipAsync = promisify(gunzip)
@@ -14,7 +14,7 @@ const frames = readFile(framesPath)
   .then(gunzipAsync)
   .then((buffer) => buffer.toString("utf8").split("\f"))
 
-const playbackState = state({
+const playbackState = state("playback", {
   _percentage: 0,
   _contents: "bad apple frames go here"
 })
@@ -22,7 +22,7 @@ const playbackState = state({
 const BadApplePanel = () => (
   <div class="bad-apple">
     <label
-      data-signals={mod(playbackState.defaults, { ifMissing: true })}
+      data-signals={playbackState}
       data-init={get("/examples/bad_apple/updates")}
     >
       <span
@@ -70,10 +70,12 @@ example.get("/updates", async (c) => {
 
   async function* stream() {
     for (let index = 0; index < loadedFrames.length && !c.req.raw.signal.aborted; index += 1) {
-      yield event.signals({
-        _percentage: (index / loadedFrames.length) * 100,
-        _contents: loadedFrames[index] ?? ""
-      })
+      yield event.signals(
+        playbackState.patch({
+          _percentage: (index / loadedFrames.length) * 100,
+          _contents: loadedFrames[index] ?? ""
+        })
+      )
       await new Promise((resolve) => setTimeout(resolve, frameDelayMs))
     }
   }

@@ -11,7 +11,7 @@ const schema = z.object({
   lastName: z.string().trim().min(1, "Last name is required.")
 })
 
-const validationState = state({
+const validationState = state("validation", {
   email: "",
   firstName: "",
   lastName: "",
@@ -35,7 +35,7 @@ example.get("/", () =>
       <div
         id="inline-validation-demo"
         class="stack"
-        data-signals={mod(validationState.defaults, { ifMissing: true })}
+        data-signals={validationState}
       >
         <label>
           Email Address
@@ -43,7 +43,7 @@ example.get("/", () =>
             type="email"
             required
             aria-describedby="email-info"
-            data-bind={"email"}
+            data-bind={validationState.refs.email}
             data-on:keydown={mod(post("/examples/inline_validation/validate"), {
               debounce: "500ms"
             })}
@@ -66,7 +66,7 @@ example.get("/", () =>
           <input
             type="text"
             required
-            data-bind={"firstName"}
+            data-bind={validationState.refs.firstName}
             data-on:keydown={mod(post("/examples/inline_validation/validate"), {
               debounce: "500ms"
             })}
@@ -83,7 +83,7 @@ example.get("/", () =>
           <input
             type="text"
             required
-            data-bind={"lastName"}
+            data-bind={validationState.refs.lastName}
             data-on:keydown={mod(post("/examples/inline_validation/validate"), {
               debounce: "500ms"
             })}
@@ -112,13 +112,13 @@ example.get("/", () =>
 )
 
 example.post("/validate", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, validationState, schema)
 
-  if (result.success) {
-    return reply.signals(validationState.reset(result.data))
+  if (!result.issues) {
+    return reply.signals(validationState.reset(result.value))
   }
 
-  const { fieldErrors } = z.flattenError(result.error)
+  const { fields: fieldErrors } = read.flattenIssues(result.issues)
   return reply.signals(
     validationState.patch({
       errors: {
@@ -131,10 +131,10 @@ example.post("/validate", async (c) => {
 })
 
 example.post("/", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, validationState, schema)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
     return reply.stream([
       event.signals(
         validationState.patch({

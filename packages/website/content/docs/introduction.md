@@ -6,7 +6,7 @@ It gives you the Datastar-shaped pieces of an application:
 
 - native Datastar attributes in TSX, with typed actions, expressions, and signal refs from the root package;
 - server-rendered HTML and TSX without a browser component runtime;
-- `read.signals(request)` for Datastar action payloads;
+- named `state(...)` helpers, with `read.validate(request, state, schema)` for Datastar action payloads;
 - native `Response` helpers for pages, patches, streams, navigation, and no-content commands.
 
 It is not a web framework. Bring your router, auth, database, validation, sessions, jobs, and deployment platform. Datastar Kit fits anywhere that can receive a Web Standard `Request` and return a `Response`.

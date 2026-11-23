@@ -6,7 +6,7 @@ import { z } from "zod"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const projectForm = state({ title: "" })
+const projectForm = state("projectForm", { title: "" })
 
 interface Project {
   id: number
@@ -45,7 +45,7 @@ const projects: Project[] = [
 const DashboardLayout = (props: { title: string; toolbar?: HtmlChild; children?: HtmlChild }) => (
   <div
     class="shell"
-    data-signals={mod(projectForm.defaults, { ifMissing: true })}
+    data-signals={projectForm}
   >
     <aside class="sidebar">
       <strong>Datastar Kit</strong>
@@ -168,7 +168,9 @@ export const app = new Elysia()
     )
   })
   .post("/projects", async ({ request }) => {
-    const signals = z.object({ title: z.string() }).parse(await read.signals(request))
+    const parsed = await read.validate(request, projectForm, z.object({ title: z.string() }))
+    if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+    const signals = parsed.value
     const projectTitle = signals.title.trim()
 
     if (projectTitle.length > 0) {

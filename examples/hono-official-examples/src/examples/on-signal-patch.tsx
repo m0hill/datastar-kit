@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, mod, regex } from "datastar-kit"
+import { reply, state, js } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const patchState = state({
+const patchState = state("patch", {
   counter: 0,
   message: "Hello World",
   allChanges: [],
@@ -21,7 +21,7 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(patchState.defaults, { ifMissing: true })}
+        data-signals={patchState}
       >
         <div class="actions">
           <button
@@ -52,7 +52,7 @@ example.get("/", () =>
           <section
             class="subdemo"
             data-on-signal-patch={js`${patchState.refs.counterChanges}.push(patch)`}
-            data-on-signal-patch-filter={{ include: regex("^counter$") }}
+            data-on-signal-patch-filter={{ include: patchState.refs.counter }}
           >
             <h2>Counter Changes Only</h2>
             <pre
@@ -64,7 +64,7 @@ example.get("/", () =>
             class="subdemo"
             data-on-signal-patch={js`${patchState.refs.allChanges}.push(patch)`}
             data-on-signal-patch-filter={{
-              exclude: regex("(^|\\.)_|allChanges|counterChanges")
+              exclude: [patchState.refs.allChanges, patchState.refs.counterChanges]
             }}
           >
             <h2>All Signal Changes</h2>

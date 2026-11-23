@@ -21,7 +21,7 @@ const items: Item[] = [
   { id: 6, name: "Release checklist" }
 ]
 
-const listState = state({ query: "", name: "" })
+const listState = state("list", { query: "", name: "" })
 
 const ListSignals = z.object({
   query: z.string().optional().default(""),
@@ -68,7 +68,7 @@ const routes: Route[] = [
       reply.page(
         <main
           class="min-h-screen bg-slate-100 px-6 py-12"
-          data-signals={mod(listState.defaults, { ifMissing: true })}
+          data-signals={listState}
         >
           <section class="mx-auto max-w-2xl">
             <div>
@@ -130,7 +130,9 @@ const routes: Route[] = [
     method: "GET",
     pattern: new URLPattern({ pathname: "/items/search" }),
     handler: async (request) => {
-      const signals = ListSignals.parse(await read.signals(request))
+      const parsed = await read.validate(request, listState, ListSignals)
+      if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+      const signals = parsed.value
       const query = signals.query.trim().toLowerCase()
       const results =
         query.length === 0 ? items : items.filter((item) => item.name.toLowerCase().includes(query))
@@ -142,7 +144,9 @@ const routes: Route[] = [
     method: "POST",
     pattern: new URLPattern({ pathname: "/items" }),
     handler: async (request) => {
-      const signals = ListSignals.parse(await read.signals(request))
+      const parsed = await read.validate(request, listState, ListSignals)
+      if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+      const signals = parsed.value
       const itemName = signals.name.trim()
 
       if (itemName.length === 0) {

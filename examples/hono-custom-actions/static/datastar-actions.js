@@ -35,7 +35,7 @@ action({
 
 action({
   name: "closeDialogOnBackdrop",
-  apply({ el, evt }, signalPath = "modalOpen") {
+  apply({ el, evt }, signalPath) {
     if (evt?.target === el) {
       setSignal(signalPath, false)
     }

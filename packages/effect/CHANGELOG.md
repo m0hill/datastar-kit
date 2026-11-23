@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Breaking:** `read.decode(state, schema)` now takes the `state(...)` to read and decodes only that state's signals, matching datastar-kit's named state. The schema describes the state's own fields.
+- **Breaking:** the schema passed to `read.decode` may only read fields the state has. A schema key the state lacks, such as a misspelling, is now a type error.
+
 ## 0.1.0 - 2026-11-21
 
 ### Added

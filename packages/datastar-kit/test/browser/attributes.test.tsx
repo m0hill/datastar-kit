@@ -6,7 +6,7 @@ import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./da
 // names because Datastar's signal store lives for the whole test file.
 describe("Datastar attributes rendered by JSX", () => {
   it("initializes signals from structured values, keys, and state defaults", async () => {
-    const form = state({ profile: { name: "Ada" }, tags: ["admin"] })
+    const form = state("form", { profile: { name: "Ada" }, tags: ["admin"] })
 
     await mount(
       <main
@@ -18,7 +18,7 @@ describe("Datastar attributes rendered by JSX", () => {
         data-signals:zero={0}
         data-signals:off={false}
       >
-        <div data-signals={form.defaults} />
+        <div data-signals={form} />
         <div data-signals:greeting={js`${"Hello, "} + ${form.refs.profile.name}`} />
       </main>
     )
@@ -28,8 +28,8 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(signalValue("shape.toDatastarExpression")).toBe("plain data")
     expect(signalValue("zero")).toBe(0)
     expect(signalValue("off")).toBe(false)
-    expect(signalValue("profile.name")).toBe("Ada")
-    expect(signalValue("tags")).toEqual(["admin"])
+    expect(signalValue("form.profile.name")).toBe("Ada")
+    expect(signalValue("form.tags")).toEqual(["admin"])
     expect(signalValue("greeting")).toBe("Hello, Ada")
   })
 

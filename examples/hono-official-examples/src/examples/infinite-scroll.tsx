@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js, mod } from "datastar-kit"
+import { event, reply, read, state, get, js } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -17,7 +17,7 @@ const schema = z.object({
   limit: z.number().int().min(1).max(50).default(pageSize)
 })
 
-const scrollState = state({ offset: 0, limit: pageSize })
+const scrollState = state("scroll", { offset: 0, limit: pageSize })
 
 const agentRows = (start: number, end: number) =>
   agents.slice(start, end).map((agent) => (
@@ -71,10 +71,10 @@ example.get("/", () =>
       <div
         id="demo"
         class="stack"
-        data-signals={mod(scrollState.defaults, { ifMissing: true })}
+        data-signals={scrollState}
         data-init={get("/examples/infinite_scroll/initial", {
           payload: {
-            limit: js`Math.ceil(window.innerHeight / 44) + 4`
+            [scrollState.name]: { limit: js`Math.ceil(window.innerHeight / 44) + 4` }
           }
         })}
       >
@@ -105,7 +105,9 @@ example.get("/", () =>
 )
 
 example.get("/initial", async (c) => {
-  const { limit } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, scrollState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { limit } = parsed.value
   const initialRows = Math.min(Math.max(limit, pageSize), maxInitialRows)
 
   return reply.stream([
@@ -116,7 +118,9 @@ example.get("/initial", async (c) => {
 })
 
 example.get("/more", async (c) => {
-  const { offset, limit } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, scrollState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { offset, limit } = parsed.value
 
   if (offset >= agents.length) {
     return reply.patch(<EnoughScrolling />)

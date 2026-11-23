@@ -9,7 +9,7 @@ import { get, js, mod, post } from "datastar-kit"
 
 data-on:submit={mod(post("/signup"), { prevent: true })}
 data-on:input={mod(get("/search"), { debounce: "200ms" })}
-data-signals={mod(form.defaults, { ifMissing: true })}
+data-signals={form}
 data-ignore={mod({ self: true })}
 data-text={js`${"Search: "} + ${form.refs.search}`}
 ```

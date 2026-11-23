@@ -2,10 +2,10 @@ import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { fileURLToPath } from "node:url"
 import { Hono } from "hono"
-import { event, reply, action, state, mod, post } from "datastar-kit"
+import { event, reply, action, state, post } from "datastar-kit"
 
 const app = new Hono()
-const dialogState = state({ modalOpen: false })
+const dialogState = state("dialog", { modalOpen: false })
 
 app.use("/static/*", serveStatic({ root: fileURLToPath(new URL("../", import.meta.url)) }))
 
@@ -13,7 +13,7 @@ app.get("/", () =>
   reply.page(
     <main
       id="app"
-      data-signals={mod(dialogState.defaults, { ifMissing: true })}
+      data-signals={dialogState}
     >
       <h1>Custom Datastar actions</h1>
       <p>

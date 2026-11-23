@@ -25,12 +25,12 @@ The root package exports helpers for action expressions, signal refs, typed sign
 
 ### State and signals
 
-| API               | Use                                                                           |
-| ----------------- | ----------------------------------------------------------------------------- |
-| `state(defaults)` | Create typed leaf refs, frozen defaults, partial patches, and reset payloads. |
-| `signal(name)`    | Create a standalone typed signal ref.                                         |
-| `local(name)`     | Create an underscore-prefixed local/private signal ref.                       |
-| `computed(name)`  | Create a read-only ref to a signal defined with `data-computed`.              |
+| API                     | Use                                                                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state(name, defaults)` | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
+| `signal(name)`          | Create a standalone typed signal ref.                                                                                                                                                                                              |
+| `local(name)`           | Create an underscore-prefixed local/private signal ref.                                                                                                                                                                            |
+| `computed(name)`        | Create a read-only ref to a signal defined with `data-computed`.                                                                                                                                                                   |
 
 ### Actions
 
@@ -59,7 +59,7 @@ Use native Datastar attributes directly:
 
 ```tsx
 <form
-  data-signals={mod(form.defaults, { ifMissing: true })}
+  data-signals={form}
   data-on:submit={mod(post("/signup"), { prevent: true })}
 >
   <input data-bind={form.refs.email} />
@@ -98,14 +98,14 @@ can declare their result with `js<T>(...)`.
 
 `read` contains request-boundary helpers.
 
-| API                                        | Use                                                             |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| `read.signals(request)`                    | Decode Datastar JSON signal state from a native `Request`.      |
-| `read.validate(request, schema)`           | Decode signal state, then validate it with any Standard Schema. |
-| `read.flattenIssues(issues)`               | Group validation issues into `{ form, fields }` by dot path.    |
-| `read.parseSignals({ method, url, body })` | Parse signal state from a request the server already read.      |
-| `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.               |
-| `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.   |
+| API                                        | Use                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `read.signals(request)`                    | Decode every signal a native `Request` sent.                                         |
+| `read.validate(request, state, schema)`    | Decode the signals of one `state(...)`, then validate them with any Standard Schema. |
+| `read.flattenIssues(issues)`               | Group validation issues into `{ form, fields }` by dot path.                         |
+| `read.parseSignals({ method, url, body })` | Parse signal state from a request the server already read.                           |
+| `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.                                    |
+| `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.                        |
 
 `GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON.
 

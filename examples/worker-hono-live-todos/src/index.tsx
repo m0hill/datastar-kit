@@ -14,7 +14,7 @@ const CreateTodoSignals = z.object({
   title: z.string().trim().min(1, "Enter a todo title.")
 })
 
-const todoState = state({
+const todoState = state("todo", {
   title: "",
   _validation: {
     title: ""
@@ -78,7 +78,7 @@ const TodoList = ({ todos }: { readonly todos: readonly Todo[] }) => (
 
 const TodosPage = ({ todos }: { readonly todos: readonly Todo[] }) => (
   <main
-    data-signals={mod(todoState.defaults, { ifMissing: true })}
+    data-signals={todoState}
     data-init={get("/live")}
   >
     <header>
@@ -122,17 +122,17 @@ app.get("/live", async (c) => {
 })
 
 app.post("/todos", async (c) => {
-  const result = CreateTodoSignals.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, todoState, CreateTodoSignals)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
     return reply.signals(
       todoState.patch({ _validation: { title: fieldErrors.title?.[0] ?? "Enter a todo title." } })
     )
   }
 
   const db = database(c.env.DB)
-  await createTodo(db, result.data.title)
+  await createTodo(db, result.value.title)
   const todos = await readTodos(db)
 
   c.executionCtx.waitUntil(liveRoom(c.env).publish(event.patch(<TodoList todos={todos} />)))

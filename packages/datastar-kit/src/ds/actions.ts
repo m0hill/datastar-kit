@@ -1,5 +1,6 @@
 import { raw, toJs, type DatastarFunction, type Expr, type ExprInput } from "./expression.js"
 import type { SignalFilter } from "./attribute-types.js"
+import { resolveSignalFilter } from "./signal-filter.js"
 import type { SignalStateInput } from "./signals.js"
 
 /**
@@ -86,7 +87,10 @@ const fetchAction = (
 ): Expr<void> => {
   const entries = fetchOptionKeys
     .filter((key) => options[key] !== undefined)
-    .map((key) => `${key}: ${toJs(options[key])}`)
+    .map(
+      (key) =>
+        `${key}: ${toJs(key === "filterSignals" && options.filterSignals !== undefined ? resolveSignalFilter(options.filterSignals) : options[key])}`
+    )
   const args = entries.length === 0 ? toJs(url) : `${toJs(url)}, {${entries.join(", ")}}`
   return raw(`@${method}(${args})`)
 }
@@ -168,11 +172,13 @@ export const peek = <T = unknown>(callable: Expr<DatastarFunction<T>>): Expr<T> 
 
 /** Creates a Datastar `@setAll()` action expression. @see https://data-star.dev/reference/actions#setall */
 export const setAll = (value: ExprInput<unknown>, filter?: SignalFilter): Expr<void> =>
-  filter === undefined ? action("setAll", value) : action("setAll", value, filter)
+  filter === undefined
+    ? action("setAll", value)
+    : action("setAll", value, resolveSignalFilter(filter))
 
 /** Creates a Datastar `@toggleAll()` action expression. @see https://data-star.dev/reference/actions#toggleall */
 export const toggleAll = (filter?: SignalFilter): Expr<void> =>
-  filter === undefined ? action("toggleAll") : action("toggleAll", filter)
+  filter === undefined ? action("toggleAll") : action("toggleAll", resolveSignalFilter(filter))
 
 /**
  * Creates an expression for an app-defined Datastar action such as `@myAction(...)`.

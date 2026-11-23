@@ -2,10 +2,10 @@
 
 Minimal Hono + TSX example showing Datastar signal binding with server-side validation.
 
-- `state(...)` keeps form defaults, typed refs, reset payloads, and validation patches in one place.
-- `data-bind` keeps form fields in `name` and `email` signals.
+- A named `state(...)` keeps the form's fields, typed refs, reset payloads, and validation patches in one place.
+- `data-bind` keeps form fields in the `signup.name` and `signup.email` signals.
 - `@post('/signup')` sends the signals to the backend.
-- `read.signals(request)` decodes the Datastar payload, then Zod validates it directly.
+- `read.validate(request, state, schema)` decodes the form's signals and validates them with Zod.
 - The response patches field errors back as signals, or clears the form on success.
 
 ## Run

@@ -244,7 +244,7 @@ const inTheBox = [
   },
   {
     title: "Signals at the boundary",
-    body: "read.signals(request) decodes Datastar payloads for your own validation layer."
+    body: "read.validate(request, state, schema) decodes one state's signals and checks them with your schema."
   },
   {
     title: "Realtime in a few lines",

@@ -18,7 +18,7 @@ const loadApp = async (): Promise<Hono> => {
 }
 
 const addTodo = async (app: Hono, title: string): Promise<Response> =>
-  app.fetch(datastarPost("/todos", { title }))
+  app.fetch(datastarPost("/todos", { todoForm: { title } }))
 
 describe("Hono todos", () => {
   it("renders the initial page as ordinary HTML", async () => {
@@ -31,14 +31,14 @@ describe("Hono todos", () => {
     expect(html).toContain("<!doctype html>")
     expect(html).toContain("<h1>Hono todos</h1>")
     expect(html).toContain('data-on:submit__prevent="@post(&quot;/todos&quot;)"')
-    expect(html).toContain('data-bind="title"')
+    expect(html).toContain('data-bind="todoForm.title"')
     expect(html).toContain('<section id="todos" aria-label="Todos">')
     expect(html).toContain("No todos yet.")
   })
 
   it("adds a todo by calling the Hono app with a Datastar signal request", async () => {
     const app = await loadApp()
-    const response = await app.fetch(datastarPost("/todos", { title: "Write tests" }))
+    const response = await app.fetch(datastarPost("/todos", { todoForm: { title: "Write tests" } }))
 
     expect(response.status).toBe(200)
     expect(response.headers.get("cache-control")).toBe("no-cache")
@@ -46,7 +46,7 @@ describe("Hono todos", () => {
     const [signals, ...patches] = await readEvents(response)
     expect(signals).toMatchObject({
       type: "patch-signals",
-      signals: { title: "", errors: { title: "" } }
+      signals: { todoForm: { title: "", errors: { title: "" } } }
     })
     const html = patches.map((patch) => patch.type === "patch-elements" && patch.elements).join("")
     expect(html).toContain('<li id="todo-1" data-completed="false">')
@@ -57,12 +57,12 @@ describe("Hono todos", () => {
 
   it("returns signal validation errors without a browser or framework mock", async () => {
     const app = await loadApp()
-    const response = await app.fetch(datastarPost("/todos", { title: "   " }))
+    const response = await app.fetch(datastarPost("/todos", { todoForm: { title: "   " } }))
 
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe("text/event-stream")
     await expect(response.text()).resolves.toBe(
-      'event: datastar-patch-signals\ndata: signals {"errors":{"title":"Enter a todo title."}}\n\n'
+      'event: datastar-patch-signals\ndata: signals {"todoForm":{"errors":{"title":"Enter a todo title."}}}\n\n'
     )
   })
 

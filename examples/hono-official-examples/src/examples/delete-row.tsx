@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, del, js, local, mod, put } from "datastar-kit"
+import { reply, del, js, put, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const initialRows = [
@@ -10,12 +10,13 @@ const initialRows = [
 ]
 
 let rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
-const fetching = local<boolean>("fetching")
+const rowsState = state("rows", { _fetching: false })
+const fetching = rowsState.refs._fetching
 
 const DeleteRowTable = () => (
   <div
     id="demo"
-    data-signals={mod({ [fetching.name]: false }, { ifMissing: true })}
+    data-signals={rowsState}
   >
     <table>
       <thead>

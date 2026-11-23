@@ -5,7 +5,7 @@ import { ExampleLayout, pageHead } from "../layout.js"
 
 const schema = z.object({ search: z.string().default("") })
 
-const searchState = state({ search: "" })
+const searchState = state("search", { search: "" })
 
 const people = [
   ["Elda", "Reynolds"],
@@ -61,7 +61,7 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(searchState.defaults, { ifMissing: true })}
+        data-signals={searchState}
       >
         <label>
           Search
@@ -91,6 +91,8 @@ example.get("/", () =>
 )
 
 example.get("/search", async (c) => {
-  const signals = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, searchState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const signals = parsed.value
   return reply.patch(<Results search={signals.search} />)
 })

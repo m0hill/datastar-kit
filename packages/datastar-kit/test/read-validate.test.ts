@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
+import { state } from "../src/ds/index.js"
 import * as read from "../src/read.js"
+
+const counter = state("counter", { count: 0 })
 
 const CounterSignals = z.object({
   count: z.number()
@@ -10,30 +13,41 @@ describe("read.validate", () => {
   it("validates decoded signals with any Standard Schema and infers the output type", async () => {
     const request = new Request("http://localhost/increment", {
       method: "POST",
-      body: JSON.stringify({ count: 1 })
+      body: JSON.stringify({ counter: { count: 1 }, other: { count: "ignored" } })
     })
 
-    const result = await read.validate(request, CounterSignals)
+    const result = await read.validate(request, counter, CounterSignals)
 
     if (result.issues) throw new Error("expected valid signals")
     expectTypeOf(result.value).toEqualTypeOf<{ count: number }>()
     expect(result.value).toEqual({ count: 1 })
   })
 
+  it("reads the state from the datastar query parameter of a GET", async () => {
+    const signals = { counter: { count: 2 }, other: { count: "ignored" } }
+    const request = new Request(
+      `http://localhost/count?datastar=${encodeURIComponent(JSON.stringify(signals))}`
+    )
+
+    await expect(read.validate(request, counter, CounterSignals)).resolves.toEqual({
+      value: { count: 2 }
+    })
+  })
+
   it("returns validation issues instead of throwing", async () => {
     const request = new Request("http://localhost/increment", {
       method: "POST",
-      body: JSON.stringify({ count: "bad" })
+      body: JSON.stringify({ counter: { count: "bad" } })
     })
 
-    const result = await read.validate(request, CounterSignals)
+    const result = await read.validate(request, counter, CounterSignals)
 
     expect(result.issues).toEqual([expect.objectContaining({ path: ["count"] })])
   })
 
   it("awaits asynchronous Standard Schema validators", async () => {
     // Any object with a `~standard` property is a schema, so a hand-written one stands in here.
-    const Even: Parameters<typeof read.validate>[1] = {
+    const Even: Parameters<typeof read.validate>[2] = {
       "~standard": {
         version: 1,
         vendor: "test",
@@ -46,11 +60,13 @@ describe("read.validate", () => {
     const request = (count: number) =>
       new Request("http://localhost/increment", {
         method: "POST",
-        body: JSON.stringify({ count })
+        body: JSON.stringify({ counter: { count } })
       })
 
-    await expect(read.validate(request(2), Even)).resolves.toEqual({ value: { even: true } })
-    await expect(read.validate(request(3), Even)).resolves.toEqual({
+    await expect(read.validate(request(2), counter, Even)).resolves.toEqual({
+      value: { even: true }
+    })
+    await expect(read.validate(request(3), counter, Even)).resolves.toEqual({
       issues: [{ message: "Count must be even", path: ["count"] }]
     })
   })
@@ -68,15 +84,24 @@ describe("read.validate", () => {
     const request = new Request("http://localhost/signup", {
       method: "POST",
       body: JSON.stringify({
-        email: "ada@example.com",
-        address: { city: "" },
-        tags: ["ok", ""],
-        password: "one",
-        confirm: "two"
+        signup: {
+          email: "ada@example.com",
+          address: { city: "" },
+          tags: ["ok", ""],
+          password: "one",
+          confirm: "two"
+        }
       })
     })
+    const signup = state("signup", {
+      email: "",
+      address: { city: "" },
+      tags: [""],
+      password: "",
+      confirm: ""
+    })
 
-    const result = await read.validate(request, Signup)
+    const result = await read.validate(request, signup, Signup)
     if (!result.issues) throw new Error("expected issues")
 
     expect(read.flattenIssues(result.issues)).toEqual({
@@ -98,13 +123,38 @@ describe("read.validate", () => {
     })
   })
 
+  it("reports a request that sent none of the state's signals instead of using defaults", async () => {
+    const Defaulted = z.object({ count: z.number().default(0) })
+    const request = new Request("http://localhost/increment", {
+      method: "POST",
+      body: JSON.stringify({ other: { count: 1 } })
+    })
+
+    const result = await read.validate(request, counter, Defaulted)
+
+    expect(result.issues).toHaveLength(1)
+  })
+
+  it("rejects a schema that reads a field the state lacks", async () => {
+    const request = new Request("http://localhost/increment", {
+      method: "POST",
+      body: JSON.stringify({ counter: { count: 1 } })
+    })
+    const Misspelled = z.object({ cuont: z.number() })
+
+    // @ts-expect-error "cuont" is not a field of the counter state.
+    const result = await read.validate(request, counter, Misspelled)
+
+    expect(result.issues).toEqual([expect.objectContaining({ path: ["cuont"] })])
+  })
+
   it("still throws decode errors before validation runs", async () => {
     const request = new Request("http://localhost/increment", {
       method: "POST",
       body: "not json"
     })
 
-    await expect(read.validate(request, CounterSignals)).rejects.toBeInstanceOf(
+    await expect(read.validate(request, counter, CounterSignals)).rejects.toBeInstanceOf(
       read.SignalParseError
     )
   })

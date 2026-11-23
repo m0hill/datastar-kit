@@ -24,6 +24,7 @@ type DatastarAttributeDefinition = {
   readonly exactModifierTarget?: DatastarModifierTarget
   readonly keyedModifierTarget?: DatastarModifierTarget
   readonly signalNameValue?: boolean
+  readonly signalFilterValue?: boolean
 }
 
 /** Canonical Datastar attribute names and key, expression, presence, and modifier behavior. */
@@ -74,7 +75,8 @@ export const datastarAttributeDefinitions = [
     name: "data-json-signals",
     key: "forbidden",
     presence: ["exact"],
-    exactModifierTarget: "jsonSignals"
+    exactModifierTarget: "jsonSignals",
+    signalFilterValue: true
   },
   {
     name: "data-on",
@@ -100,10 +102,20 @@ export const datastarAttributeDefinitions = [
     expression: ["exact"],
     exactModifierTarget: "signalPatch"
   },
-  { name: "data-on-signal-patch-filter", key: "forbidden" },
-  { name: "data-persist", key: "optional", presence: ["exact", "key"] },
+  { name: "data-on-signal-patch-filter", key: "forbidden", signalFilterValue: true },
+  {
+    name: "data-persist",
+    key: "optional",
+    presence: ["exact", "key"],
+    signalFilterValue: true
+  },
   { name: "data-preserve-attr", key: "forbidden" },
-  { name: "data-query-string", key: "forbidden", presence: ["exact"] },
+  {
+    name: "data-query-string",
+    key: "forbidden",
+    presence: ["exact"],
+    signalFilterValue: true
+  },
   {
     name: "data-ref",
     key: "optional",
@@ -178,6 +190,9 @@ export const isExpressionForm = (resolved: ResolvedDatastarAttribute): boolean =
 
 export const takesSignalName = (resolved: ResolvedDatastarAttribute): boolean =>
   resolved.form === "exact" && resolved.definition.signalNameValue === true
+
+export const takesSignalFilter = (resolved: ResolvedDatastarAttribute): boolean =>
+  resolved.definition.signalFilterValue === true
 
 export const modifierTargetOf = (
   resolved: ResolvedDatastarAttribute

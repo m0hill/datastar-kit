@@ -6,7 +6,7 @@ import { event, read, reply, state, mod, post } from "datastar-kit"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const signup = state({
+const signup = state("signup", {
   name: "",
   email: "",
   errors: {
@@ -23,7 +23,7 @@ const app = new Hono()
 
 app.get("/", () =>
   reply.page(
-    <main data-signals={mod(signup.defaults, { ifMissing: true })}>
+    <main data-signals={signup}>
       <h1>Signup</h1>
       <form data-on:submit={mod(post("/signup"), { prevent: true })}>
         <p>
@@ -77,10 +77,10 @@ app.get("/", () =>
 )
 
 app.post("/signup", async (c) => {
-  const result = SignupSignals.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, signup, SignupSignals)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
     const errors = {
       name: fieldErrors.name?.[0] ?? "",
       email: fieldErrors.email?.[0] ?? ""
@@ -92,7 +92,7 @@ app.post("/signup", async (c) => {
     ])
   }
 
-  const input = result.data
+  const input = result.value
   return reply.stream([
     event.signals(signup.reset()),
     event.patch(

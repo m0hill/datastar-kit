@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { SignalNameError, state } from "../src/ds/index.js"
 
 if (false) {
-  const form = state({ name: "", subscribed: false, errors: { name: "", email: "" } })
+  const form = state("form", { name: "", subscribed: false, errors: { name: "", email: "" } })
   // @ts-expect-error Unknown top-level signal key.
   form.patch({ missing: "" })
   // @ts-expect-error Unknown nested signal key.
@@ -22,7 +22,7 @@ if (false) {
     readonly tags: readonly ("admin" | "editor")[]
   }
   const defaults: ViewDefaults = { attempt: 0, name: "", status: "idle", tags: ["admin"] }
-  const view = state(defaults)
+  const view = state("view", defaults)
   view.patch({ attempt: 1 })
   view.patch({ name: "Ada" })
   view.patch({ status: "saving" })
@@ -31,89 +31,84 @@ if (false) {
   view.patch({ status: "done" })
   // @ts-expect-error Explicit array item unions stay narrow.
   view.patch({ tags: ["guest"] })
+
+  // An explicit type argument types a field that its default cannot, such as an empty array.
+  const filters = state<{ tags: string[] }, "filters">("filters", { tags: [] })
+  filters.patch({ tags: ["admin"] })
+  // @ts-expect-error The explicit field type is enforced.
+  filters.patch({ tags: [1] })
 }
 
 describe("state helpers", () => {
   it("does not retain mutable references to caller-owned defaults", () => {
     const defaults = { profile: { name: "Ada" }, tags: ["admin"] }
-    const model = state(defaults)
+    const model = state("model", defaults)
 
     defaults.profile.name = "Grace"
     defaults.tags.push("editor")
 
-    expect(model.defaults).toEqual({ profile: { name: "Ada" }, tags: ["admin"] })
-  })
-
-  it("freezes exposed defaults so reset keeps a stable baseline", () => {
-    const model = state({ profile: { name: "Ada" }, tags: ["admin"] })
-
-    expect(Object.isFrozen(model.defaults)).toBe(true)
-    expect(Object.isFrozen(model.defaults.profile)).toBe(true)
-    expect(Object.isFrozen(model.defaults.tags)).toBe(true)
-
-    expect(() => {
-      // @ts-expect-error defaults are readonly
-      model.defaults.profile.name = "Grace"
-    }).toThrow(TypeError)
-
-    expect(model.reset()).toEqual({ profile: { name: "Ada" }, tags: ["admin"] })
+    expect(model.reset()).toEqual({ model: { profile: { name: "Ada" }, tags: ["admin"] } })
   })
 
   it("returns cloned patch and reset payloads", () => {
-    const form = state({ name: "", errors: { name: "" } })
+    const form = state("form", { name: "", errors: { name: "" } })
     const patchInput = { errors: { name: "Enter your name" } }
 
     const patch = form.patch(patchInput)
     patchInput.errors.name = "Changed after patch"
 
-    expect(patch).toEqual({ errors: { name: "Enter your name" } })
+    expect(patch).toEqual({ form: { errors: { name: "Enter your name" } } })
 
     const reset = form.reset()
     const nextReset = form.reset()
 
     expect(nextReset).toEqual(reset)
     expect(nextReset).not.toBe(reset)
-    expect(nextReset.errors).not.toBe(reset.errors)
+    expect(nextReset.form).not.toBe(reset.form)
   })
 
-  it("creates nested leaf signal refs from one defaults object", () => {
-    const form = state({ name: "", errors: { name: "" } })
+  it("keeps every signal of a state under the state's name", () => {
+    const form = state("form", { name: "", errors: { name: "" } })
 
-    expect(form.refs.name.toDatastarExpression()).toBe("$name")
-    expect(form.refs.errors.name.toDatastarExpression()).toBe("$errors.name")
+    expect(form.name).toBe("form")
+    expect(form.refs.name.toDatastarExpression()).toBe("$form.name")
+    expect(form.refs.errors.name.toDatastarExpression()).toBe("$form.errors.name")
   })
 
   it("allows null patches to remove signals", () => {
-    const form = state({ name: "", errors: { name: "", email: "" } })
+    const form = state("form", { name: "", errors: { name: "", email: "" } })
 
     expect(form.patch({ name: null, errors: { email: null } })).toEqual({
-      name: null,
-      errors: { email: null }
+      form: { name: null, errors: { email: null } }
     })
-    expect(form.reset({ errors: null })).toEqual({ name: "", errors: null })
+    expect(form.reset({ errors: null })).toEqual({ form: { name: "", errors: null } })
   })
 
   it("resets defaults with optional nested overrides", () => {
-    const form = state({ name: "", email: "", errors: { name: "", email: "" } })
+    const form = state("form", { name: "", email: "", errors: { name: "", email: "" } })
 
-    expect(form.reset()).toEqual({ name: "", email: "", errors: { name: "", email: "" } })
+    expect(form.reset()).toEqual({
+      form: { name: "", email: "", errors: { name: "", email: "" } }
+    })
     expect(form.reset({ errors: { email: "Enter a valid email" } })).toEqual({
-      name: "",
-      email: "",
-      errors: { name: "", email: "Enter a valid email" }
+      form: { name: "", email: "", errors: { name: "", email: "Enter a valid email" } }
     })
   })
 
   it("replaces arrays in reset overrides instead of merging them", () => {
-    const filters = state({ tags: ["admin", "editor"], sort: { by: "name" } })
+    const filters = state("filters", { tags: ["admin", "editor"], sort: { by: "name" } })
 
-    expect(filters.reset({ tags: ["guest"] })).toEqual({ tags: ["guest"], sort: { by: "name" } })
+    expect(filters.reset({ tags: ["guest"] })).toEqual({
+      filters: { tags: ["guest"], sort: { by: "name" } }
+    })
   })
 
-  it("throws early for invalid state keys", () => {
-    expect(() => state({ "bad-key": "" })).toThrow(SignalNameError)
-    expect(() => state({ "bad-key": {} })).toThrow(SignalNameError)
-    expect(() => state({ "errors.name": "" })).toThrow(SignalNameError)
-    expect(() => state({ errors: { "field.email": "" } })).toThrow(SignalNameError)
+  it("throws early for invalid state names and keys", () => {
+    expect(() => state("bad-name", {})).toThrow(SignalNameError)
+    expect(() => state("page.form", {})).toThrow(SignalNameError)
+    expect(() => state("form", { "bad-key": "" })).toThrow(SignalNameError)
+    expect(() => state("form", { "bad-key": {} })).toThrow(SignalNameError)
+    expect(() => state("form", { "errors.name": "" })).toThrow(SignalNameError)
+    expect(() => state("form", { errors: { "field.email": "" } })).toThrow(SignalNameError)
   })
 })

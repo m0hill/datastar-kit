@@ -1,7 +1,10 @@
 import { Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { state } from "datastar-kit"
 import { describe, expect, it } from "vitest"
 import { read } from "../src/index.js"
+
+const signup = state("signup", { email: "", address: { city: "" } })
 
 const Signup = Schema.Struct({
   email: Schema.String.check(Schema.isPattern(/@/, { message: "Enter a valid email" })),
@@ -17,7 +20,7 @@ const decodeRoute = (method: "GET" | "POST") =>
   HttpRouter.add(
     method,
     "/signup",
-    read.decode(Signup).pipe(
+    read.decode(signup, Signup).pipe(
       Effect.map((value) => HttpServerResponse.jsonUnsafe({ value })),
       Effect.catchTags({
         SchemaError: (error) =>
@@ -29,11 +32,12 @@ const decodeRoute = (method: "GET" | "POST") =>
   )
 
 const valid = { email: "ada@example.com", address: { city: "London" } }
+const sent = { signup: valid }
 
 describe("read.decode", () => {
   it("decodes signals from the datastar query parameter of a GET", async () => {
     const handler = serve(decodeRoute("GET"))
-    const query = new URLSearchParams({ datastar: JSON.stringify(valid) })
+    const query = new URLSearchParams({ datastar: JSON.stringify(sent) })
     const response = await handler(new Request(`http://localhost/signup?${query}`))
 
     expect(await response.json()).toEqual({ value: valid })
@@ -44,7 +48,7 @@ describe("read.decode", () => {
     const response = await handler(
       new Request("http://localhost/signup", {
         method: "POST",
-        body: JSON.stringify({ email: "ada", address: { city: "" } })
+        body: JSON.stringify({ signup: { email: "ada", address: { city: "" } } })
       })
     )
 
@@ -84,14 +88,14 @@ describe("read.decode", () => {
           const request = yield* HttpServerRequest.HttpServerRequest
           const text = yield* request.text
           const raw = yield* read.signals
-          const decoded = yield* read.decode(Signup)
+          const decoded = yield* read.decode(signup, Signup)
           return HttpServerResponse.jsonUnsafe({ text, raw, decoded })
         })
       )
     )
-    const body = JSON.stringify(valid)
+    const body = JSON.stringify(sent)
     const response = await handler(new Request("http://localhost/signup", { method: "POST", body }))
 
-    expect(await response.json()).toEqual({ text: body, raw: valid, decoded: valid })
+    expect(await response.json()).toEqual({ text: body, raw: sent, decoded: valid })
   })
 })

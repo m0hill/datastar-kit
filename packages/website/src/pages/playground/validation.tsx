@@ -3,7 +3,7 @@ import type { Context } from "hono"
 import { z } from "zod"
 import type { Env } from "../../server"
 
-export const validationState = state({
+export const validationState = state("validation", {
   name: "",
   email: "",
   errors: {
@@ -85,26 +85,21 @@ export const ValidationDemo = () => (
   </form>
 )
 
-export const signup = async (c: Context<Env>) => {
-  const result = SignupSignals.safeParse(await read.signals(c.req.raw))
+// Error patches list every field, so a message from an earlier attempt cannot linger.
+const validationErrors = (fields: read.FlattenedIssues["fields"]) =>
+  validationState.patch({
+    errors: { name: fields.name?.[0] ?? "", email: fields.email?.[0] ?? "" }
+  })
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+export const signup = async (c: Context<Env>) => {
+  const result = await read.validate(c.req.raw, validationState, SignupSignals)
+
+  if (result.issues) {
     return reply.stream([
-      event.signals(
-        validationState.patch({
-          errors: {
-            name: fieldErrors.name?.[0] ?? "",
-            email: fieldErrors.email?.[0] ?? ""
-          }
-        })
-      ),
+      event.signals(validationErrors(read.flattenIssues(result.issues).fields)),
       event.patch(<SignupStatus ok={false} />)
     ])
   }
 
-  return reply.stream([
-    event.signals(validationState.patch({ errors: validationState.defaults.errors })),
-    event.patch(<SignupStatus ok />)
-  ])
+  return reply.stream([event.signals(validationErrors({})), event.patch(<SignupStatus ok />)])
 }

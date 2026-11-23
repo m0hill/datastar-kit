@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, js, mod, post } from "datastar-kit"
+import { event, reply, read, state, js, post } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -31,10 +31,13 @@ const schema = z.object({
 
 type UploadedFile = z.infer<typeof UploadedFile>
 
-const uploadState = state<{
-  files: readonly UploadedFile[]
-  errors: { readonly files: string }
-}>({
+const uploadState = state<
+  {
+    files: readonly UploadedFile[]
+    errors: { readonly files: string }
+  },
+  "upload"
+>("upload", {
   files: [],
   errors: {
     files: ""
@@ -73,7 +76,7 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(uploadState.defaults, { ifMissing: true })}
+        data-signals={uploadState}
       >
         <label>
           <span>Pick anything less than 1 MiB</span>
@@ -108,10 +111,10 @@ example.get("/", () =>
 )
 
 example.post("/", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, uploadState, schema)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
     return reply.signals(
       uploadState.patch({
         errors: { files: fieldErrors.files?.[0] ?? "Choose at least one file." }
@@ -121,6 +124,6 @@ example.post("/", async (c) => {
 
   return reply.stream([
     event.signals(uploadState.patch({ errors: { files: "" } })),
-    event.patch(<UploadResult files={result.data.files} />)
+    event.patch(<UploadResult files={result.value.files} />)
   ])
 })

@@ -6,7 +6,7 @@ import { docPages } from "../../generated/docs"
 import type { Env } from "../../server"
 import type { DocPage, DocSection } from "./types"
 
-export const searchState = state({ q: "" })
+export const searchState = state("search", { q: "" })
 
 const SearchSignals = z.object({
   q: z.string().optional().default("")
@@ -148,8 +148,8 @@ const SearchResults = (props: { query: string; hits: SearchHit[] }): JSX.Element
 )
 
 export const search = async (c: Context<Env>) => {
-  const result = SearchSignals.safeParse(await read.signals(c.req.raw))
-  const query = result.success ? result.data.q.trim() : ""
+  const result = await read.validate(c.req.raw, searchState, SearchSignals)
+  const query = result.issues ? "" : result.value.q.trim()
   if (query === "") {
     return reply.patch(<div id="search-results" />)
   }

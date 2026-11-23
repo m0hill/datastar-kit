@@ -2,12 +2,12 @@ import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { fileURLToPath } from "node:url"
 import { Hono } from "hono"
-import { event, reply, get, js, mod, post, signal } from "datastar-kit"
+import { event, reply, get, js, post, state } from "datastar-kit"
 
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const openModal = signal<boolean, "modalOpen">("modalOpen")
+const modal = state("modal", { open: false })
 const app = new Hono()
 
 app.use("/static/*", serveStatic({ root: fileURLToPath(new URL("../", import.meta.url)) }))
@@ -16,7 +16,7 @@ app.get("/", () =>
   reply.page(
     <main
       id="app"
-      data-signals={mod({ modalOpen: false }, { ifMissing: true })}
+      data-signals={modal}
     >
       <h1>Datastar modal</h1>
       <p>
@@ -65,9 +65,9 @@ app.get("/modal", () =>
       <dialog
         id="confirm-modal"
         aria-labelledby="confirm-modal-title"
-        data-effect={js`${openModal} ? (!el.open && el.showModal()) : (el.open && el.close())`}
-        data-on:click={js`if (evt.target === el) { ${openModal} = false }`}
-        data-on:close={js`${openModal} = false`}
+        data-effect={js`${modal.refs.open} ? (!el.open && el.showModal()) : (el.open && el.close())`}
+        data-on:click={js`if (evt.target === el) { ${modal.refs.open} = false }`}
+        data-on:close={js`${modal.refs.open} = false`}
       >
         <section class="modal">
           <h2 id="confirm-modal-title">Confirm the action</h2>
@@ -79,7 +79,7 @@ app.get("/modal", () =>
             <button
               type="button"
               class="secondary"
-              data-on:click={js`${openModal} = false`}
+              data-on:click={js`${modal.refs.open} = false`}
             >
               Cancel
             </button>
@@ -95,13 +95,13 @@ app.get("/modal", () =>
       </dialog>,
       { selector: "#modal-slot", mode: "inner" }
     ),
-    event.signals({ modalOpen: true })
+    event.signals(modal.patch({ open: true }))
   ])
 )
 
 app.post("/modal/confirm", () =>
   reply.stream([
-    event.signals({ modalOpen: false }),
+    event.signals(modal.reset()),
     event.patch(
       <p
         id="last-action"

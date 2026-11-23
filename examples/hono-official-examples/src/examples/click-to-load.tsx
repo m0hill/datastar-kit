@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js, local, mod } from "datastar-kit"
+import { event, reply, read, state, get, js, local } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -10,7 +10,7 @@ const schema = z.object({
   limit: z.number().default(pageSize)
 })
 
-const loadState = state({ offset: 0, limit: pageSize })
+const loadState = state("load", { offset: 0, limit: pageSize })
 const fetching = local<boolean>("fetching")
 
 const agents = Array.from({ length: 50 }, (_, index) => ({
@@ -61,7 +61,7 @@ example.get("/", () =>
     >
       <div
         id="demo"
-        data-signals={mod(loadState.defaults, { ifMissing: true })}
+        data-signals={loadState}
       >
         <table>
           <thead>
@@ -96,7 +96,9 @@ example.get("/", () =>
 )
 
 example.get("/more", async (c) => {
-  const { offset, limit } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, loadState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { offset, limit } = parsed.value
   const nextOffset = offset + limit
 
   if (offset >= agents.length) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+State is now named, and there is one way to do each thing with it: declare it, put it on a page, point at a field, read it, and change it.
+
+### Changed
+
+- **Breaking:** `state(name, fields)` takes a name, and every signal of the state lives under it. `state("signup", { email: "" })` owns `$signup.email`, so two states can share field names, and patching or resetting one cannot touch another. `patch(...)` and `reset(...)` still take the state's own fields, and now return payloads under the name (`{ signup: { ... } }`). Signal names written by hand, such as in `event.signals({ email: "" })` or a filter regex, need the state's name too.
+- **Breaking:** `data-signals` takes a state, or a list of states: `data-signals={signup}` or `data-signals={[projectForm, issueDialog]}`. It sets initial values only where the browser has none, which is what `mod(state.defaults, { ifMissing: true })` did. Listing two states with the same name throws at render, because they would share signals. To start from backend values, such as a prefilled form, use `data-signals={state.from(values)}`. `State.defaults` is removed; `reset()` returns the same values when you need them.
+- **Breaking:** `read.validate(request, state, schema)` takes the state to read. It validates only that state's signals, so the schema describes the state's own fields and issue paths line up with its keys. A request that sent none of them fails validation, since the schema receives `undefined`. To validate signals that belong to no state, pass `await read.signals(request)` to your schema yourself.
+
+- **Breaking:** the schema passed to `read.validate` may only read fields the state has. A schema key the state lacks, such as a misspelling, is now a type error.
+- **Breaking:** `state<Fields>(...)` with explicit field types also takes the name: `state<{ tags: string[] }, "filters">("filters", { tags: [] })`. With one type argument the refs lost their exact paths.
+
+### Added
+
+- Signal filters take signal refs and states in `include` and `exclude`: `filterSignals: { include: [form.refs.email] }` or `{ include: form }`. Each selects its own path and every path below it, so a filter follows its state when the state is renamed. This works in fetch actions, `setAll`, `toggleAll`, `data-json-signals`, `data-on-signal-patch-filter`, `data-persist`, and `data-query-string`. Regular expressions still work.
+- A state exposes its `name`. `AnyState` is the type `data-signals` and the request readers accept.
+
 ## 0.8.0 - 2026-11-21
 
 ### Added

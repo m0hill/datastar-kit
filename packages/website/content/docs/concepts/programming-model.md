@@ -34,8 +34,7 @@ Commands should be small and explicit. Queries and live views should render from
 
 Datastar signals are browser-side values. They are useful for form fields, filters, loading flags, and local validation feedback. Treat them like any other user input:
 
-- decode them with `read.signals(request)`;
-- validate them with your schema library when shape matters;
+- decode and validate them with `read.validate(request, state, schema)`;
 - use them to decide what the user requested;
 - read trusted values from backend resources before making durable changes.
 

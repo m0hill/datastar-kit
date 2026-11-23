@@ -51,24 +51,7 @@ page by returning HTML or signals as native \`Response\` objects (over SSE).
 ## Authoring attributes (server-rendered TSX)
 
 Write native Datastar attributes directly as TSX props. Build action expressions
-with \`get\`/\`post\`/\`put\`/\`patch\`/\`del\`, and typed signal refs with \`state\`.
-
-\`\`\`tsx
-const form = state({ email: "", errors: { email: "" } })
-
-const Signup = () => (
-  <form
-    data-signals={mod(form.defaults, { ifMissing: true })}
-    data-on:submit={mod(post("/signup"), { prevent: true })}
-  >
-    <input data-bind={form.refs.email} />
-    <small
-      data-show={form.refs.errors.email}
-      data-text={form.refs.errors.email}
-    />
-  </form>
-)
-\`\`\`
+with \`get\`/\`post\`/\`put\`/\`patch\`/\`del\`.
 
 - Wrap a value with \`mod(value, modifiers)\` when an attribute needs \`__modifier\`
   suffixes, e.g. \`data-on:input={mod(get("/search"), { debounce: "200ms" })}\`.
@@ -77,16 +60,79 @@ const Signup = () => (
 - Use the \`js\` tagged template for inline Datastar expressions; it safely
   serializes signal refs and literals.
 
-## Reading signals at the request boundary
+## State: one named \`state(...)\` per piece of UI
 
-\`\`\`ts
-const signals = await read.signals(c.req.raw)
+Every form, dialog, or widget gets its own \`state(name, fields)\`. All of its
+signals live under that name (\`$signup.email\`), so resetting or patching one
+piece of UI cannot touch another.
+
+\`\`\`tsx
+const signup = state("signup", { email: "", errors: { email: "" } })
+
+const Signup = () => (
+  <form
+    data-signals={signup}
+    data-on:submit={mod(post("/signup"), { prevent: true })}
+  >
+    <input data-bind={signup.refs.email} />
+    <small
+      data-show={signup.refs.errors.email}
+      data-text={signup.refs.errors.email}
+    />
+  </form>
+)
 \`\`\`
 
-\`read.signals(request)\` decodes Datastar's signal payload from a native
-\`Request\` (the \`datastar\` query param for GET/DELETE, the JSON body otherwise).
-Validate the result with your own layer (e.g. Zod). It throws
-\`read.SignalParseError\` / \`read.SignalShapeError\` on malformed input.
+- \`data-signals={signup}\` puts the state on the page. It sets initial values only
+  where the browser has none, so a re-rendered element never wipes user input.
+- When the first render needs backend values, such as a prefilled edit form, use
+  \`data-signals={profile.from({ name: user.name })}\`.
+- \`signup.patch({...})\` and \`signup.reset({...})\` are complete signal payloads,
+  already under the state's name. Pass them straight to \`reply.signals(...)\` or
+  \`event.signals(...)\`.
+- You pass \`patch\` and \`reset\` the state's own fields, without the name:
+  \`signup.patch({ errors: { email: "Taken" } })\`.
+- \`signup.refs.email\` is the typed ref for attributes and \`js\` templates.
+- Never write a state's signal names by hand (\`event.signals({ email: "" })\`,
+  \`"$email"\`, a filter regex). A hand-written name silently misses the state.
+- Signal filters take refs and states, not regexes:
+  \`filterSignals: { include: [signup.refs.email] }\`, \`{ include: signup }\`.
+  Each selects its own path and everything below it.
+- The schema you pass to \`read.validate\` may only read fields the state has; a
+  misspelled schema key is a type error.
+- Field types come from the defaults. When a default cannot show the type, such as
+  an empty array, pass the fields and the name as type arguments:
+  \`state<{ tags: string[] }, "filters">("filters", { tags: [] })\`.
+- A page with several pieces of UI lists their states: \`data-signals={[a, b]}\`.
+  Two states on one page need different names; the same name twice throws at
+  render. For UI repeated per row, put the row in the name:
+  \`\`state(\`row\${id}\`, {...})\`\`.
+
+## Reading signals at the request boundary
+
+Read one state at a time, with the schema for that state's own fields:
+
+\`\`\`ts
+const Signup = z.object({ email: z.email("Enter a valid email") })
+
+const result = await read.validate(c.req.raw, signup, Signup)
+if (result.issues) {
+  const { fields } = read.flattenIssues(result.issues)
+  return reply.signals(signup.patch({ errors: { email: fields.email?.[0] ?? "" } }))
+}
+result.value.email
+\`\`\`
+
+- \`read.validate(request, state, schema)\` takes any Standard Schema (Zod,
+  Valibot, ArkType). Issue paths are relative to the state, so \`fields.email\`
+  lines up with \`signup.refs.errors.email\`.
+- This is the only way to read a state. \`read.signals(request)\` returns every
+  signal the request sent, for signals that belong to no state.
+- Signals come from the \`datastar\` query param for GET/DELETE and the JSON body
+  otherwise. Malformed input throws \`read.SignalParseError\` /
+  \`read.SignalShapeError\`.
+- Every reply that finishes a flow resets its state: \`signup.reset()\`. Send the
+  whole errors object on each validation reply so stale messages cannot linger.
 
 ## Replying with native Responses
 
@@ -108,7 +154,7 @@ ordinary HTTP status semantics.
 ## Minimal example (Hono)
 
 \`\`\`tsx
-import { reply } from "datastar-kit"
+import { post, reply } from "datastar-kit"
 import { Hono } from "hono"
 
 const Count = ({ n }: { n: number }) => <span id="count">{n}</span>

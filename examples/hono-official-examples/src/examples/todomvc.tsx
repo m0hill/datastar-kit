@@ -5,7 +5,7 @@ import { ExampleLayout, pageHead } from "../layout.js"
 
 const schema = z.object({ input: z.string().default("") })
 
-const todoInputState = state({ input: "" })
+const todoInputState = state("todoInput", { input: "" })
 
 interface Todo {
   text: string
@@ -117,7 +117,7 @@ const TodoMvc = () => {
           placeholder="What needs to be done?"
           {...(editingIndex === undefined
             ? {
-                "data-signals": mod(todoInputState.defaults, { ifMissing: true }),
+                "data-signals": todoInputState,
                 "data-bind": todoInputState.refs.input,
                 "data-on:keydown": js`if (evt.key === ${"Enter"} && ${todoInputState.refs.input}.trim()) { ${patch("/examples/todomvc/-1")}; ${todoInputState.refs.input} = ${""} }`
               }
@@ -196,7 +196,9 @@ example.get("/", () =>
 example.get("/updates", () => patchTodos())
 
 example.patch("/-1", async (c) => {
-  const { input } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, todoInputState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { input } = parsed.value
   const text = input.trim()
   if (text.length > 0) {
     todos = [...todos, { text, completed: false }]
@@ -239,7 +241,9 @@ example.get("/:id", (c) => {
 
 example.patch("/:id", async (c) => {
   const index = Number(c.req.param("id"))
-  const { input } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, todoInputState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { input } = parsed.value
   const text = input.trim()
   const todo = todos[index]
   if (text.length > 0 && todo !== undefined) {

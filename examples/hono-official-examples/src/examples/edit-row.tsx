@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, local, mod, patch, put } from "datastar-kit"
+import { event, reply, read, state, get, patch, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -10,7 +10,8 @@ const schema = z.object({
 
 type EditableRow = z.infer<typeof schema>
 
-const editFormState = state({
+const editFormState = state("editForm", {
+  _fetching: false,
   name: "",
   email: "",
   errors: {
@@ -27,7 +28,7 @@ const initialRows: EditableRow[] = [
 ]
 
 let rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
-const fetching = local<boolean>("fetching")
+const fetching = editFormState.refs._fetching
 
 const DisplayRow = ({
   row,
@@ -117,7 +118,7 @@ const EditingRow = ({ index }: { index: number }) => (
 const EditRowTable = ({ editingIndex }: { editingIndex?: number } = {}) => (
   <div
     id="demo"
-    data-signals={mod({ [fetching.name]: false }, { ifMissing: true })}
+    data-signals={editFormState}
   >
     <table>
       <thead>
@@ -203,10 +204,10 @@ example.patch("/:index", async (c) => {
     return c.text(`invalid index: ${param}`, 400)
   }
 
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, editFormState, schema)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
 
     return reply.signals(
       editFormState.patch({
@@ -218,6 +219,6 @@ example.patch("/:index", async (c) => {
     )
   }
 
-  rows[index] = result.data
+  rows[index] = result.value
   return reply.stream([event.signals(editFormState.reset()), event.patch(<EditRowTable />)])
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { preserve, signal } from "../src/ds/index.js"
+import { preserve, signal, state } from "../src/ds/index.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 
@@ -34,6 +34,38 @@ describe("Datastar attribute rendering", () => {
     )
     expect(() => runtimeJsx("div", { title: { text: "Hi" } })).toThrow(
       'Unsupported prop value for "title"'
+    )
+  })
+})
+
+describe("data-signals with states", () => {
+  const signup = state("signup", { email: "", errors: { email: "" } })
+  const search = state("search", { query: "" })
+
+  it("sets a state's initial values under its name, only where the browser has none", () => {
+    expect(renderToString(<form data-signals={signup} />)).toBe(
+      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}}"></form>`
+    )
+  })
+
+  it("puts several states on one element", () => {
+    expect(renderToString(<main data-signals={[signup, search]} />)).toBe(
+      `<main data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}, &quot;search&quot;: {&quot;query&quot;: &quot;&quot;}}"></main>`
+    )
+  })
+
+  it("starts a state from backend values while keeping the rest of its defaults", () => {
+    expect(renderToString(<form data-signals={signup.from({ email: "ada@example.com" })} />)).toBe(
+      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;ada@example.com&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}}"></form>`
+    )
+    expect(signup.reset()).toEqual({ signup: { email: "", errors: { email: "" } } })
+  })
+
+  it("rejects two states with the same name, which would share signals", () => {
+    const otherSignup = state("signup", { name: "" })
+
+    expect(() => renderToString(<main data-signals={[signup, otherSignup]} />)).toThrow(
+      'data-signals received two states named "signup"'
     )
   })
 })

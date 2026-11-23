@@ -75,8 +75,9 @@ A command and a live view share the same loader and view, so they cannot drift:
 ```tsx
 // Command: mutate, then signal the change.
 app.post("/todos", async (c) => {
-  const input = TodoSchema.parse(await read.signals(c.req.raw))
-  await todos.create(input)
+  const result = await read.validate(c.req.raw, todoForm, TodoSchema)
+  if (result.issues) return c.body(null, 400)
+  await todos.create(result.value)
   todoInvalidations.publish() // wake the streams
   return reply.done()
 })

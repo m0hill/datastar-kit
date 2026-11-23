@@ -1,4 +1,4 @@
-import { read as core, type SignalState } from "datastar-kit"
+import { read as core, type AnyState, type SignalState } from "datastar-kit"
 import { Data, Effect, Schema, SchemaIssue } from "effect"
 import { HttpServerRequest, type HttpServerError } from "effect/http"
 
@@ -32,18 +32,25 @@ export const signals: Effect.Effect<
 })
 
 /**
- * Reads the current request's Datastar signals and decodes them with an Effect schema.
+ * Reads the signals of one `state(...)` from the current request and decodes them with an Effect
+ * schema. The schema describes the state's own fields, so issue paths line up with its keys, and
+ * every field it reads must be a field of the state.
  *
- * @param schema Effect schema for the signal state. Decoding reports every issue.
+ * @param state State whose signals to decode.
+ * @param schema Effect schema for the state's fields. Decoding reports every issue.
  * @returns The decoded value. Fails like `signals`, or with `SchemaError`.
  */
-export const decode = <S extends Schema.Constraint>(
-  schema: S
+export const decode = <T extends SignalState, S extends Schema.Constraint>(
+  state: AnyState<T>,
+  schema: S & core.SchemaFieldCheck<T, S["Encoded"]>
 ): Effect.Effect<
   S["Type"],
   SignalReadError | HttpServerError.HttpServerError | Schema.SchemaError,
   HttpServerRequest.HttpServerRequest | S["DecodingServices"]
-> => Effect.flatMap(signals, Schema.decodeUnknownEffect(schema, { errors: "all" }))
+> =>
+  Effect.flatMap(signals, (all) =>
+    Schema.decodeUnknownEffect(schema, { errors: "all" })(all[state.name])
+  )
 
 const standardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 

@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, local, mod } from "datastar-kit"
+import { reply, state, js, local } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const componentState = state({ _name: "Your Name" })
+const componentState = state("component", { _name: "Your Name" })
 const reversed = local<string>("reversed")
 
 export const example = new Hono()
@@ -17,7 +17,7 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(componentState.defaults, { ifMissing: true })}
+        data-signals={componentState}
       >
         <label>
           Reversed

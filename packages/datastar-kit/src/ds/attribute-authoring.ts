@@ -3,13 +3,17 @@ import {
   isExpressionForm,
   modifierTargetOf,
   resolveDatastarAttribute,
+  takesSignalFilter,
   takesSignalName,
   type ResolvedDatastarAttribute
 } from "./attribute-metadata.js"
-import { toJs } from "./expression.js"
+import type { SignalFilter } from "./attribute-types.js"
+import { isExpr, toJs } from "./expression.js"
 import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
-import { isDatastarModifiedValue } from "./modifiers.js"
+import { isDatastarModifiedValue, mod } from "./modifiers.js"
+import { resolveSignalFilter } from "./signal-filter.js"
 import { Signal } from "./signals.js"
+import { initialSignals } from "./state.js"
 
 /** A JSX attribute after Datastar-specific name and value normalization. */
 export type NormalizedDatastarAttribute = {
@@ -19,16 +23,24 @@ export type NormalizedDatastarAttribute = {
   readonly value: unknown
 }
 
+// Filter attributes also take booleans, strings, and expressions; only a plain object is a filter.
+const isSignalFilter = (value: unknown): value is SignalFilter =>
+  typeof value === "object" && value !== null && !isExpr(value) && !Array.isArray(value)
+
 // Objects (expressions, arrays, plain objects) always serialize; primitives only where the
 // attribute takes expression source. Custom `data-*` attributes resolve to undefined.
 const normalizeDatastarValue = (
   resolved: ResolvedDatastarAttribute | undefined,
-  value: unknown
+  authored: unknown
 ): unknown => {
-  if (value instanceof Signal && resolved !== undefined && takesSignalName(resolved)) {
-    return value.name
+  if (authored instanceof Signal && resolved !== undefined && takesSignalName(resolved)) {
+    return authored.name
   }
 
+  const value =
+    resolved !== undefined && takesSignalFilter(resolved) && isSignalFilter(authored)
+      ? resolveSignalFilter(authored)
+      : authored
   const serializable =
     (typeof value === "object" && value !== null) ||
     (resolved !== undefined &&
@@ -56,6 +68,13 @@ export const normalizeDatastarAttribute = (
 ): NormalizedDatastarAttribute => {
   if (!isDatastarAttribute(name)) {
     return { name, value }
+  }
+
+  // A state sets its initial values only where the browser has none, so a re-rendered element
+  // never overwrites what the user typed.
+  const initial = name === "data-signals" ? initialSignals(value) : undefined
+  if (initial !== undefined) {
+    return normalizeDatastarAttribute(name, mod(initial, { ifMissing: true }))
   }
 
   const resolved = resolveDatastarAttribute(name)

@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, mod } from "datastar-kit"
+import { reply, state, js } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const keyState = state({ key: "" })
+const keyState = state("key", { key: "" })
 
 const keys = [
   "KEY ELSE",
@@ -31,7 +31,7 @@ example.get("/", () =>
     >
       <div
         id="demo"
-        data-signals={mod(keyState.defaults, { ifMissing: true })}
+        data-signals={keyState}
       >
         <p>
           Key pressed: <span data-text={keyState.refs.key}></span>

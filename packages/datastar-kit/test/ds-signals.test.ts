@@ -5,7 +5,7 @@ import type { Expr, Signal } from "../src/ds/index.js"
 if (false) {
   const count = signal<number>("count")
   const numericExpression = js<number>("$count")
-  const countRef = state({ count: 0 }).refs.count
+  const countRef = state("counter", { count: 0 }).refs.count
 
   // @ts-expect-error A numeric signal is not a boolean signal.
   const booleanSignal: Signal<boolean> = count

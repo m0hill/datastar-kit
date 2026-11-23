@@ -8,6 +8,8 @@ import type {
 } from "./modifiers.js"
 import type { SignalValue } from "../types.js"
 import type { SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
+import type { SignalPath } from "./signal-filter.js"
+import type { AnyState } from "./state.js"
 
 /** JavaScript value that can be read from a Datastar expression without being an effect result. */
 export type DatastarReadableValue =
@@ -172,11 +174,17 @@ export type DatastarBindAttribute<Reference extends DatastarSignalReference> =
  */
 // A type alias rather than an interface, so it fits JSX attribute value index signatures.
 export type SignalFilter = {
-  /** Regular expression or expression selecting signal paths to include. */
-  readonly include?: Expr<RegExp> | RegExp | string | undefined
-  /** Regular expression or expression selecting signal paths to exclude. */
-  readonly exclude?: Expr<RegExp> | RegExp | string | undefined
+  /** Signals to include: signal refs or states, or a regular expression over signal paths. */
+  readonly include?: SignalFilterPaths | undefined
+  /** Signals to exclude: signal refs or states, or a regular expression over signal paths. */
+  readonly exclude?: SignalFilterPaths | undefined
 }
+
+/**
+ * What a signal filter selects. Prefer refs and states, such as `[form.refs.email, dialog]`:
+ * each selects its own path and every path below it, and follows the state when it is renamed.
+ */
+export type SignalFilterPaths = SignalPath | readonly SignalPath[] | Expr<RegExp> | RegExp | string
 
 /** Signal filter accepted by filter-valued Datastar attributes; the same type as {@link SignalFilter}. */
 export type DatastarSignalFilterInput = SignalFilter
@@ -379,8 +387,14 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
   "data-scroll-into-view"?: DatastarPresenceValue | undefined
   /** Shows or hides the element based on expression truthiness. @see https://data-star.dev/reference/attributes#data-show */
   "data-show"?: DatastarTruthyExpression | undefined
-  /** Patches signals from structured signal defaults. @see https://data-star.dev/reference/attributes#data-signals */
+  /**
+   * Patches signals. Pass a `state(...)`, or a list of them, to set their initial values without
+   * overwriting ones the browser already has; two states in a list cannot share a name.
+   * @see https://data-star.dev/reference/attributes#data-signals
+   */
   "data-signals"?:
+    | AnyState
+    | readonly AnyState[]
     | DatastarModifiable<
         SignalStateInput | Expr<SignalStateInput> | string,
         DatastarSignalsModifierKey

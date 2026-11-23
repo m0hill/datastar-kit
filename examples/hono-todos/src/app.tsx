@@ -14,7 +14,7 @@ interface Todo {
 const todos: Todo[] = []
 let nextId = 1
 
-const todoForm = state({
+const todoForm = state("todoForm", {
   title: "",
   errors: {
     title: ""
@@ -69,7 +69,7 @@ const TodoList = (props: { todos: Todo[] }) => {
 }
 
 const TodoPage = (props: { todos: Todo[] }) => (
-  <main data-signals={mod(todoForm.defaults, { ifMissing: true })}>
+  <main data-signals={todoForm}>
     <h1>Hono todos</h1>
     <form
       id="todo-form"
@@ -110,7 +110,7 @@ app.get("/", () =>
 )
 
 app.post("/todos", async (c) => {
-  const result = await read.validate(c.req.raw, TodoSignals)
+  const result = await read.validate(c.req.raw, todoForm, TodoSignals)
 
   if (result.issues) {
     const { fields } = read.flattenIssues(result.issues)

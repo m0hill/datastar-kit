@@ -33,8 +33,10 @@ export type {
   DatastarTextExpression,
   DatastarTextValue,
   DatastarTruthyExpression,
-  SignalFilter
+  SignalFilter,
+  SignalFilterPaths
 } from "./attribute-types.js"
+export type { SignalPath } from "./signal-filter.js"
 
 export { preserve } from "./attributes.js"
 
@@ -54,4 +56,4 @@ export { computed, local, Signal, SignalNameError, signal } from "./signals.js"
 export type { Computed, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 
 export { state } from "./state.js"
-export type { State, StatePatch, StateSignalRefs } from "./state.js"
+export type { AnyState, State, StatePatch, StateSignalRefs } from "./state.js"

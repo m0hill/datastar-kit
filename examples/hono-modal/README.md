@@ -4,7 +4,7 @@ Minimal Hono + TSX example showing a server-rendered native `<dialog>` controlle
 
 - `serveStatic` serves `static/styles.css`.
 - `@get('/modal')` patches the dialog into `#modal-slot`.
-- `modalOpen` drives `showModal()` / `close()` with `data-effect`.
+- `modal.open` drives `showModal()` / `close()` with `data-effect`.
 
 ## Run
 

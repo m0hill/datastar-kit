@@ -1,14 +1,17 @@
 import { Hono } from "hono"
-import { event, reply, read, action, state, js, mod, put, regex } from "datastar-kit"
+import { event, reply, read, action, state, js, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const schema = z.object({ selections: z.array(z.boolean()).default([]) })
 
-const bulkUpdateState = state<{ _fetching: boolean; selections: boolean[] }>({
-  _fetching: false,
-  selections: []
-})
+const bulkUpdateState = state<{ _fetching: boolean; selections: boolean[] }, "bulkUpdate">(
+  "bulkUpdate",
+  {
+    _fetching: false,
+    selections: []
+  }
+)
 
 type BulkStatus = "Active" | "Inactive"
 
@@ -35,7 +38,7 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
   <div
     id="demo"
     class="stack"
-    data-signals={mod(bulkUpdateState.defaults, { ifMissing: true })}
+    data-signals={bulkUpdateState}
   >
     <table id="bulk-update">
       <thead>
@@ -45,7 +48,7 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
               type="checkbox"
               aria-label="Select all rows"
               data-on:change={action("setAll", js`el.checked`, {
-                include: regex("^selections")
+                include: bulkUpdateState.refs.selections
               })}
               data-effect={js`el.checked = ${bulkUpdateState.refs.selections}.every(Boolean)`}
               data-attr:disabled={bulkUpdateState.refs._fetching}
@@ -108,7 +111,9 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
 )
 
 const updateSelectedRows = async (request: Request, status: BulkStatus): Promise<Response> => {
-  const { selections } = schema.parse(await read.signals(request))
+  const parsed = await read.validate(request, bulkUpdateState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { selections } = parsed.value
   const selectedRows = new Set<number>()
 
   rows = rows.map((row, index) => {
@@ -123,7 +128,9 @@ const updateSelectedRows = async (request: Request, status: BulkStatus): Promise
   })
 
   return reply.stream([
-    event.signals({ selections: Array.from({ length: rows.length }, () => false) }),
+    event.signals(
+      bulkUpdateState.patch({ selections: Array.from({ length: rows.length }, () => false) })
+    ),
     event.patch(<BulkTable highlightedRows={selectedRows} />)
   ])
 }

@@ -11,7 +11,7 @@ const schema = z.object({
 
 type Contact = z.infer<typeof schema>
 
-const editFormState = state({
+const editFormState = state("editForm", {
   firstName: "",
   lastName: "",
   email: "",
@@ -158,10 +158,10 @@ example.patch("/reset", () => {
 })
 
 example.put("/", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, editFormState, schema)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
+    const { fields: fieldErrors } = read.flattenIssues(result.issues)
 
     return reply.signals(
       editFormState.patch({
@@ -174,6 +174,6 @@ example.put("/", async (c) => {
     )
   }
 
-  contact = result.data
+  contact = result.value
   return reply.stream([event.signals(editFormState.reset(contact)), event.patch(<ContactView />)])
 })

@@ -77,7 +77,7 @@ Documentation pages live in `packages/website/content/docs/*.md` and are compile
 - `actions.ts` — Datastar action expressions (`get`, `post`, ...).
 - `expression.ts` — Datastar expression serialization (`js`, `regex`).
 - `signals.ts` — signal refs and name validation.
-- `state.ts` — typed helpers around grouped signal defaults.
+- `state.ts` — named, typed signal state for one piece of UI.
 - `attributes.ts`, `attribute-metadata.ts`, `attribute-types.ts`, `modifiers.ts`, `modifier-rendering.ts` — `data-*` attribute typing and modifier rendering.
 - `attribute-authoring.ts` — turns signal refs, `mod()` values, and expressions into rendered `data-*` attributes for the element core.
 

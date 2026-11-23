@@ -9,7 +9,7 @@ const loginSchema = z.object({
   password: z.string().min(1, "Enter your password")
 })
 
-const loginState = state({
+const loginState = state("login", {
   username: "",
   password: "",
   _validation: {
@@ -19,10 +19,20 @@ const loginState = state({
   }
 })
 
+// Error patches list every field, so a message from an earlier attempt cannot linger.
+const loginErrors = (fields: read.FlattenedIssues["fields"]) =>
+  loginState.patch({
+    _validation: {
+      form: fields.form?.[0] ?? "",
+      username: fields.username?.[0] ?? "",
+      password: fields.password?.[0] ?? ""
+    }
+  })
+
 const LoginPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
-    data-signals={mod(loginState.defaults, { ifMissing: true })}
+    data-signals={loginState}
   >
     <section class="w-full max-w-96 bg-surface border border-border p-6 flex flex-col gap-5 shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
       <div class="flex items-center gap-2 border-b border-border pb-4">
@@ -99,31 +109,14 @@ export const registerLoginPage = (app: App) => {
   })
 
   app.post("/login", async (c) => {
-    const result = loginSchema.safeParse(await read.signals(c.req.raw))
-    if (!result.success) {
-      const { fieldErrors } = z.flattenError(result.error)
-
-      return reply.signals(
-        loginState.patch({
-          _validation: {
-            ...loginState.defaults._validation,
-            username: fieldErrors.username?.[0] ?? "",
-            password: fieldErrors.password?.[0] ?? ""
-          }
-        })
-      )
+    const result = await read.validate(c.req.raw, loginState, loginSchema)
+    if (result.issues) {
+      return reply.signals(loginErrors(read.flattenIssues(result.issues).fields))
     }
 
-    const user = await authenticate(result.data)
+    const user = await authenticate(result.value)
     if (user === null) {
-      return reply.signals(
-        loginState.patch({
-          _validation: {
-            ...loginState.defaults._validation,
-            form: "Username or password is incorrect"
-          }
-        })
-      )
+      return reply.signals(loginErrors({ form: ["Username or password is incorrect"] }))
     }
 
     return reply.navigate(

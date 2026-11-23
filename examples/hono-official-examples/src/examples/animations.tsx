@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, del, get, local, mod } from "datastar-kit"
+import { event, reply, read, state, del, get, local } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -25,15 +25,16 @@ const Throb = ({ index }: { index: number }) => {
   )
 }
 
+const animationState = state("animation", { shouldRestore: false })
+
 const ViewTransitionButton = ({ restored }: { restored: boolean }) => {
-  const animationState = state({ shouldRestore: restored })
   const fetching = local<boolean>("vtFetching")
 
   return (
     <button
       id="view-transition"
       class={restored ? "success" : "info"}
-      data-signals={mod(animationState.defaults, { ifMissing: true })}
+      data-signals={animationState.from({ shouldRestore: restored })}
       data-indicator={fetching}
       data-attr:disabled={fetching}
       data-on:click={get("/examples/animations/view_transition")}
@@ -128,7 +129,9 @@ example.get("/throb", (c) =>
 )
 
 example.get("/view_transition", async (c) => {
-  const { shouldRestore } = schema.parse(await read.signals(c.req.raw))
+  const parsed = await read.validate(c.req.raw, animationState, schema)
+  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
+  const { shouldRestore } = parsed.value
 
   return reply.patch(<ViewTransitionButton restored={!shouldRestore} />, {
     useViewTransition: true

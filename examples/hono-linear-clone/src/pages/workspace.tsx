@@ -15,42 +15,58 @@ import {
 import { invalidations } from "../realtime/hub.js"
 
 const projectSchema = z.object({
-  projectName: z.string().trim().min(2, "Name the project"),
-  projectKey: z
+  name: z.string().trim().min(2, "Name the project"),
+  key: z
     .string()
     .trim()
     .min(2, "Use at least 2 characters")
     .max(8, "Keep keys short")
     .regex(/^[A-Z0-9]+$/i, "Use letters and numbers"),
-  projectDescription: z.string().trim().max(240, "Keep it under 240 characters").optional()
+  description: z.string().trim().max(240, "Keep it under 240 characters").optional()
 })
 
-const createIssueSchema = z.object({
+const issueSchema = z.object({
   projectId: z.coerce.number().int().positive("Create a project first"),
-  issueTitle: z.string().trim().min(3, "Write a clear title"),
-  issueDescription: z.string().trim().max(2000, "Keep it under 2000 characters").optional(),
-  issueStatus: z.enum(issueStatusValues),
-  issuePriority: z.enum(issuePriorityValues)
+  title: z.string().trim().min(3, "Write a clear title"),
+  description: z.string().trim().max(2000, "Keep it under 2000 characters").optional(),
+  status: z.enum(issueStatusValues),
+  priority: z.enum(issuePriorityValues)
 })
 
-const workspaceState = state({
-  projectId: "",
-  projectName: "",
-  projectKey: "",
-  projectDescription: "",
-  issueTitle: "",
-  issueDescription: "",
-  issueStatus: "todo",
-  issuePriority: "medium",
-  modalOpen: false,
-  _validation: {
-    form: "",
-    projectName: "",
-    projectKey: "",
-    projectDescription: "",
-    issueTitle: ""
-  }
+const projectForm = state("projectForm", {
+  name: "",
+  key: "",
+  description: "",
+  _validation: { name: "", key: "", description: "" }
 })
+
+// Error patches list every field, so a message from an earlier attempt cannot linger.
+const projectFormErrors = (fields: read.FlattenedIssues["fields"]) =>
+  projectForm.patch({
+    _validation: {
+      name: fields.name?.[0] ?? "",
+      key: fields.key?.[0] ?? "",
+      description: fields.description?.[0] ?? ""
+    }
+  })
+
+const issueDialog = state("issueDialog", {
+  open: false,
+  projectId: "",
+  title: "",
+  description: "",
+  status: "todo",
+  priority: "medium",
+  _validation: { projectId: "", title: "" }
+})
+
+const issueDialogErrors = (fields: read.FlattenedIssues["fields"]) =>
+  issueDialog.patch({
+    _validation: {
+      projectId: fields.projectId?.[0] ?? "",
+      title: fields.title?.[0] ?? ""
+    }
+  })
 
 export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },
@@ -110,11 +126,11 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
             <input
               class="field"
               placeholder="Engineering"
-              data-bind={workspaceState.refs.projectName}
+              data-bind={projectForm.refs.name}
             />
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={workspaceState.refs._validation.projectName}
+              data-text={projectForm.refs._validation.name}
             ></small>
           </label>
           <label class="flex flex-col gap-1.5 section-label">
@@ -123,11 +139,11 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
               class="field"
               placeholder="ENG"
               maxlength={8}
-              data-bind={workspaceState.refs.projectKey}
+              data-bind={projectForm.refs.key}
             />
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={workspaceState.refs._validation.projectKey}
+              data-text={projectForm.refs._validation.key}
             ></small>
           </label>
           <label class="flex flex-col gap-1.5 section-label">
@@ -135,11 +151,11 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
             <textarea
               class="field"
               rows={2}
-              data-bind={workspaceState.refs.projectDescription}
+              data-bind={projectForm.refs.description}
             ></textarea>
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={workspaceState.refs._validation.projectDescription}
+              data-text={projectForm.refs._validation.description}
             ></small>
           </label>
           <button
@@ -280,7 +296,7 @@ export const IssueProjectSelect = (props: { projects: Project[] }) => (
   <select
     id="issue-project-select"
     class="field"
-    data-bind={workspaceState.refs.projectId}
+    data-bind={issueDialog.refs.projectId}
   >
     <option value="">Select project</option>
     {props.projects.map((project) => (
@@ -305,7 +321,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn h-8 w-8 p-0"
-        data-on:click={js`${workspaceState.refs.modalOpen} = false`}
+        data-on:click={js`${issueDialog.refs.open} = false`}
       >
         <svg
           width="14"
@@ -327,11 +343,11 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         class="field"
         autofocus
         placeholder="Fix keyboard focus after creating an issue"
-        data-bind={workspaceState.refs.issueTitle}
+        data-bind={issueDialog.refs.title}
       />
       <small
         class="text-danger text-[13px] font-medium min-h-4"
-        data-text={workspaceState.refs._validation.issueTitle}
+        data-text={issueDialog.refs._validation.title}
       ></small>
     </label>
     <label class="flex flex-col gap-1.5 section-label">
@@ -340,7 +356,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         class="field"
         rows={3}
         placeholder="Add a description..."
-        data-bind={workspaceState.refs.issueDescription}
+        data-bind={issueDialog.refs.description}
       ></textarea>
     </label>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -349,14 +365,14 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         <IssueProjectSelect projects={props.projects} />
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={workspaceState.refs._validation.form}
+          data-text={issueDialog.refs._validation.projectId}
         ></small>
       </label>
       <label class="flex flex-col gap-1.5 section-label">
         Status
         <select
           class="field"
-          data-bind={workspaceState.refs.issueStatus}
+          data-bind={issueDialog.refs.status}
         >
           {issueStatuses.map((status) => (
             <option value={status.value}>{status.label}</option>
@@ -367,7 +383,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         Priority
         <select
           class="field"
-          data-bind={workspaceState.refs.issuePriority}
+          data-bind={issueDialog.refs.priority}
         >
           {issuePriorities.map((priority) => (
             <option value={priority.value}>{priority.label}</option>
@@ -379,7 +395,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn"
-        data-on:click={js`${workspaceState.refs.modalOpen} = false`}
+        data-on:click={js`${issueDialog.refs.open} = false`}
       >
         Cancel
       </button>
@@ -397,9 +413,9 @@ const IssueModal = (props: { projects: Project[] }) => (
   <dialog
     id="issue-modal"
     class="bg-transparent p-0 m-0 max-w-none max-h-none w-full h-full border-0"
-    data-effect={js`${workspaceState.refs.modalOpen} ? (!el.open && el.showModal()) : (el.open && el.close())`}
-    data-on:click={js`if (evt.target === el) { ${workspaceState.refs.modalOpen} = false }`}
-    data-on:close={js`${workspaceState.refs.modalOpen} = false`}
+    data-effect={js`${issueDialog.refs.open} ? (!el.open && el.showModal()) : (el.open && el.close())`}
+    data-on:click={js`if (evt.target === el) { ${issueDialog.refs.open} = false }`}
+    data-on:close={js`${issueDialog.refs.open} = false`}
   >
     <div class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4">
       <div id="modal-content">
@@ -412,7 +428,7 @@ const IssueModal = (props: { projects: Project[] }) => (
 const Page = (props: { user: User; projects: Project[]; issues: Issue[] }) => (
   <main
     class="h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-bg overflow-hidden"
-    data-signals={mod(workspaceState.defaults, { ifMissing: true })}
+    data-signals={[projectForm, issueDialog]}
     data-init={get("/workspace/live")}
   >
     <div class="hidden lg:flex">
@@ -460,6 +476,8 @@ export const registerWorkspacePage = (app: App) => {
     )
   })
 
+  // The live stream is the only place that renders workspace data. Commands change the data and
+  // publish an invalidation, and their replies only change their own state.
   app.get("/workspace/live", async (c) => {
     const user = c.get("user")
 
@@ -490,78 +508,32 @@ export const registerWorkspacePage = (app: App) => {
     })
   })
 
-  app.get("/workspace/modal/issue", async () => {
-    const projects = await readProjects()
-    return reply.stream([
-      event.patch(<IssueProjectSelect projects={projects} />),
-      event.signals(workspaceState.patch({ modalOpen: true }))
-    ])
-  })
+  app.get("/workspace/modal/issue", () => reply.signals(issueDialog.reset({ open: true })))
 
   app.post("/projects", async (c) => {
-    const parsedProject = projectSchema.safeParse(await read.signals(c.req.raw))
-    if (!parsedProject.success) {
-      const { fieldErrors } = z.flattenError(parsedProject.error)
-      return reply.signals(
-        workspaceState.patch({
-          _validation: {
-            ...workspaceState.defaults._validation,
-            projectName: fieldErrors.projectName?.[0] ?? "",
-            projectKey: fieldErrors.projectKey?.[0] ?? "",
-            projectDescription: fieldErrors.projectDescription?.[0] ?? ""
-          }
-        })
-      )
+    const parsedProject = await read.validate(c.req.raw, projectForm, projectSchema)
+    if (parsedProject.issues) {
+      return reply.signals(projectFormErrors(read.flattenIssues(parsedProject.issues).fields))
     }
 
-    const project = await createProject(c.get("user"), parsedProject.data)
+    const project = await createProject(c.get("user"), parsedProject.value)
     if (project === null) {
-      return reply.signals(
-        workspaceState.patch({
-          _validation: {
-            ...workspaceState.defaults._validation,
-            projectKey: "Project keys must be unique"
-          }
-        })
-      )
+      return reply.signals(projectFormErrors({ key: ["Project keys must be unique"] }))
     }
 
     invalidations.publish()
-    const user = c.get("user")
-    const projects = await readProjects()
-    return reply.stream([
-      event.signals(workspaceState.reset()),
-      event.patch(
-        <Sidebar
-          user={user}
-          projects={projects}
-        />
-      ),
-      event.patch(<IssueProjectSelect projects={projects} />)
-    ])
+    return reply.signals(projectForm.reset())
   })
 
   app.post("/issues", async (c) => {
-    const parsedIssue = createIssueSchema.safeParse(await read.signals(c.req.raw))
-    if (!parsedIssue.success) {
-      const { fieldErrors } = z.flattenError(parsedIssue.error)
-      return reply.signals(
-        workspaceState.patch({
-          _validation: {
-            ...workspaceState.defaults._validation,
-            form: fieldErrors.projectId?.[0] ?? "",
-            issueTitle: fieldErrors.issueTitle?.[0] ?? ""
-          }
-        })
-      )
+    const parsedIssue = await read.validate(c.req.raw, issueDialog, issueSchema)
+    if (parsedIssue.issues) {
+      return reply.signals(issueDialogErrors(read.flattenIssues(parsedIssue.issues).fields))
     }
 
-    const issue = await createIssue(c.get("user"), parsedIssue.data)
+    const issue = await createIssue(c.get("user"), parsedIssue.value)
     invalidations.publish()
-    return reply.stream([
-      event.signals(workspaceState.reset()),
-      event.navigate(`/issues/${issue.id}`)
-    ])
+    return reply.stream([event.signals(issueDialog.reset()), event.navigate(`/issues/${issue.id}`)])
   })
 
   app.post("/logout", async (c) => {

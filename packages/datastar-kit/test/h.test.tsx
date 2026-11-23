@@ -13,7 +13,7 @@ import {
   type HtmlNode
 } from "../src/index.js"
 
-const form = state({ email: "", agree: false })
+const form = state("form", { email: "", agree: false })
 const count = signal<number, "count">("count")
 
 const FieldJsx = (props: { readonly label: string; readonly children?: HtmlChild }) => (
@@ -29,7 +29,7 @@ describe("h()", () => {
   it("renders exactly what the equivalent JSX renders", () => {
     const viaJsx = (
       <form
-        data-signals={mod(form.defaults, { ifMissing: true })}
+        data-signals={form}
         data-on:submit={mod(post("/signup"), { prevent: true })}
       >
         <FieldJsx label="Email">
@@ -52,7 +52,7 @@ describe("h()", () => {
 
     const viaTagFunctions = h.form(
       {
-        "data-signals": mod(form.defaults, { ifMissing: true }),
+        "data-signals": form,
         "data-on:submit": mod(post("/signup"), { prevent: true })
       },
       h(FieldH, { label: "Email" }, h.input({ type: "email", "data-bind": form.refs.email })),
@@ -69,7 +69,7 @@ describe("h()", () => {
     const viaTagNames = h(
       "form",
       {
-        "data-signals": mod(form.defaults, { ifMissing: true }),
+        "data-signals": form,
         "data-on:submit": mod(post("/signup"), { prevent: true })
       },
       h(FieldH, { label: "Email" }, h("input", { type: "email", "data-bind": form.refs.email })),

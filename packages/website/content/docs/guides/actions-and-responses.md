@@ -30,7 +30,7 @@ Build reactive URLs with `queryUrl(...)`:
 ```tsx
 import { get, queryUrl, state } from "datastar-kit"
 
-const search = state({ q: "" })
+const search = state("search", { q: "" })
 
 <input
   type="search"
@@ -56,9 +56,10 @@ import { read, reply } from "datastar-kit"
 
 export async function addTodo(request: Request): Promise<Response> {
   const user = await requireUser(request)
-  const input = TodoSchema.parse(await read.signals(request))
+  const result = await read.validate(request, todoForm, TodoSchema)
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
 
-  await todos.create({ ownerId: user.id, title: input.title })
+  await todos.create({ ownerId: user.id, title: result.value.title })
 
   return reply.done()
 }
@@ -149,7 +150,7 @@ const uploadForm = (
 Inline Datastar expressions are fine for small behavior. When browser-only behavior needs DOM APIs, branching, or comments, register a Datastar action or plugin in a browser module and call it from TSX with `action(...)` or the plugin's native `data-*` attribute:
 
 ```tsx
-import { action, js, signal, type Expr } from "datastar-kit"
+import { action, js, state, type Expr } from "datastar-kit"
 
 declare module "datastar-kit/jsx-runtime" {
   interface CustomJsxAttributes {
@@ -157,11 +158,11 @@ declare module "datastar-kit/jsx-runtime" {
   }
 }
 
-const modalOpen = signal<boolean>("modalOpen")
+const dialog = state("dialog", { open: false })
 
-<button data-on:click={js`${modalOpen} = true`}>Open</button>
-<dialog data-effect={action("syncDialog", modalOpen)} />
-<button data-focus-when={modalOpen}>Cancel</button>
+<button data-on:click={js`${dialog.refs.open} = true`}>Open</button>
+<dialog data-effect={action("syncDialog", dialog.refs.open)} />
+<button data-focus-when={dialog.refs.open}>Cancel</button>
 ```
 
 See `examples/hono-custom-actions` for a complete example.

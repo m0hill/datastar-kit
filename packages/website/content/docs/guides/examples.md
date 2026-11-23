@@ -6,13 +6,13 @@ Run commands from the repository root. Node, Bun, and Deno examples usually serv
 
 ## Recommended order
 
-| Start here                      | Why                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| `examples/hono-counter`         | Smallest complete request, page, action, and patch loop.                  |
-| `examples/hono-todos`           | A basic todo app with copyable request/response tests.                    |
-| `examples/hono-form-validation` | Signals, `read.signals(...)`, schema validation, and validation feedback. |
-| `examples/hono-live-counter`    | The live-view model with an in-memory invalidation hub.                   |
-| `examples/elysia-layout`        | Layouts, route-level data loading, named slots, and targeted patches.     |
+| Start here                      | Why                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `examples/hono-counter`         | Smallest complete request, page, action, and patch loop.                   |
+| `examples/hono-todos`           | A basic todo app with copyable request/response tests.                     |
+| `examples/hono-form-validation` | Signals, `read.validate(...)`, schema validation, and validation feedback. |
+| `examples/hono-live-counter`    | The live-view model with an in-memory invalidation hub.                    |
+| `examples/elysia-layout`        | Layouts, route-level data loading, named slots, and targeted patches.      |
 
 ## Example catalog
 

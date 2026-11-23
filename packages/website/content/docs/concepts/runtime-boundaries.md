@@ -3,10 +3,10 @@
 Datastar Kit is intentionally narrow. It speaks Datastar from ordinary fetch-compatible handlers and leaves application policy to your app.
 
 ```ts
-const signals = await read.signals(request)
-const input = FormSchema.parse(signals)
+const result = await read.validate(request, todoForm, TodoSchema)
+if (result.issues) return new Response("Invalid signals", { status: 400 })
 
-await todos.create({ ownerId: user.id, title: input.title })
+await todos.create({ ownerId: user.id, title: result.value.title })
 
 return reply.done()
 ```
@@ -21,7 +21,7 @@ Use Datastar Kit for:
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Datastar attributes and actions | Native `data-*` TSX attributes, `post(...)`, `js`, `state(...)`                                            |
 | Server HTML                     | TSX, `renderToString`, `unsafeHtml`                                                                        |
-| Signal request decoding         | `read.signals(request)`                                                                                    |
+| Signal request decoding         | `read.validate(request, state, schema)`                                                                    |
 | Datastar responses              | `reply.page(...)`, `reply.patch(...)`, `reply.signals(...)`, `reply.stream(...)`, `reply.done(...)`        |
 | Stream chunks                   | `event.patch(...)`, `event.signals(...)`, `event.navigate(...)`, `event.script(...)`, `event.comment(...)` |
 
@@ -42,11 +42,10 @@ That boundary is what lets the same SDK work in Hono, Elysia, Bun, Deno, Cloudfl
 
 ## Request input
 
-Use `read.signals(request)` when a Datastar action sends JSON signal state:
+Use `read.validate(request, state, schema)` when a Datastar action sends JSON signal state. It reads the signals of that one `state(...)` and validates them with your schema:
 
 ```ts
-const state = await read.signals(request)
-const input = SearchSchema.parse(state)
+const result = await read.validate(request, search, SearchSchema)
 ```
 
 Use platform APIs for everything else:

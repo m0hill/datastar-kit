@@ -1,6 +1,6 @@
 import { js, state } from "datastar-kit"
 
-export const composerState = state({ note: "" })
+export const composerState = state("composer", { note: "" })
 
 const COMPOSER_LIMIT = 140
 

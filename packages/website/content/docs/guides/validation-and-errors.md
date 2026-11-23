@@ -6,7 +6,7 @@ Datastar Kit depends on no validator. Schemas, transforms, and domain rules stay
 
 ## Decode, then validate
 
-Use `read.validate(request, schema)` at the Datastar boundary. It decodes the Datastar signals, then validates them with any [Standard Schema](https://standardschema.dev) validator, such as Zod, Valibot, or ArkType:
+Use `read.validate(request, state, schema)` at the Datastar boundary. It decodes the Datastar signals, takes the ones that belong to that state, and validates them with any [Standard Schema](https://standardschema.dev) validator, such as Zod, Valibot, or ArkType:
 
 ```tsx
 import { z } from "zod"
@@ -17,7 +17,7 @@ const ContactInput = z.object({
   email: z.string().trim().email("Enter a valid email")
 })
 
-const contact = state({
+const contact = state("contact", {
   name: "",
   email: "",
   errors: {
@@ -27,7 +27,7 @@ const contact = state({
 })
 
 async function submitContact(request: Request): Promise<Response> {
-  const result = await read.validate(request, ContactInput)
+  const result = await read.validate(request, contact, ContactInput)
 
   if (result.issues) {
     const { fields } = read.flattenIssues(result.issues)
@@ -40,6 +40,8 @@ async function submitContact(request: Request): Promise<Response> {
   return reply.done()
 }
 ```
+
+The schema describes the state's own fields, so `ContactInput` and `contact` share field names, and issue paths are relative to the state: an issue on `email` belongs to `contact.refs.errors.email`.
 
 `result.value` has the schema's output type. Validation failures are returned as `issues` instead of thrown, because they are expected input that usually becomes a UI patch.
 
@@ -54,7 +56,7 @@ async function submitContact(request: Request): Promise<Response> {
 
 Nested fields use dot paths, and array items use their index, such as `"tags.1"`. Which messages go into which signals is up to you. Send `""` for every valid field, because Datastar merges signal patches, so a field you leave out keeps its old error.
 
-`read.validate(request, schema)` still throws when the Datastar payload is malformed or not a JSON object signal tree. Schema validation handles valid JSON with the wrong shape or unacceptable values.
+`read.validate(request, state, schema)` still throws when the Datastar payload is malformed or not a JSON object signal tree. Schema validation handles valid JSON with the wrong shape or unacceptable values.
 
 ## Show field errors
 
@@ -65,7 +67,7 @@ import { mod, post } from "datastar-kit"
 
 const ContactForm = () => (
   <form
-    data-signals={mod(contact.defaults, { ifMissing: true })}
+    data-signals={contact}
     data-on:submit={mod(post("/contact"), { prevent: true })}
   >
     <label>

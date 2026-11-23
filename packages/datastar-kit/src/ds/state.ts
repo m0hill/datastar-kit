@@ -62,42 +62,64 @@ export type StatePatch<T extends SignalState> = {
   readonly [Key in keyof T & string]?: StatePatchValue<T[Key]>
 }
 
-/** A typed signal-state helper created by `state(...)`. */
-export interface State<T extends SignalState> {
-  /** Initial signal values supplied to `state(...)`. */
-  readonly defaults: T
-  /** Nested typed leaf signal refs. */
-  readonly refs: StateSignalRefs<T>
-  /** Returns a type-checked signal patch object for `event.signals(...)` or `reply.signals(...)`. */
+const stateDefaults: unique symbol = Symbol("datastar-kit.state-defaults")
+
+/** A named, typed signal-state helper created by `state(...)`. */
+export interface State<T extends SignalState, Name extends string = string> {
+  /** Top-level signal that holds this state. */
+  readonly name: Name
+  /** @internal Initial signal values, which `data-signals={state}` renders. */
+  readonly [stateDefaults]: T
+  /** Nested typed leaf signal refs, such as `$name.field`. */
+  readonly refs: StateSignalRefs<T, Name>
+  /**
+   * Returns a type-checked signal patch, under the state's name, for `event.signals(...)` or
+   * `reply.signals(...)`.
+   */
   patch(values: StatePatch<T>): SignalState
-  /** Returns the default state, optionally deep-merged with overrides. */
+  /** Returns the default state, under the state's name, optionally deep-merged with overrides. */
   reset(overrides?: StatePatch<T>): SignalState
+  /**
+   * Returns this state with other starting values, for `data-signals` on a page whose first
+   * render depends on backend data: `data-signals={profile.from({ name: user.name })}`.
+   */
+  from(values: StatePatch<T>): AnyState
+}
+
+/** Any `state(...)` helper, whatever its fields. `data-signals` and the request readers take it. */
+export type AnyState<T extends SignalState = SignalState> = Pick<
+  State<T>,
+  "name" | typeof stateDefaults
+>
+
+export const isState = (value: unknown): value is AnyState =>
+  typeof value === "object" && value !== null && stateDefaults in value
+
+/**
+ * Returns the initial signals of a state, or of a list of states, each under its own name.
+ * Returns `undefined` for any other value.
+ *
+ * @throws {TypeError} When two states in the list share a name, since they would share signals.
+ */
+export const initialSignals = (value: unknown): SignalState | undefined => {
+  const states = isState(value) ? [value] : value
+  if (!Array.isArray(states) || !states.every(isState)) return undefined
+
+  const initial: Record<string, SignalValue> = {}
+  for (const item of states) {
+    if (Object.hasOwn(initial, item.name)) {
+      throw new TypeError(
+        `data-signals received two states named ${JSON.stringify(item.name)}. States on one page need different names, or they share signals.`
+      )
+    }
+    initial[item.name] = item[stateDefaults]
+  }
+  return initial
 }
 
 // Walking a JSON tree requires telling objects apart from primitives and arrays.
 const isSignalObject = (value: SignalValue): value is SignalState =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-const freezeSignalValue = (value: SignalValue): SignalValue => {
-  if (Array.isArray(value)) {
-    for (const item of value) freezeSignalValue(item)
-    return Object.freeze(value)
-  }
-
-  if (isSignalObject(value)) {
-    return freezeSignalState(value)
-  }
-
-  return value
-}
-
-const freezeSignalState = <T extends SignalState>(value: T): T => {
-  for (const item of Object.values(value)) {
-    freezeSignalValue(item)
-  }
-
-  return Object.freeze(value)
-}
 
 const mergeSignalValue = (base: SignalValue | undefined, override: SignalValue): SignalValue => {
   if (base !== undefined && isSignalObject(base) && isSignalObject(override)) {
@@ -137,30 +159,63 @@ const buildRefs = (value: SignalState, prefix = ""): SignalRefTree =>
   )
 
 /**
- * Creates a small typed helper around Datastar signal defaults.
+ * Creates a typed helper for one named piece of signal state.
  *
- * `state(...)` keeps initial values, signal refs, reset payloads, and partial signal patches
- * derived from one object. It does not read requests or perform schema validation.
+ * Every signal in the state lives under `name`, so `state("signup", { email: "" })` owns
+ * `$signup.email` and nothing else. Put a state on the page with `data-signals={state}`, which
+ * sets its initial values without overwriting ones the browser already has; when those values
+ * come from backend data, use `data-signals={state.from(values)}`. Read it back from a
+ * request with `read.validate(request, state, schema)`, and change it with `patch` or `reset`.
+ *
+ * @example
+ * ```tsx
+ * const signup = state("signup", { email: "", errors: { email: "" } })
+ *
+ * <form data-signals={signup}>
+ *   <input data-bind={signup.refs.email} />
+ *   <small data-text={signup.refs.errors.email} />
+ * </form>
+ *
+ * reply.signals(signup.patch({ errors: { email: "Enter a valid email" } }))
+ * reply.signals(signup.reset())
+ * ```
+ *
+ * When you pass the field types explicitly, pass the name as the second type argument:
+ * `state<{ tags: string[] }, "filters">("filters", { tags: [] })`.
+ *
+ * @param name Top-level signal name that holds the state. It cannot contain a dot.
+ * @param defaults Initial signal values.
+ * @throws {@link SignalNameError} When the name or a key in `defaults` is not a valid signal name.
  */
-export const state = <T extends SignalState>(defaults: T): State<WidenSignalObject<T>> => {
+export const state = <T extends SignalState, const Name extends string>(
+  name: Name,
+  defaults: T
+): State<WidenSignalObject<T>, Name> => {
+  assertStateKey(name)
   // SAFETY: WidenSignalObject<T> only widens literal types, so the cloned defaults still match it.
-  const clonedDefaults = freezeSignalState(structuredClone(defaults)) as WidenSignalObject<T>
+  const initial = structuredClone(defaults) as WidenSignalObject<T>
   // SAFETY: buildRefs mirrors the defaults tree with a Signal per leaf and a subtree per object.
-  const refs = buildRefs(clonedDefaults) as StateSignalRefs<WidenSignalObject<T>>
+  const refs = buildRefs(initial, name) as StateSignalRefs<WidenSignalObject<T>, Name>
+  const initialWith = (values: StatePatch<WidenSignalObject<T>> | undefined): SignalState =>
+    values === undefined
+      ? structuredClone(initial)
+      : // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for
+        // a generic mapped type.
+        mergeSignalState(initial, values as SignalState)
 
   return {
-    defaults: clonedDefaults,
+    name,
+    [stateDefaults]: initial,
     refs,
     patch(values) {
-      // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for a
-      // generic mapped type.
-      return structuredClone(values as SignalState)
+      // SAFETY: as in initialWith(), StatePatch values are always SignalValues or null.
+      return { [name]: structuredClone(values as SignalState) }
+    },
+    from(values) {
+      return { name, [stateDefaults]: initialWith(values) }
     },
     reset(overrides) {
-      return overrides === undefined
-        ? structuredClone(clonedDefaults)
-        : // SAFETY: as in patch(), StatePatch values are always SignalValues or null.
-          mergeSignalState(clonedDefaults, overrides as SignalState)
+      return { [name]: initialWith(overrides) }
     }
   }
 }

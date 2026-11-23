@@ -24,7 +24,7 @@ import { HttpRouter } from "effect/http"
 
 // State and schema
 
-const todoForm = state({ title: "", errors: { title: "" } })
+const todoForm = state("todoForm", { title: "", errors: { title: "" } })
 
 const TodoInput = Schema.Struct({
   title: Schema.Trim.check(Schema.isMinLength(1, { message: "Enter a todo title" }))
@@ -75,7 +75,7 @@ const TodoList = ({ todos }: { todos: readonly Todo[] }) => (
 
 const TodoPage = ({ todos }: { todos: readonly Todo[] }) => (
   <main
-    data-signals={mod(todoForm.defaults, { ifMissing: true })}
+    data-signals={todoForm}
     data-init={get("/todos/live")}
   >
     <form data-on:submit={mod(post("/todos"), { prevent: true })}>
@@ -95,7 +95,7 @@ const page = Effect.gen(function* () {
 })
 
 const add = Effect.gen(function* () {
-  const input = yield* read.decode(TodoInput)
+  const input = yield* read.decode(todoForm, TodoInput)
   const todos = yield* Todos
   yield* todos.add(input.title)
   return yield* reply.signals(todoForm.reset())
@@ -131,20 +131,20 @@ Services reach routes through `HttpRouter.provideRequest(layer)`, which builds t
 
 ## API
 
-| API                                | Use                                                                                    |
-| ---------------------------------- | -------------------------------------------------------------------------------------- |
-| `read.signals`                     | Read the current request's Datastar signals, without a schema.                         |
-| `read.decode(schema)`              | Read the signals and decode them with an Effect schema, reporting every invalid field. |
-| `read.flattenError(error)`         | Group a `SchemaError`'s messages into `{ form, fields }` by dot path.                  |
-| `read.SignalReadError`             | The signals were not JSON, or not a JSON object. `cause` is datastar-kit's error.      |
-| `reply.page(body, options?)`       | A full HTML document.                                                                  |
-| `reply.patch(elements, options?)`  | Patch elements into the page.                                                          |
-| `reply.signals(value, options?)`   | Patch signals.                                                                         |
-| `reply.remove(selector, options?)` | Remove elements.                                                                       |
-| `reply.navigate(url, options?)`    | Navigate the browser to a safe URL. Fails with `NavigationError` for an unsafe one.    |
-| `reply.NavigationError`            | The URL was malformed, non-HTTP(S), or cross-origin without being allowlisted.         |
-| `reply.done()`                     | `204` for an action with nothing to patch.                                             |
-| `reply.stream(events, options?)`   | An SSE response from a `Stream` of event chunks, with optional heartbeats.             |
+| API                                | Use                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `read.signals`                     | Read the current request's Datastar signals, without a schema.                                 |
+| `read.decode(state, schema)`       | Read one state's signals and decode them with an Effect schema, reporting every invalid field. |
+| `read.flattenError(error)`         | Group a `SchemaError`'s messages into `{ form, fields }` by dot path.                          |
+| `read.SignalReadError`             | The signals were not JSON, or not a JSON object. `cause` is datastar-kit's error.              |
+| `reply.page(body, options?)`       | A full HTML document.                                                                          |
+| `reply.patch(elements, options?)`  | Patch elements into the page.                                                                  |
+| `reply.signals(value, options?)`   | Patch signals.                                                                                 |
+| `reply.remove(selector, options?)` | Remove elements.                                                                               |
+| `reply.navigate(url, options?)`    | Navigate the browser to a safe URL. Fails with `NavigationError` for an unsafe one.            |
+| `reply.NavigationError`            | The URL was malformed, non-HTTP(S), or cross-origin without being allowlisted.                 |
+| `reply.done()`                     | `204` for an action with nothing to patch.                                                     |
+| `reply.stream(events, options?)`   | An SSE response from a `Stream` of event chunks, with optional heartbeats.                     |
 
 Every `reply.*` returns an Effect of the same `Response` datastar-kit builds, converted with `HttpServerResponse.fromWeb`.
 `read.signals` and `read.decode` take signals from the `datastar` query parameter for `GET` and `DELETE`, and from the JSON body otherwise, as datastar-kit's `read.signals` does. They read the body through Effect, so middleware that reads it first still works. A body that cannot be read fails with Effect's `HttpServerError`. Set statuses and headers with Effect's combinators, such as `HttpServerResponse.setStatus` and `HttpServerResponse.setHeader`.

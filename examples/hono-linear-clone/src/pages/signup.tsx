@@ -15,7 +15,7 @@ const signupSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters")
 })
 
-const signupState = state({
+const signupState = state("signup", {
   name: "",
   username: "",
   password: "",
@@ -27,10 +27,21 @@ const signupState = state({
   }
 })
 
+// Error patches list every field, so a message from an earlier attempt cannot linger.
+const signupErrors = (fields: read.FlattenedIssues["fields"]) =>
+  signupState.patch({
+    _validation: {
+      form: fields.form?.[0] ?? "",
+      name: fields.name?.[0] ?? "",
+      username: fields.username?.[0] ?? "",
+      password: fields.password?.[0] ?? ""
+    }
+  })
+
 const SignupPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
-    data-signals={mod(signupState.defaults, { ifMissing: true })}
+    data-signals={signupState}
   >
     <section class="w-full max-w-96 bg-surface border border-border p-6 flex flex-col gap-5 shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
       <div class="flex items-center gap-2 border-b border-border pb-4">
@@ -116,32 +127,14 @@ export const registerSignupPage = (app: App) => {
   })
 
   app.post("/signup", async (c) => {
-    const result = signupSchema.safeParse(await read.signals(c.req.raw))
-    if (!result.success) {
-      const { fieldErrors } = z.flattenError(result.error)
-
-      return reply.signals(
-        signupState.patch({
-          _validation: {
-            ...signupState.defaults._validation,
-            name: fieldErrors.name?.[0] ?? "",
-            username: fieldErrors.username?.[0] ?? "",
-            password: fieldErrors.password?.[0] ?? ""
-          }
-        })
-      )
+    const result = await read.validate(c.req.raw, signupState, signupSchema)
+    if (result.issues) {
+      return reply.signals(signupErrors(read.flattenIssues(result.issues).fields))
     }
 
-    const user = await createUser(result.data)
+    const user = await createUser(result.value)
     if (user === null) {
-      return reply.signals(
-        signupState.patch({
-          _validation: {
-            ...signupState.defaults._validation,
-            username: "That username is already taken"
-          }
-        })
-      )
+      return reply.signals(signupErrors({ username: ["That username is already taken"] }))
     }
 
     return reply.navigate(

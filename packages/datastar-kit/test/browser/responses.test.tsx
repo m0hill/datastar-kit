@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { del, get, js, patch, post, put, query as queryAction, signal } from "../../src/ds/index.js"
+import {
+  del,
+  get,
+  js,
+  patch,
+  post,
+  put,
+  query as queryAction,
+  signal,
+  state
+} from "../../src/ds/index.js"
 import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
 
 declare global {
@@ -140,6 +150,30 @@ describe("Datastar responses", () => {
 
     await expect.poll(() => location.hash).toBe("#navigated")
     history.replaceState(null, "", `${location.pathname}${location.search}`)
+  })
+
+  it("tracks in-flight requests in a field of a state", async () => {
+    const upload = state("upload", { _sending: false, label: "" })
+
+    await mount(
+      <button
+        id="held-state"
+        type="button"
+        data-signals={upload.from({ label: "Send" })}
+        data-indicator={upload.refs._sending}
+        data-text={upload.refs.label}
+        data-on:click={post(`/fixtures/held?key=state-${__DATASTAR_VERSION__}`)}
+      />
+    )
+
+    expect(signalValue("upload.label")).toBe("Send")
+    expect(query("#held-state").textContent).toBe("Send")
+    expect(signalValue("upload._sending")).toBe(false)
+    query("#held-state").click()
+    await expect.poll(() => signalValue("upload._sending")).toBe(true)
+
+    await fetch(`/fixtures/release?key=state-${__DATASTAR_VERSION__}`)
+    await expect.poll(() => signalValue("upload._sending")).toBe(false)
   })
 
   it("tracks in-flight requests with data-indicator", async () => {

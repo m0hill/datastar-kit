@@ -50,7 +50,7 @@ custom elements or a tag chosen at runtime:
 ```ts
 import { h, js, mod, post, renderToString, state, type HtmlChild } from "datastar-kit"
 
-const form = state({ email: "", count: 0 })
+const form = state("form", { email: "", count: 0 })
 
 const Field = (props: { readonly label: string; readonly children?: HtmlChild }) =>
   h.label({ class: "field" }, props.label, props.children)
@@ -58,7 +58,7 @@ const Field = (props: { readonly label: string; readonly children?: HtmlChild })
 const SignupForm = () =>
   h.form(
     {
-      "data-signals": mod(form.defaults, { ifMissing: true }),
+      "data-signals": form,
       "data-on:submit": mod(post("/signup"), { prevent: true })
     },
     h(Field, { label: "Email" }, h.input({ type: "email", "data-bind": form.refs.email })),
@@ -90,14 +90,14 @@ below use TSX:
 ```tsx
 import { mod, post, state } from "datastar-kit"
 
-const login = state({
+const login = state("login", {
   password: "",
   _validation: { password: "" }
 })
 
 const LoginForm = () => (
   <form
-    data-signals={mod(login.defaults, { ifMissing: true })}
+    data-signals={login}
     data-on:submit={mod(post("/login"), { prevent: true })}
   >
     <input

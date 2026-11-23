@@ -1,17 +1,6 @@
-import {
-  renderToString,
-  get,
-  js,
-  local,
-  mod,
-  post,
-  preserve,
-  regex,
-  signal,
-  state
-} from "datastar-kit"
+import { renderToString, get, js, local, mod, post, preserve, signal, state } from "datastar-kit"
 
-const form = state({
+const form = state("form", {
   email: "",
   search: "",
   accepted: false,
@@ -35,7 +24,15 @@ const widgetReady = signal<boolean, "widgetReady">("widgetReady")
 const DebugPanel = () => (
   <aside
     data-json-signals={mod(
-      { include: regex("^(email|search|counter|errors)") },
+      {
+        include: [
+          form.refs.email,
+          form.refs.search,
+          form.refs.counter,
+          form.refs.errors.email,
+          form.refs.errors.search
+        ]
+      },
       {
         terse: true
       }
@@ -46,7 +43,7 @@ const DebugPanel = () => (
 export const DatastarSyntaxCheck = () => (
   <main
     id="syntax-check"
-    data-signals={mod(form.defaults, { ifMissing: true })}
+    data-signals={form}
     data-signals:items={[
       { id: "ordinary-array", label: "This array is a signal value, not modifiers" },
       { id: "second-object", label: "The second array item can be an object safely" }
@@ -57,7 +54,9 @@ export const DatastarSyntaxCheck = () => (
     data-on-signal-patch={mod(js`console.log(${"patch"}, patch)`, {
       debounce: "250ms"
     })}
-    data-on-signal-patch-filter={{ include: regex("^(email|search|counter)$") }}
+    data-on-signal-patch-filter={{
+      include: [form.refs.email, form.refs.search, form.refs.counter]
+    }}
   >
     <form
       id="signup-form"

@@ -1,3 +1,4 @@
+import type { AnyState } from "./ds/state.js"
 import type { StandardSchemaV1 } from "./standard-schema.js"
 import type { SignalState } from "./types.js"
 
@@ -74,7 +75,9 @@ export function parseSignals(source: SignalSource): SignalState {
 }
 
 /**
- * Parses Datastar signals from a request.
+ * Parses every Datastar signal a request sent.
+ *
+ * To read the signals of one `state(...)`, use {@link validate}.
  *
  * @param request Native request received by a Datastar action handler.
  * @returns Parsed Datastar signal state.
@@ -86,20 +89,42 @@ export async function signals(request: Request): Promise<SignalState> {
   return parseSignals({ method: request.method, url: request.url, body })
 }
 
+/** What a reader's `schema` parameter shows when the schema names fields the state lacks. */
+export interface SchemaFieldsNotInState<Fields> {
+  readonly fieldsNotInState: Fields
+}
+
 /**
- * Decodes Datastar signals from a request and validates them with any Standard Schema validator.
+ * Accepts a schema only when every field it reads is a field of the state, so a misspelled
+ * schema key is a type error instead of a validation that can never pass.
+ */
+export type SchemaFieldCheck<T extends SignalState, Input> = [
+  Exclude<keyof Input, keyof T>
+] extends [never]
+  ? unknown
+  : SchemaFieldsNotInState<Exclude<keyof Input, keyof T>>
+
+/**
+ * Decodes the signals of one `state(...)` from a request and validates them with any Standard
+ * Schema validator. The schema describes the state's own fields, and issue paths are relative to
+ * the state, so they line up with its keys. When the request sent none of the state's signals,
+ * the schema receives `undefined` and reports that as an issue. Every field the schema reads
+ * must be a field of the state.
  *
  * @param request Native request received by a Datastar action handler.
+ * @param state State whose signals to validate.
  * @param schema Any Standard Schema validator, such as a Zod, Valibot, or ArkType schema.
  * @returns The schema's result: the typed output as `value`, or its `issues`.
  * @throws {@link SignalParseError} When the Datastar signal payload is not valid JSON.
  * @throws {@link SignalShapeError} When the parsed payload is not a JSON object signal tree.
  */
-export async function validate<Schema extends StandardSchemaV1>(
+export async function validate<T extends SignalState, Schema extends StandardSchemaV1>(
   request: Request,
-  schema: Schema
+  state: AnyState<T>,
+  schema: Schema & SchemaFieldCheck<T, StandardSchemaV1.InferInput<Schema>>
 ): Promise<StandardSchemaV1.Result<StandardSchemaV1.InferOutput<Schema>>> {
-  return schema["~standard"].validate(await signals(request))
+  const all = await signals(request)
+  return schema["~standard"].validate(all[state.name])
 }
 
 /** Validation messages grouped by path, as returned by `flattenIssues()`. */
