@@ -32,7 +32,6 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
 /** What a `client(...)` function can list: states, and refs to elements. */
 export type ClientSignals = AnyState | ElementRef
 
-// Any ref, whatever its element: a ref is read-only here, so only its read side matters.
 type ElementRef = Expr<Element> & { readonly name: string }
 
 /**
@@ -197,8 +196,6 @@ const call = (source: string, args: ClientArgs | undefined): string =>
     JSON.stringify(args ?? {})
   )})))`
 
-// The client brands are declarations only: the site type is a compile-time contract between the
-// attribute and the function, never read at runtime.
 class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
   declare readonly [clientBase]: true
   declare readonly [clientSite]: (evt: E, el: El) => R

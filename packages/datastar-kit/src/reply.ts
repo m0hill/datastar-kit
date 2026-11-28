@@ -296,9 +296,6 @@ const liveEvents = (
     wake()
   }
 
-  // Changes are read from the moment the stream opens, before the first render, so a change made
-  // while that render reads its data is never missed. Changes that arrive during one render mark
-  // the view stale once, and the next render shows all of them.
   const pump = async () => {
     try {
       for (;;) {

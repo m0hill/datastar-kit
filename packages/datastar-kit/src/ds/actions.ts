@@ -35,8 +35,6 @@ export interface FetchActionOptions {
   readonly requestCancellation?: "auto" | "cleanup" | "disabled" | Expr<AbortController>
 }
 
-// A record, not a list, so adding an option to FetchActionOptions fails here until it is rendered.
-// Only these keys render, so a stray runtime key cannot reach the Datastar expression.
 const fetchOptionNames = {
   selector: true,
   headers: true,

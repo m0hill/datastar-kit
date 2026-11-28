@@ -9,7 +9,6 @@ import {
 const camelKey = (key: string): string =>
   key.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
 
-// Keyed forms that create a signal named by the key, which no typed ref points at.
 const keyedSignalFix = (attribute: string, key: string): string | undefined => {
   const name = camelKey(key)
   switch (attribute) {
@@ -47,7 +46,6 @@ const oldSyntaxProblem = (root: string): string | undefined => {
       undefined
     )
   if (prefixed === undefined) return undefined
-  // A longer attribute of Datastar's own, such as data-on-intersect, is not old syntax.
   if (resolveDatastarAttribute(root) !== undefined) return undefined
   const key = root.slice(prefixed.name.length + 1)
   const fix = keyedSignalFix(prefixed.name, key)

@@ -23,15 +23,12 @@ export type SignalFilter = {
   readonly exclude?: SignalFilterPaths | undefined
 }
 
-// Refs are Signals at runtime, so these two cases cover every SignalPath.
 const isSignalPath = (value: unknown): value is SignalPath =>
   value instanceof Signal || isState(value)
 
 const isSignalPathList = (value: unknown): value is readonly SignalPath[] =>
   Array.isArray(value) && value.every(isSignalPath)
 
-// Signal names hold only letters, digits, underscores, and dots, so the dot is all that needs
-// escaping.
 /** Source of the regular expression that matches these paths and every path below them. */
 export const pathsSource = (paths: readonly SignalPath[]): string =>
   `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`

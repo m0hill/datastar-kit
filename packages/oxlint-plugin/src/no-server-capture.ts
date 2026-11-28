@@ -1,6 +1,5 @@
 import { defineRule } from "@oxlint/plugins"
 
-// The functions whose function argument runs in the browser.
 const clientFunctions = new Set(["client"])
 const typePosition = /^TS(?:TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments)$/
 

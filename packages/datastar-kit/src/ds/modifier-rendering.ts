@@ -63,7 +63,6 @@ const durationModifier = (value: unknown): string => {
 const isModifierRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value) && !isExpr(value)
 
-// `false`, `null`, and `undefined` leave a modifier off, so callers can toggle one conditionally.
 const isModifierOff = (value: unknown): boolean =>
   value === false || value === null || value === undefined
 
@@ -138,7 +137,6 @@ const renderDatastarModifier = (key: DatastarModifierKey, value: unknown): strin
       return suffix
     case "duration":
     case "leading":
-      // Only interval attributes accept these, and they render through intervalDurationSuffix.
       throw new TypeError(`Datastar modifier ${JSON.stringify(key)} renders with the interval`)
     case "delay":
       return value === true ? suffix : `${suffix}.${durationModifier(value)}`
@@ -193,7 +191,6 @@ export const renderDatastarModifierSuffixes = (
     if (!isDatastarModifierKey(key)) {
       throw new TypeError(`Unknown Datastar modifier ${JSON.stringify(key)}`)
     }
-    // An interval's duration and leading render together as one tag, below.
     if (target === "interval" && (key === "duration" || key === "leading")) continue
     if (isModifierOff(value)) continue
     if (!isDatastarModifierCompatible(target, key)) {

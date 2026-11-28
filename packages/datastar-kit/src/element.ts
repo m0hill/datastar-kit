@@ -51,7 +51,6 @@ const elementProps = (input: JsxInput | null): ElementProps => {
 
   for (const [key, value] of Object.entries(input ?? {})) {
     if (compilerProps.has(key) || key === "children") continue
-    // When both a React-style alias and its HTML name are written, the HTML name wins.
     const alias = isAliasedProp(key) ? reactAttributeAliases[key] : undefined
     if (alias !== undefined && input?.[alias] !== undefined) continue
 
@@ -101,7 +100,6 @@ export const buildElement = (tag: JsxTag, input: JsxInput | null): HtmlChild => 
   return node
 }
 
-// Children may come positionally, so a component's props need not include them.
 type ComponentInput<Props> = Omit<Props, "children"> &
   Partial<Pick<Props, Extract<keyof Props, "children">>>
 

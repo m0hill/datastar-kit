@@ -83,7 +83,6 @@ export class CommandRequestError extends Error {
   }
 }
 
-// A pattern no signal path matches: a command without a state sends no signals.
 const nothing = "(?!)"
 
 class BoundCommandExpr extends ExprBase<void> implements CommandTarget {
@@ -107,7 +106,6 @@ class BoundCommandExpr extends ExprBase<void> implements CommandTarget {
     ).toDatastarExpression()
   }
 
-  // In a `client(...)` function's args, only the target travels.
   toJSON(): CommandTarget {
     return {
       method: this.method,
@@ -123,7 +121,6 @@ export type FormFields = Readonly<Record<string, FormDataEntryValue | FormDataEn
 
 type FormValue = FormDataEntryValue | readonly FormDataEntryValue[]
 
-// Fields a form schema reads that no form value can be: neither a string, a File, nor a list.
 type NotFormFields<Input> = {
   [Key in keyof Input]-?: unknown extends Input[Key]
     ? never
@@ -163,7 +160,6 @@ const build = <Path extends string, Input>(
   const include = state === undefined ? nothing : pathsSource([state])
   const roots = state === undefined ? [] : [state.name]
   const names = [...path.matchAll(paramPattern)].map((match) => match[1] ?? "")
-  // Matched against the end of the pathname, so an app mounted under a base path still matches.
   const matcher = new RegExp(
     `${path
       .split(paramPattern)

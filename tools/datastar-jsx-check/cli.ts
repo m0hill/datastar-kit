@@ -4,7 +4,6 @@ import ts from "typescript"
 import { checkProgram, diagnosticFixes, type DatastarJsxDiagnostic } from "./check.js"
 import { loadProject } from "./load-project.js"
 
-// Every TypeScript project in the repo, so a new example is checked without being listed here.
 const defaultProjectPaths = ["packages", "examples"]
   .flatMap((folder) => readdirSync(folder).map((name) => path.join(folder, name, "tsconfig.json")))
   .filter((projectPath) => existsSync(projectPath))

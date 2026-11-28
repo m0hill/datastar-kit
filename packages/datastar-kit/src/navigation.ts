@@ -20,7 +20,6 @@ export class NavigationUrlError extends Error {
   }
 }
 
-// A misspelled allowlist entry would otherwise just never match, so it fails loudly instead.
 const allowedOrigins = (options: NavigationSafetyOptions): string[] =>
   (options.allowedOrigins ?? []).map((origin) => {
     const allowed = URL.parse(origin.toString())

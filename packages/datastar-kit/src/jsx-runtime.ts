@@ -43,8 +43,6 @@ export interface CustomJsxElements {}
  */
 export interface CustomJsxEvents {}
 
-// Custom extension declarations are open interfaces, so project their values onto the exact
-// serialization domains the JSX runtime accepts (see `elementProps` in element.ts) before exposing them through JSX.
 type CustomDataAttributeValue = Exclude<DatastarAttributeValue, DatastarModifiedValue>
 
 type RuntimeSerializableAttributes<Attributes> = {

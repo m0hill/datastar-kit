@@ -55,8 +55,6 @@ const takesCode = (resolved: ResolvedDatastarAttribute): boolean =>
 const isSignalFilter = (value: unknown): value is SignalFilter =>
   typeof value === "object" && value !== null && !isExpr(value) && !Array.isArray(value)
 
-// Objects (expressions, arrays, plain objects) always serialize; primitives only where the
-// attribute takes expression source. Custom `data-*` attributes resolve to undefined.
 const normalizeDatastarValue = (
   name: string,
   resolved: ResolvedDatastarAttribute | undefined,
@@ -86,9 +84,6 @@ const normalizeDatastarValue = (
   return serializable ? toJs(value) : value
 }
 
-// data-signals takes states only: any other value creates signals no typed ref points at. A state
-// sets its initial values only where the browser has none, so a re-rendered element never
-// overwrites what the user typed. `unsafeExpression(...)` stays the escape hatch.
 const signalsAttribute = (
   resolved: ResolvedDatastarAttribute | undefined,
   value: unknown
@@ -142,7 +137,6 @@ export const normalizeDatastarAttribute = (
 
   if (name === "data-signals") return signalsAttribute(resolved, value)
 
-  // `data-ref` sets its signal; every other attribute reads the signals its value names.
   const use: SignalUse =
     name === "data-ref" && value instanceof Signal
       ? { reads: [], places: [value.name], opaque: false }

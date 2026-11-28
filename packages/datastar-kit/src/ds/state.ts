@@ -244,7 +244,6 @@ const buildState = <T extends SignalState, Name extends string>(
 
   return {
     name,
-    // The page starts with every message empty, so `errors` refs always have a signal to read.
     [stateDefaults]: { ...initial, ...clearedErrors },
     refs,
     patch(values) {
