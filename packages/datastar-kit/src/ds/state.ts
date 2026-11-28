@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "../standard-schema.js"
 import type { SignalState, SignalValue } from "../types.js"
-import { assertSignalName, Signal, SignalNameError } from "./signals.js"
+import { assertTopLevelSignalName, Signal } from "./signals.js"
 
 type IsUnion<T, Candidate = T> = [T] extends [never]
   ? false
@@ -209,20 +209,12 @@ const mergeSignalState = (base: SignalState, overrides: SignalState): SignalStat
   return merged
 }
 
-const assertStateKey = (key: string): void => {
-  if (key.includes(".")) {
-    throw new SignalNameError(key)
-  }
-
-  assertSignalName(key)
-}
-
 type SignalRefTree = { readonly [key: string]: Signal<SignalValue> | SignalRefTree }
 
 const buildRefs = (value: SignalState, prefix = ""): SignalRefTree =>
   Object.fromEntries(
     Object.entries(value).map(([key, item]) => {
-      assertStateKey(key)
+      assertTopLevelSignalName(key)
       const name = prefix.length === 0 ? key : `${prefix}.${key}`
       return [key, isSignalObject(item) ? buildRefs(item, name) : new Signal<SignalValue>(name)]
     })
@@ -308,7 +300,7 @@ export const state = <T extends SignalState, const Name extends string>(
   name: Name,
   defaults: T & { readonly [errorsKey]?: never }
 ): State<WidenSignalObject<T>, Name> => {
-  assertStateKey(name)
+  assertTopLevelSignalName(name)
   if (Object.hasOwn(defaults, errorsKey)) {
     throw new TypeError(
       `state(${JSON.stringify(name)}) declares ${errorsKey}. A state already holds its validation messages: read them with ${name}.errors and fill them with ${name}.invalid(issues).`

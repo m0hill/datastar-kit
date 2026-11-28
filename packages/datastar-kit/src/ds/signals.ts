@@ -50,6 +50,12 @@ export const assertSignalName = (name: string): void => {
   }
 }
 
+/** A signal of its own, such as a state or a ref: one name with no dot. */
+export const assertTopLevelSignalName = (name: string): void => {
+  if (name.includes(".")) throw new SignalNameError(name)
+  assertSignalName(name)
+}
+
 /**
  * A typed reference to a Datastar signal.
  *
@@ -102,6 +108,6 @@ export const ref = <const Name extends string, Tag extends keyof HTMLElementTagN
   tag: Tag
 ): Ref<HTMLElementTagNameMap[Tag], Name> => {
   void tag
-  if (name.includes(".")) throw new SignalNameError(name)
+  assertTopLevelSignalName(name)
   return new Signal(name)
 }
