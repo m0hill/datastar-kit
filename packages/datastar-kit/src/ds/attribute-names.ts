@@ -9,21 +9,13 @@ import {
 const camelKey = (key: string): string =>
   key.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
 
-const keyedSignalFix = (attribute: string, key: string): string | undefined => {
-  const name = camelKey(key)
-  switch (attribute) {
-    case "data-bind":
-      return `it creates a signal with no typed ref. Declare the field in a state and write data-bind={state.refs.${name}}.`
-    case "data-signals":
-      return `it creates a signal with no typed ref. Declare it in a state, such as state("ui", { ${name}: ... }), and put the state on the page with data-signals={ui}.`
-    case "data-indicator":
-      return `it creates a signal with no typed ref. Declare a boolean field, such as state("request", { ${name}: false }), and write data-indicator={request.refs.${name}}.`
-    case "data-ref":
-      return `it creates a signal with no typed ref. Write const ${name} = ref("${name}", "<tag>") and data-ref={${name}}.`
-    default:
-      return undefined
-  }
-}
+const keyedSignalFix = (
+  definition: ResolvedDatastarAttribute["definition"],
+  key: string
+): string | undefined =>
+  definition.keyedSignalFix === undefined
+    ? undefined
+    : `it creates a signal with no typed ref. ${definition.keyedSignalFix(camelKey(key))}`
 
 /** How an attribute name reads to Datastar. */
 export type DatastarAttributeName =
@@ -48,7 +40,7 @@ const oldSyntaxProblem = (root: string): string | undefined => {
   if (prefixed === undefined) return undefined
   if (resolveDatastarAttribute(root) !== undefined) return undefined
   const key = root.slice(prefixed.name.length + 1)
-  const fix = keyedSignalFix(prefixed.name, key)
+  const fix = keyedSignalFix(prefixed, key)
   const instead =
     fix !== undefined
       ? `Instead, ${fix} `
@@ -72,7 +64,7 @@ const resolvedProblem = (name: string, resolved: ResolvedDatastarAttribute): str
       : undefined
   }
 
-  const fix = keyedSignalFix(definition.name, resolved.key)
+  const fix = keyedSignalFix(definition, resolved.key)
   if (fix !== undefined) return fix
   if (definition.key === "forbidden") {
     return `${definition.name} takes no key. Write ${definition.name}.`

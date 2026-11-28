@@ -23,12 +23,24 @@ type DatastarAttributeDefinition = {
   readonly signalFilterValue?: boolean
   /** Why the kit rejects the attribute in every form, with the typed fix. */
   readonly unsupported?: string
+  /**
+   * Set where a key names a new signal, which no typed ref points at. Given the signal's name,
+   * returns how to write it with a typed ref instead.
+   */
+  readonly keyedSignalFix?: (signal: string) => string
 }
 
 /** Canonical Datastar attribute names and key, expression, presence, and modifier behavior. */
 export const datastarAttributeDefinitions = [
   { name: "data-attr", key: "optional", expression: ["exact", "key"] },
-  { name: "data-bind", key: "forbidden", exactModifierTarget: "bind", signalNameValue: true },
+  {
+    name: "data-bind",
+    key: "forbidden",
+    exactModifierTarget: "bind",
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Declare the field in a state and write data-bind={state.refs.${signal}}.`
+  },
   {
     name: "data-class",
     key: "optional",
@@ -49,7 +61,13 @@ export const datastarAttributeDefinitions = [
     exactModifierTarget: "ignore"
   },
   { name: "data-ignore-morph", key: "forbidden", presence: ["exact"] },
-  { name: "data-indicator", key: "forbidden", signalNameValue: true },
+  {
+    name: "data-indicator",
+    key: "forbidden",
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Declare a boolean field, such as state("request", { ${signal}: false }), and write data-indicator={request.refs.${signal}}.`
+  },
   {
     name: "data-init",
     key: "forbidden",
@@ -101,11 +119,23 @@ export const datastarAttributeDefinitions = [
     presence: ["exact"],
     signalFilterValue: true
   },
-  { name: "data-ref", key: "forbidden", signalNameValue: true },
+  {
+    name: "data-ref",
+    key: "forbidden",
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Write const ${signal} = ref("${signal}", "<tag>") and data-ref={${signal}}.`
+  },
   { name: "data-scope-children", key: "forbidden", presence: ["exact"] },
   { name: "data-scroll-into-view", key: "forbidden", presence: ["exact"] },
   { name: "data-show", key: "forbidden", expression: ["exact"] },
-  { name: "data-signals", key: "forbidden", expression: ["exact"] },
+  {
+    name: "data-signals",
+    key: "forbidden",
+    expression: ["exact"],
+    keyedSignalFix: (signal: string) =>
+      `Declare it in a state, such as state("ui", { ${signal}: ... }), and put the state on the page with data-signals={ui}.`
+  },
   { name: "data-style", key: "optional", expression: ["exact", "key"] },
   { name: "data-text", key: "forbidden", expression: ["exact"] }
 ] as const satisfies readonly DatastarAttributeDefinition[]
