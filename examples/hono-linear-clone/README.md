@@ -21,7 +21,7 @@ pnpm --filter @datastar-kit/example-hono-linear-clone db:migrate
 - One named `state(...)` per piece of UI.
 - `read.validate(request, state, schema)` plus Zod at command boundaries.
 - Server-rendered TSX patches for the board, sidebar, issue composer, and issue detail panel.
-- Realtime current-state rendering with an in-memory invalidation hub and `reply.stream(...)`.
+- Realtime current-state rendering with an in-memory invalidation hub and `reply.live(...)`.
 - Authenticated access to one shared company workspace.
 - Drizzle schema in `src/db/schema.ts`, managed through Drizzle Kit.
 
