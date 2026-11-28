@@ -31,6 +31,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 - A `client(...)` function's fetch actions match the top-level ones: `get`, `post`, `put`, `patch`, `del` and `query`, with the same options, such as `retry` and `requestCancellation`. `del` replaces `delete`, a reserved word a function cannot destructure.
 - A signal ref's `set(value)` and `toggle()` are actions for one assignment, with no function: `data-on:click={menu.refs.open.toggle()}`, `data-on:click={form.refs.title.set("")}`. `set` checks the value against the signal's type; `toggle` exists only on boolean signals.
 - `client(fn, args?)` takes no states list when the function uses no signals: `data-init={client(({ el }) => el.focus())}`.
+- A custom element registered in `CustomJsxElements` and declared in `HTMLElementTagNameMap` is its own class to `el` in a `client(...)` function and to `data-ref`, instead of `HTMLElement`.
 - `read.validate` and `read.signals` can be called any number of times on one request, so a route can read two states. Each call parses its own copy.
 - A `client(...)` function stored in a variable fits any attribute: unless you annotate `evt`, its event type is `unknown` instead of `undefined`.
 - A browser-only state, whose name starts with `_`, holds no validation messages: `data-signals` and `reset()` leave out `_errors`, `$._menu` in a `client(...)` function shows only the fields, and `errors` or `invalid(...)` on it is a type error that says why.

@@ -1,7 +1,9 @@
 import { dataAttrs } from "../src/data-attributes.js"
 import {
+  client,
   get,
   mod,
+  ref,
   state,
   unsafeExpression,
   type DatastarAttributes,
@@ -33,9 +35,37 @@ declare module "datastar-kit/jsx-runtime" {
   }
 }
 
+declare class TypedWidget extends HTMLElement {
+  expand(): void
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "typed-widget": TypedWidget
+  }
+}
+
 const typecheckOnly = (testCases: () => void): void => {
   void testCases
 }
+
+// a custom element declared in HTMLElementTagNameMap is its own class to el and data-ref
+typecheckOnly(() => {
+  const widget = ref("widget", "typed-widget")
+  const input = ref("input", "input")
+  void [
+    <typed-widget
+      mode="full"
+      data-ref={widget}
+      data-on:click={client(({ el }) => el.expand())}
+    />,
+    // @ts-expect-error The ref holds an <input>, not this element.
+    <typed-widget
+      mode="full"
+      data-ref={input}
+    />
+  ]
+})
 
 // checks values written by mutating Datastar attributes
 typecheckOnly(() => {

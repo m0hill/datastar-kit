@@ -59,11 +59,16 @@ type KnownIntrinsicElements = {
   [Tag in keyof HtmlElements]: HtmlElements[Tag] & RegisteredCustomAttributes
 }
 
-type CustomElementGlobalAttributes = HtmlGlobalAttributes<HTMLElement> & RegisteredCustomAttributes
+type CustomElementGlobalAttributes<E> = HtmlGlobalAttributes<E> & RegisteredCustomAttributes
+
+// A custom element declared in HTMLElementTagNameMap is its own class to `el` and `data-ref`.
+type CustomElementOf<Tag> = Tag extends keyof HTMLElementTagNameMap
+  ? HTMLElementTagNameMap[Tag]
+  : HTMLElement
 
 type RegisteredCustomElements = {
   [Tag in keyof CustomJsxElements]: RuntimeSerializableAttributes<CustomJsxElements[Tag]> &
-    CustomElementGlobalAttributes
+    CustomElementGlobalAttributes<CustomElementOf<Tag>>
 }
 
 /**
@@ -76,7 +81,10 @@ type RegisteredCustomElements = {
 export interface IntrinsicElementProps extends KnownIntrinsicElements, RegisteredCustomElements {
   [tagName: `${string}-${string}`]:
     | (JsxProps & DatastarEventAttributes<HTMLElement>)
-    | RegisteredCustomElements[keyof RegisteredCustomElements]
+    | {
+        [Tag in keyof CustomJsxElements]: RuntimeSerializableAttributes<CustomJsxElements[Tag]> &
+          CustomElementGlobalAttributes<never>
+      }[keyof CustomJsxElements]
 }
 
 /**
