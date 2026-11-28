@@ -42,7 +42,7 @@ The schema describes the state's own fields, so `ContactInput` and `contact` sha
 
 ## Validation messages
 
-Every state already holds its validation messages, so you never declare an errors field. `contact.errors.name` and `contact.errors.email` are refs to the message for each field the browser sends (fields not starting with `_`), and `contact.errors._form` holds messages about the whole state. Each is `""` when there is no message, and `data-signals={contact}` puts them on the page empty. Declaring a field named `_errors` throws. The messages live under `_errors`, so the browser never sends them back.
+Every state the server reads already holds its validation messages, so you never declare an errors field. A browser-only state, whose name starts with `_`, has none. `contact.errors.name` and `contact.errors.email` are refs to the message for each field the browser sends (fields not starting with `_`), and `contact.errors._form` holds messages about the whole state. Each is `""` when there is no message, and `data-signals={contact}` puts them on the page empty. Declaring a field named `_errors` throws. The messages live under `_errors`, so the browser never sends them back.
 
 `contact.invalid(issues)` returns a signal patch that shows those issues and clears every other message, so a message from an earlier attempt cannot linger:
 

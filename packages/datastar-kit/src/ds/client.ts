@@ -15,7 +15,7 @@
  */
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase, type Expr } from "./expression.js"
-import type { AnyState, ErrorsKey, State, StateErrorRefs } from "./state.js"
+import type { AnyState, ErrorsKey, IsBrowserOnly, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
   ? Item[]
@@ -36,7 +36,8 @@ type ElementRef = Expr<Element> & { readonly name: string }
 
 /**
  * The `$` a function sees: each listed state's fields under the state's name, writable, with its
- * validation messages under `_errors`, and each listed ref's element under its name.
+ * validation messages under `_errors` unless the state is browser-only, and each listed ref's
+ * element under its name.
  */
 export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[number]] extends [
   never
@@ -46,9 +47,10 @@ export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[num
       States[number] extends infer S
         ? S extends State<infer T extends SignalState, infer Name extends string>
           ? {
-              [Key in Name]: Writable<T> & {
-                [Errors in ErrorsKey]: Record<keyof StateErrorRefs<T>, string>
-              }
+              [Key in Name]: Writable<T> &
+                (IsBrowserOnly<Name> extends true
+                  ? unknown
+                  : { [Errors in ErrorsKey]: Record<keyof StateErrorRefs<T>, string> })
             }
           : S extends Expr<infer E> & { readonly name: infer Name extends string }
             ? { readonly [Key in Name]: E }

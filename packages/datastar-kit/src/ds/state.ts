@@ -90,6 +90,13 @@ export type StateErrorRefs<T extends SignalState, Name extends string = string> 
   >
 }
 
+/** Whether a state's name keeps the whole state in the browser. */
+export type IsBrowserOnly<Name extends string> = Name extends BrowserOnly ? true : false
+
+// What `errors` and `invalid` show on a browser-only state, so the type error says why.
+type NoMessages<Name extends string> =
+  `The state ${Name} starts with an underscore, so the server never reads it and it has no validation messages.`
+
 /** A named, typed signal-state helper created by `state(...)`. */
 export interface State<T extends SignalState, Name extends string = string> {
   /** Top-level signal that holds this state. */
@@ -120,7 +127,9 @@ export interface State<T extends SignalState, Name extends string = string> {
    * Validation message refs, filled by {@link State.invalid}:
    * `<small data-text={signup.errors.email} />`.
    */
-  readonly errors: StateErrorRefs<T, Name>
+  readonly errors: IsBrowserOnly<Name> extends true
+    ? { readonly [Message in NoMessages<Name>]: never }
+    : StateErrorRefs<T, Name>
   /**
    * Returns a signal patch that shows these issues in {@link State.errors} and clears every other
    * message. Pass the `issues` of a failed `read.validate`; pass `[]` to clear all messages.
@@ -134,7 +143,9 @@ export interface State<T extends SignalState, Name extends string = string> {
    * if (result.issues) return reply.signals(signup.invalid(result.issues))
    * ```
    */
-  invalid(issues: readonly StandardSchemaV1.Issue[]): SignalState
+  invalid(
+    issues: IsBrowserOnly<Name> extends true ? NoMessages<Name> : readonly StandardSchemaV1.Issue[]
+  ): SignalState
 }
 
 /** Any `state(...)` helper, whatever its fields. `data-signals` and the request readers take it. */
@@ -231,7 +242,9 @@ const buildState = <T extends SignalState, Name extends string>(
 ): State<T, Name> => {
   // SAFETY: buildRefs mirrors the defaults tree with a Signal per leaf and a subtree per object.
   const refs = buildRefs(initial, name) as StateSignalRefs<T, Name>
-  const clearedErrors: SignalState = { [errorsKey]: noErrors(initial) }
+  // A browser-only state never reaches the server, so nothing could fill messages for it.
+  const browserOnly = isBrowserOnly(name)
+  const clearedErrors: SignalState = browserOnly ? {} : { [errorsKey]: noErrors(initial) }
   const initialWith = (values: StatePatch<T> | undefined): SignalState =>
     values === undefined
       ? structuredClone(initial)
@@ -254,11 +267,22 @@ const buildState = <T extends SignalState, Name extends string>(
     reset(overrides) {
       return { [name]: { ...initialWith(overrides), ...clearedErrors } }
     },
-    // SAFETY: errorKeys lists exactly the sent keys of T plus "_form", each a string leaf.
-    errors: buildRefs(noErrors(initial), `${name}.${errorsKey}`) as StateErrorRefs<T, Name>,
-    invalid(issues) {
+    // SAFETY: errorKeys lists exactly the sent keys of T plus "_form", each a string leaf. A
+    // browser-only state's type has no message keys, so it gets none.
+    errors: (browserOnly ? {} : buildRefs(noErrors(initial), `${name}.${errorsKey}`)) as State<
+      T,
+      Name
+    >["errors"],
+    // SAFETY: a browser-only state's type takes a message string here, which no caller can
+    // pass without a type error, and this throws before reading it; any other state takes issues.
+    invalid: ((issues: readonly StandardSchemaV1.Issue[]) => {
+      if (browserOnly) {
+        throw new TypeError(
+          `The state ${name} starts with an underscore, so the server never reads it and it has no validation messages.`
+        )
+      }
       return { [name]: { [errorsKey]: errorMessages(initial, issues) } }
-    }
+    }) as State<T, Name>["invalid"]
   }
 }
 
@@ -271,7 +295,8 @@ const buildState = <T extends SignalState, Name extends string>(
  * come from backend data, use `data-signals={state.from(values)}`. Read it back from a
  * request with `read.validate(request, state, schema)`, show what failed with `invalid`, and
  * change it with `patch` or `reset`. A state holds one validation message per field the browser
- * sends, under `errors`; do not declare an errors field yourself.
+ * sends, under `errors`; do not declare an errors field yourself. A browser-only state, whose name
+ * starts with `_`, has no messages, since the server never reads it.
  *
  * Names starting with `_` stay in the browser: the server can send them, but never receives them.
  * Use that for UI state the server does not need, either for one field, as in

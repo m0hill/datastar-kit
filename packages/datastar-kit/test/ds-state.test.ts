@@ -144,6 +144,16 @@ describe("state helpers", () => {
     expect(form.reset()).toEqual({ form: { name: "", tags: [], _draft: "", _errors: noErrors } })
   })
 
+  it("gives a browser-only state no messages, since the server never reads it", () => {
+    const menu = state("_menu", { open: false })
+
+    expect(menu.reset()).toEqual({ _menu: { open: false } })
+    // @ts-expect-error A browser-only state has no validation messages.
+    void menu.errors.open
+    // @ts-expect-error A browser-only state has no validation messages.
+    expect(() => menu.invalid([])).toThrow("starts with an underscore")
+  })
+
   it("shows the first message per field, nests issues on their top-level field, and clears", () => {
     const form = state("form", { name: "", address: { city: "" } })
 

@@ -138,6 +138,16 @@ export const lifecycle = (
   />
 )
 
+// A browser-only state has no messages, so `$` shows only its fields.
+const panel = state("_panel", { open: false })
+export const browserOnly = (
+  <button
+    data-on:click={client([panel], ({ $ }) => {
+      probe($._panel).exact<{ open: boolean }>()
+    })}
+  />
+)
+
 declare module "../src/jsx-runtime.js" {
   interface CustomJsxEvents {
     reverse: { readonly value: string }

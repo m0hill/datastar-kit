@@ -154,6 +154,7 @@ const Signup = () => (
 - Every state already holds one validation message per field the browser sends,
   plus \`_form\` for messages about the whole state: \`signup.errors.email\`,
   \`signup.errors._form\`. Never declare your own errors field; \`_errors\` throws.
+  A browser-only state (name starting with \`_\`) has no messages.
 - Never write a state's signal names by hand (\`event.signals({ email: "" })\`,
   \`"$email"\`, a filter regex). A hand-written name silently misses the state.
 - Signal filters take refs and states:
