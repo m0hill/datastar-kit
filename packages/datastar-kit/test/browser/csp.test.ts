@@ -22,9 +22,14 @@ const clicks = async (allowEval: boolean) => {
       return button("expression").dataset.clicked
     })
     .toBe("yes")
+  // The click runs the function at once, or the browser blocks building it and reports a violation.
+  const blocked = new Promise<void>((resolve) =>
+    page.addEventListener("securitypolicyviolation", () => resolve(), { once: true })
+  )
   button("client").click()
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  return { client: button("client").dataset.clicked ?? "no" }
+  if (button("client").dataset.clicked === "yes") return { client: "yes" }
+  await blocked
+  return { client: "no" }
 }
 
 // Datastar's CSP mode compiles expressions without eval, but a client(...) function is built in
