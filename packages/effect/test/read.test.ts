@@ -28,7 +28,7 @@ const decodeRoute = (method: "GET" | "POST") =>
             HttpServerResponse.jsonUnsafe({ errors: kitRead.flattenIssues(read.issues(error)) })
           ),
         SignalReadError: (error) =>
-          Effect.succeed(HttpServerResponse.text(error.cause.message, { status: 400 }))
+          Effect.succeed(HttpServerResponse.text(error.cause.constructor.name, { status: 400 }))
       })
     )
   )
@@ -66,18 +66,18 @@ describe("read.decode", () => {
   })
 
   it.each([
-    ["not JSON", "not json", "Invalid Datastar signal JSON"],
-    ["not a JSON object", "[]", "Datastar signals must be a JSON object"]
+    ["not JSON", "not json", kitRead.SignalParseError.name],
+    ["not a JSON object", "[]", kitRead.SignalShapeError.name]
   ])(
     "fails with SignalReadError carrying datastar-kit's error when the payload is %s",
-    async (_, body, message) => {
+    async (_, body, errorName) => {
       const handler = serve(decodeRoute("POST"))
       const response = await handler(
         new Request("http://localhost/signup", { method: "POST", body })
       )
 
       expect(response.status).toBe(400)
-      expect(await response.text()).toBe(message)
+      expect(await response.text()).toBe(errorName)
     }
   )
 
