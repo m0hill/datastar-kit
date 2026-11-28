@@ -6,16 +6,13 @@ export type SignalUse = {
   readonly reads: readonly string[]
   /** Top-level signals put on the page: states by `data-signals`, refs by `data-ref`. */
   readonly places: readonly string[]
-  /** Set by an `unsafeExpression` `data-signals`, which may put signals nobody can list. */
-  readonly opaque: boolean
 }
 
-export const noSignalUse: SignalUse = { reads: [], places: [], opaque: false }
+export const noSignalUse: SignalUse = { reads: [], places: [] }
 
 export const mergeSignalUses = (uses: readonly SignalUse[]): SignalUse => ({
   reads: uses.flatMap((use) => use.reads),
-  places: uses.flatMap((use) => use.places),
-  opaque: uses.some((use) => use.opaque)
+  places: uses.flatMap((use) => use.places)
 })
 
 const usesByNode = new WeakMap<HtmlNode, SignalUse>()
@@ -51,7 +48,6 @@ export class UnplacedSignalError extends Error {
  */
 export const assertPagePlacesSignals = (page: HtmlChild): void => {
   const use = mergeSignalUses(usesIn(page))
-  if (use.opaque) return
   const placed = new Set(use.places)
   const unplaced = [...new Set(use.reads)].filter((name) => !placed.has(name))
   if (unplaced.length > 0) throw new UnplacedSignalError(unplaced)

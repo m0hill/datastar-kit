@@ -7,7 +7,7 @@ import type {
   DatastarModifierOptions
 } from "./modifiers.js"
 import type { SignalState, SignalValue } from "../types.js"
-import type { SignalStateInput, SignalTarget } from "./signals.js"
+import type { SignalTarget } from "./signals.js"
 import type { SignalFilter } from "./signal-filter.js"
 import type { AnyState } from "./state.js"
 import type { AnyClientFn, ClientFn } from "./client.js"
@@ -384,7 +384,7 @@ export interface DatastarAttributes<
    * overwriting ones the browser already has; two states in a list cannot share a name.
    * @see https://data-star.dev/reference/attributes#data-signals
    */
-  "data-signals"?: AnyState | readonly AnyState[] | Expr<SignalStateInput> | undefined
+  "data-signals"?: AnyState | readonly AnyState[] | undefined
   /** Sets inline styles from an object of style properties to expressions. @see https://data-star.dev/reference/attributes#data-style */
   "data-style"?:
     | Readonly<Record<string, DatastarStyleExpression>>

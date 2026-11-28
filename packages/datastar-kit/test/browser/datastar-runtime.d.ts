@@ -3,6 +3,8 @@
 declare module "datastar-runtime" {
   export const getPath: (path: string) => unknown
 
+  export const mergePatch: (patch: import("../../src/index.js").SignalState) => void
+
   export const action: (plugin: {
     readonly name: string
     readonly apply: (context: unknown, ...args: readonly unknown[]) => unknown

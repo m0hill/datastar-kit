@@ -93,14 +93,7 @@ const signalsAttribute = (
     return {
       name: "data-signals__ifmissing",
       value: normalizeDatastarValue("data-signals", resolved, initial),
-      use: { reads: [], places: Object.keys(initial), opaque: false }
-    }
-  }
-  if (isExpr(value)) {
-    return {
-      name: "data-signals",
-      value: normalizeDatastarValue("data-signals", resolved, value),
-      use: { reads: [], places: [], opaque: true }
+      use: { reads: [], places: Object.keys(initial) }
     }
   }
   throw new DatastarAttributeError(
@@ -139,8 +132,8 @@ export const normalizeDatastarAttribute = (
 
   const use: SignalUse =
     name === "data-ref" && value instanceof Signal
-      ? { reads: [], places: [value.name], opaque: false }
-      : { reads: signalRootsOf(value), places: [], opaque: false }
+      ? { reads: [], places: [value.name] }
+      : { reads: signalRootsOf(value), places: [] }
 
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)

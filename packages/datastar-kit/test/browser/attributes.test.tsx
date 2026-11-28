@@ -1,47 +1,40 @@
 import { describe, expect, it } from "vitest"
 import { mod, state } from "../../src/index.js"
-import { js, local, signal, rawSignals } from "../expr.js"
+import { js, local, signal } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 // Real Datastar applying attributes rendered by the JSX runtime. Each test uses its own signal
 // names because Datastar's signal store lives for the whole test file.
 describe("Datastar attributes rendered by JSX", () => {
-  it("initializes signals from structured values, keys, and state defaults", async () => {
-    const form = state("form", { profile: { name: "Ada" }, tags: ["admin"] })
+  it("initializes a state's signals from structured values", async () => {
+    const form = state("form", {
+      quoted: `He said "hi" & <left>`,
+      nested: { items: ["a", 1, true], none: null },
+      shape: { toDatastarExpression: "plain data" },
+      zero: 0,
+      off: false,
+      tags: ["admin"]
+    })
 
-    await mount(
-      <main
-        data-signals={rawSignals({
-          quoted: `He said "hi" & <left>`,
-          nested: { items: ["a", 1, true], none: null },
-          shape: { toDatastarExpression: "plain data" },
-          zero: 0,
-          off: false
-        })}
-      >
-        <div data-signals={form} />
-      </main>
-    )
+    await mount(<main data-signals={form} />)
 
-    expect(signalValue("quoted")).toBe(`He said "hi" & <left>`)
-    expect(signalValue("nested.items")).toEqual(["a", 1, true])
-    expect(signalValue("shape.toDatastarExpression")).toBe("plain data")
-    expect(signalValue("zero")).toBe(0)
-    expect(signalValue("off")).toBe(false)
-    expect(signalValue("form.profile.name")).toBe("Ada")
+    expect(signalValue("form.quoted")).toBe(`He said "hi" & <left>`)
+    expect(signalValue("form.nested.items")).toEqual(["a", 1, true])
+    expect(signalValue("form.shape.toDatastarExpression")).toBe("plain data")
+    expect(signalValue("form.zero")).toBe(0)
+    expect(signalValue("form.off")).toBe(false)
     expect(signalValue("form.tags")).toEqual(["admin"])
   })
 
-  it("removes signals patched with null, and a state keeps values the browser has", async () => {
+  it("keeps values the browser already has when a state is placed", async () => {
     const kept = state("kept", { value: "replaced", added: "new" })
     await mount(
-      <main data-signals={rawSignals({ temporary: 1, kept: { value: "original" } })}>
-        <div data-signals={rawSignals({ temporary: null })} />
+      <main>
         <div data-signals={kept} />
-      </main>
+      </main>,
+      { kept: { value: "original" } }
     )
 
-    expect(signalValue("temporary")).toBeUndefined()
     expect(signalValue("kept.value")).toBe("original")
     expect(signalValue("kept.added")).toBe("new")
   })
@@ -52,7 +45,7 @@ describe("Datastar attributes rendered by JSX", () => {
     const opacity = signal<number, "opacity">("opacity")
 
     await mount(
-      <main data-signals={rawSignals({ label: "Ada", open: false, opacity: 0 })}>
+      <main>
         <output
           id="text"
           data-text={label}
@@ -76,7 +69,8 @@ describe("Datastar attributes rendered by JSX", () => {
           type="button"
           data-on:click={js<void>`${open} = !${open}; ${label} = ${"Grace & co"}`}
         />
-      </main>
+      </main>,
+      { label: "Ada", open: false, opacity: 0 }
     )
 
     const panel = query("#panel")
@@ -104,7 +98,7 @@ describe("Datastar attributes rendered by JSX", () => {
     const expanded = signal<boolean, "expanded">("expanded")
 
     await mount(
-      <main data-signals={rawSignals({ search: "", expanded: false })}>
+      <main>
         <input
           id="search"
           data-bind={query_}
@@ -115,7 +109,8 @@ describe("Datastar attributes rendered by JSX", () => {
         >
           <summary>More</summary>
         </details>
-      </main>
+      </main>,
+      { search: "", expanded: false }
     )
 
     typeInto("#search", "datastar")
@@ -132,12 +127,13 @@ describe("Datastar attributes rendered by JSX", () => {
       const draft = signal<string, "draft">("draft")
 
       await mount(
-        <main data-signals={rawSignals({ draft: "" })}>
+        <main>
           <input
             id="draft"
             data-bind={mod(draft, { event: "change" })}
           />
-        </main>
+        </main>,
+        { draft: "" }
       )
 
       typeInto("#draft", "typed", "input")
@@ -162,7 +158,7 @@ describe("Datastar attributes rendered by JSX", () => {
 
   it("skips data-ignore subtrees and only the element itself with __self", async () => {
     await mount(
-      <main data-signals={rawSignals({ shown: "applied" })}>
+      <main>
         <div data-ignore>
           <output
             id="ignored-child"
@@ -182,7 +178,8 @@ describe("Datastar attributes rendered by JSX", () => {
             data-text={js`$shown`}
           />
         </output>
-      </main>
+      </main>,
+      { shown: "applied" }
     )
 
     expect(text("#ignored-child")).toBe("raw")
@@ -192,12 +189,13 @@ describe("Datastar attributes rendered by JSX", () => {
 
   it("filters signals with regular expressions in data-json-signals", async () => {
     await mount(
-      <main data-signals={rawSignals({ counter: 1, counterTemp: 2, other: 3, _private: 4 })}>
+      <main>
         <pre
           id="filtered"
           data-json-signals={mod({ include: /^counter/, exclude: /Temp$/ }, { terse: true })}
         />
-      </main>
+      </main>,
+      { counter: 1, counterTemp: 2, other: 3, _private: 4 }
     )
 
     expect(text("#filtered")).toBe('{"counter":1}')
@@ -227,7 +225,6 @@ describe("Datastar attributes rendered by JSX", () => {
 
     await mount(
       <main
-        data-signals={rawSignals({ watched: 0, unwatched: 0, _changes: 0 })}
         data-on-signal-patch={js<void>`${changes}++`}
         data-on-signal-patch-filter={{ include: /^watched$/ }}
       >
@@ -241,7 +238,8 @@ describe("Datastar attributes rendered by JSX", () => {
           type="button"
           data-on:click={js<void>`$unwatched++`}
         />
-      </main>
+      </main>,
+      { watched: 0, unwatched: 0, _changes: 0 }
     )
 
     query("#unwatched").click()

@@ -9,8 +9,7 @@ import {
   reply,
   ref,
   state,
-  UnplacedSignalError,
-  unsafeExpression
+  UnplacedSignalError
 } from "../src/index.js"
 
 const form = state("form", { title: "" })
@@ -98,15 +97,5 @@ describe("a page that reads a state or ref", () => {
     expect(() =>
       reply.page([], { head: <meta data-init={client([form], ({ $ }) => void $.form.title)} /> })
     ).toThrow("$form")
-  })
-
-  it("trusts a page whose data-signals is an unsafeExpression, which nobody can list", () => {
-    expect(() =>
-      reply.page(
-        <main data-signals={unsafeExpression("{form: {title: ''}}")}>
-          <input data-bind={form.refs.title} />
-        </main>
-      )
-    ).not.toThrow()
   })
 })

@@ -3,7 +3,6 @@
 // these to reach rendering and runtime paths directly.
 import { toJs, unsafeExpression, type Expr, type ExprInput } from "../src/ds/expression.js"
 import { Signal } from "../src/ds/signals.js"
-import type { SignalStateInput } from "../src/ds/signals.js"
 
 export const signal = <T = unknown, Name extends string = string>(name: Name): Signal<T, Name> =>
   new Signal<T, Name>(name)
@@ -28,7 +27,3 @@ export const js = <T = unknown>(
       parts[0] ?? ""
     )
   )
-
-/** Signals set from plain values, for tests that exercise Datastar itself rather than a state. */
-export const rawSignals = (values: SignalStateInput): Expr<SignalStateInput> =>
-  unsafeExpression<SignalStateInput>(toJs(values))

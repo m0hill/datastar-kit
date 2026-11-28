@@ -410,6 +410,7 @@ typecheckOnly(() => {
   const nodes = [
     <div data-signals={ui} />,
     <div data-signals={[ui]} />,
+    // @ts-expect-error data-signals takes states only, so every signal has a typed ref.
     <div data-signals={unsafeExpression<Readonly<Record<string, number>>>("{count: 1}")} />,
     // @ts-expect-error Plain objects create signals with no typed ref.
     <div data-signals={{ count: 1 }} />,
@@ -417,7 +418,7 @@ typecheckOnly(() => {
     <div data-signals={mod(ui, { prevent: true })} />,
     // @ts-expect-error Effects are not signal values.
     <div data-signals={effect} />,
-    // @ts-expect-error Whole data-signals expressions must produce a signal map.
+    // @ts-expect-error A signal ref is not a state.
     <div data-signals={count} />
   ]
 
