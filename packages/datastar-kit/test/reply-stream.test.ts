@@ -11,9 +11,8 @@ describe("reply SSE responses", () => {
     const response = reply.signals({ count: 1 }, {}, { headers: { "x-signals": "yes" } })
 
     expect(response.headers.get("x-signals")).toBe("yes")
-    expect(await response.text()).toBe(
-      'event: datastar-patch-signals\ndata: signals {"count":1}\n\n'
-    )
+    expect(response.headers.get("content-type")).toBe("text/event-stream")
+    expect(await response.text()).toBe(event.signals({ count: 1 }))
   })
 
   it("renders HTML nodes in element patches", async () => {
@@ -25,7 +24,7 @@ describe("reply SSE responses", () => {
 
     expect(response.headers.get("x-patch")).toBe("yes")
     expect(await response.text()).toBe(
-      "event: datastar-patch-elements\ndata: selector #name\ndata: elements <span>Ada &amp; Grace</span>\n\n"
+      event.patch(h("span", {}, "Ada & Grace"), { selector: "#name" })
     )
   })
 

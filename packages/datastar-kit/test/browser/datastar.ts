@@ -1,6 +1,4 @@
-import { unsafeExpression } from "../../src/ds/expression.js"
-import { h } from "../../src/element.js"
-import { renderToString, type HtmlChild } from "../../src/html.js"
+import { h, renderToString, unsafeExpression, type HtmlChild } from "../../src/index.js"
 import { getPath } from "datastar-runtime"
 
 /** Reads a signal from the running Datastar instance. */

@@ -22,13 +22,15 @@ describe("values with no faithful source", () => {
     expect(() => toJs({ limit: Infinity })).toThrow("Cannot serialize Infinity")
     expect(() => toJs({ at: new Date(0) })).toThrow("Cannot serialize a Date")
     expect(() => toJs(new Map())).toThrow("Cannot serialize a Map")
+    expect(() => toJs(Symbol("id"))).toThrow("Cannot serialize a symbol")
   })
 
   it("names the fix for a state passed where a ref belongs", () => {
     expect(() => toJs(() => 1)).toThrow("pass one of its refs instead")
   })
 
-  it("still serializes plain data", () => {
+  it("still serializes plain data, and bigints as bigint literals", () => {
+    expect(toJs(10n)).toBe("10n")
     expect(toJs({ at: 0, tags: ["a"], none: null, proto: Object.create(null) })).toBe(
       '{"at": 0, "tags": ["a"], "none": null, "proto": {}}'
     )

@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vitest/config"
-import { client } from "../../src/ds/client.js"
-import { unsafeExpression } from "../../src/ds/expression.js"
+import { client, unsafeExpression } from "../../src/index.js"
 import * as event from "../../src/event.js"
 import { h } from "../../src/element.js"
 import * as read from "../../src/read.js"
