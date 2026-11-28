@@ -141,7 +141,7 @@ export const computed = <T = unknown, Name extends string = string>(
  * @typeParam E Element the signal holds.
  * @typeParam Name Signal name.
  */
-export type Ref<E extends Element, Name extends string = string> = Signal<E, Name>
+export type Ref<E, Name extends string = string> = Signal<E, Name>
 
 /**
  * Declares a signal that holds an element. Name the tag it points at: `data-ref={ref}` then fits
