@@ -4,27 +4,17 @@ import { jsxDEV as runtimeJsxDev } from "../src/jsx-dev-runtime.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 
 describe("automatic JSX runtime", () => {
-  it("normalizes React-style prop names to HTML attributes", () => {
+  it("renders HTML attribute names as written", () => {
     expect(
       renderToString(
         <label
-          className="field"
-          htmlFor="email"
+          class="field"
+          for="email"
         >
           Email
         </label>
       )
     ).toBe('<label class="field" for="email">Email</label>')
-    expect(
-      renderToString(
-        <input
-          maxLength={40}
-          readOnly
-          tabIndex={-1}
-          autoComplete="off"
-        />
-      )
-    ).toBe('<input maxlength="40" readonly tabindex="-1" autocomplete="off">')
   })
 
   it("renders declarative shadow DOM, directory, and credentialless attributes", () => {
@@ -48,40 +38,6 @@ describe("automatic JSX runtime", () => {
     )
   })
 
-  it("lets the HTML name win over its React-style alias in either order", () => {
-    expect(
-      renderToString(
-        <div>
-          <input
-            maxlength={1}
-            maxLength={2}
-          />
-          <input
-            maxLength={2}
-            maxlength={1}
-          />
-        </div>
-      )
-    ).toBe('<div><input maxlength="1"><input maxlength="1"></div>')
-  })
-
-  it("lets an explicit class prop win over className in either order", () => {
-    expect(
-      renderToString(
-        <div>
-          <div
-            class="from-class"
-            className="from-className"
-          />
-          <div
-            className="from-className"
-            class="from-class"
-          />
-        </div>
-      )
-    ).toBe('<div><div class="from-class"></div><div class="from-class"></div></div>')
-  })
-
   it("does not render compiler-managed JSX runtime props", () => {
     const node = runtimeJsx("button", {
       key: "save",
@@ -96,7 +52,7 @@ describe("automatic JSX runtime", () => {
   it("renders through the development JSX runtime entrypoint", () => {
     const node = runtimeJsxDev(
       "span",
-      { className: "badge", children: "Dev" },
+      { class: "badge", children: "Dev" },
       undefined,
       false,
       { fileName: "fixture.tsx" },
@@ -139,7 +95,7 @@ describe("automatic JSX runtime", () => {
   // TypeScript and esbuild compile a key written after a spread to `createElement` imported from
   // the jsxImportSource root, not to `jsx`.
   it("renders an element whose key follows a spread", () => {
-    const props = { id: "save", className: "primary" }
+    const props = { id: "save", class: "primary" }
     const items = ["a", "b"]
 
     expect(
@@ -180,10 +136,8 @@ describe("automatic JSX runtime", () => {
 })
 
 if (false) {
-  // @ts-expect-error An element accepts an alias only when it has the HTML attribute.
-  ;<div maxLength={40} />
+  // @ts-expect-error React-style names are not HTML attributes; write class.
+  ;<div className="field" />
   // @ts-expect-error A shadow root mode is "open" or "closed".
   ;<template shadowrootmode="sealed" />
-  // @ts-expect-error The alias takes the HTML attribute's value type.
-  ;<input readOnly="yes" />
 }

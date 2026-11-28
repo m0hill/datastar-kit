@@ -8,7 +8,7 @@ import {
   type HtmlProps,
   type HtmlPropValue
 } from "./html.js"
-import { htmlElementTags, reactAttributeAliases, type HtmlElements } from "./html-attributes.js"
+import { htmlElementTags, type HtmlElements } from "./html-attributes.js"
 import type { IntrinsicElementProps } from "./jsx-runtime.js"
 import { isBoolean, isNumber, isText } from "./values.js"
 
@@ -33,9 +33,6 @@ type JsxComponent = (props: JsxInput) => HtmlChild
 /** @internal Props the compiler adds; they are not element attributes or component props. */
 export const compilerProps = new Set(["__self", "__source", "key"])
 
-const isAliasedProp = (key: string): key is keyof typeof reactAttributeAliases =>
-  Object.hasOwn(reactAttributeAliases, key)
-
 const isPropValue = (value: unknown): value is HtmlPropValue =>
   value === null || value === undefined || isText(value) || isNumber(value) || isBoolean(value)
 
@@ -48,10 +45,7 @@ const elementProps = (input: JsxInput | null): ElementProps => {
 
   for (const [key, value] of Object.entries(input ?? {})) {
     if (compilerProps.has(key) || key === "children") continue
-    const alias = isAliasedProp(key) ? reactAttributeAliases[key] : undefined
-    if (alias !== undefined && input?.[alias] !== undefined) continue
-
-    const prop = normalizeDatastarAttribute(alias ?? key, value)
+    const prop = normalizeDatastarAttribute(key, value)
     if (!isPropValue(prop.value)) {
       throw new TypeError(`Unsupported prop value for ${JSON.stringify(key)}`)
     }

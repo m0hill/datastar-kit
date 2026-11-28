@@ -163,9 +163,8 @@ for `data-show` fails on `data-on:click`, and one that returns nothing fails on 
 checks it. Primitive values such as `false` and `0` are not accepted at effect sites because they
 cannot perform an effect.
 
-HTML attribute names work as written (`maxlength`, `readonly`, `class`, `for`). React-style names
-work too (`maxLength`, `readOnly`, `className`, `htmlFor`) and render as the HTML attribute; if you
-write both, the HTML name wins. Radios and single selects can bind a signal typed as a union of their
+Write HTML attribute names as HTML spells them (`maxlength`, `readonly`, `class`, `for`).
+React-style names such as `className` and `htmlFor` are type errors. Radios and single selects can bind a signal typed as a union of their
 values, such as a field declared with `state<{ theme: "light" | "dark" }, "prefs">("prefs", { theme: "light" })`.
 
 Known elements reject misspelled normal attributes, and unknown element names must use the HTML

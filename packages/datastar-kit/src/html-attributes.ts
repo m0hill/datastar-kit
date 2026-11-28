@@ -228,7 +228,7 @@ export interface HtmlGlobalAttributes<RefElement = never>
   autocapitalize?: "off" | "none" | "on" | "sentences" | "words" | "characters" | undefined
   autocorrect?: "on" | "off" | undefined
   autofocus?: boolean | undefined
-  /** HTML `class` attribute; `className` also works. */
+  /** HTML `class` attribute. */
   class?: string | undefined
   contenteditable?: boolean | "true" | "false" | "plaintext-only" | undefined
   dir?: "ltr" | "rtl" | "auto" | undefined
@@ -500,7 +500,7 @@ export interface ModHtmlAttributes extends HtmlGlobalAttributes {
 }
 
 export interface LabelHtmlAttributes extends HtmlGlobalAttributes {
-  /** HTML `for` attribute; `htmlFor` also works. */
+  /** HTML `for` attribute. */
   for?: string | undefined
 }
 
@@ -614,7 +614,7 @@ export interface OptionHtmlAttributes extends HtmlGlobalAttributes {
 }
 
 export interface OutputHtmlAttributes extends HtmlGlobalAttributes {
-  /** HTML `for` attribute; `htmlFor` also works. */
+  /** HTML `for` attribute. */
   for?: string | undefined
   form?: string | undefined
   name?: string | undefined
@@ -1027,76 +1027,6 @@ export const htmlElementTags = Object.keys({
   use: true,
   view: true
 } satisfies Record<keyof HtmlElementAttributeDefinitions, true>)
-
-/**
- * React-style prop names and the HTML attribute each renders as. An element accepts an alias only
- * when it has the HTML attribute, and the alias takes that attribute's value type. When both are
- * written, the HTML name wins.
- */
-export const reactAttributeAliases = {
-  acceptCharset: "accept-charset",
-  accessKey: "accesskey",
-  allowFullScreen: "allowfullscreen",
-  autoCapitalize: "autocapitalize",
-  autoComplete: "autocomplete",
-  autoCorrect: "autocorrect",
-  autoFocus: "autofocus",
-  autoPlay: "autoplay",
-  charSet: "charset",
-  className: "class",
-  colSpan: "colspan",
-  contentEditable: "contenteditable",
-  controlsList: "controlslist",
-  crossOrigin: "crossorigin",
-  dateTime: "datetime",
-  disablePictureInPicture: "disablepictureinpicture",
-  disableRemotePlayback: "disableremoteplayback",
-  encType: "enctype",
-  enterKeyHint: "enterkeyhint",
-  fetchPriority: "fetchpriority",
-  formAction: "formaction",
-  formEncType: "formenctype",
-  formMethod: "formmethod",
-  formNoValidate: "formnovalidate",
-  formTarget: "formtarget",
-  hrefLang: "hreflang",
-  htmlFor: "for",
-  httpEquiv: "http-equiv",
-  imageSizes: "imagesizes",
-  imageSrcSet: "imagesrcset",
-  inputMode: "inputmode",
-  itemID: "itemid",
-  itemProp: "itemprop",
-  itemRef: "itemref",
-  itemScope: "itemscope",
-  itemType: "itemtype",
-  maxLength: "maxlength",
-  minLength: "minlength",
-  noModule: "nomodule",
-  noValidate: "novalidate",
-  playsInline: "playsinline",
-  popoverTarget: "popovertarget",
-  popoverTargetAction: "popovertargetaction",
-  readOnly: "readonly",
-  referrerPolicy: "referrerpolicy",
-  rowSpan: "rowspan",
-  spellCheck: "spellcheck",
-  srcDoc: "srcdoc",
-  srcLang: "srclang",
-  srcSet: "srcset",
-  tabIndex: "tabindex",
-  useMap: "usemap"
-} as const
-
-type ReactAttributeAliases = typeof reactAttributeAliases
-
-type ReactAliasProps<Attributes> = {
-  [Alias in keyof ReactAttributeAliases as ReactAttributeAliases[Alias] extends keyof Attributes
-    ? Alias
-    : never]?: Attributes[ReactAttributeAliases[Alias] & keyof Attributes]
-}
-
-export type WithReactAliases<Attributes> = Attributes & ReactAliasProps<Attributes>
 
 type FileBindReference = DatastarSignalReference<readonly DatastarFile[], DatastarFile[]>
 type StringBindReference = DatastarSignalReference<string, string>

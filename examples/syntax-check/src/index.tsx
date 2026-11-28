@@ -65,7 +65,7 @@ export const DatastarSyntaxCheck = () => (
       data-style:pointer-events={client([ui], ({ $ }) => ($._ui.saving ? "none" : "auto"))}
       data-on:submit={mod(post("/signup"), { prevent: true })}
     >
-      <label htmlFor="email">Email</label>
+      <label for="email">Email</label>
       <input
         id="email"
         name="email"
@@ -82,7 +82,7 @@ export const DatastarSyntaxCheck = () => (
         data-text={form.refs.errors.email}
       ></small>
 
-      <label htmlFor="search">Search</label>
+      <label for="search">Search</label>
       <input
         id="search"
         name="search"

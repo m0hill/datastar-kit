@@ -16,13 +16,13 @@ const form = state("form", { email: "", agree: false })
 const count = signal<number, "count">("count")
 
 const FieldJsx = (props: { readonly label: string; readonly children?: HtmlChild }) => (
-  <label className="field">
+  <label class="field">
     {props.label}
     {props.children}
   </label>
 )
 const FieldH = (props: { readonly label: string; readonly children?: HtmlChild }) =>
-  h.label({ className: "field" }, props.label, props.children)
+  h.label({ class: "field" }, props.label, props.children)
 
 describe("h()", () => {
   it("renders exactly what the equivalent JSX renders", () => {
@@ -132,9 +132,11 @@ if (false) {
   h(Greeting)
   // @ts-expect-error Component props are type-checked.
   h(Greeting, { name: 1 })
-  h.input({ maxLength: 40, readOnly: true, tabIndex: -1 })
+  h.input({ maxlength: 40, readonly: true, tabindex: -1 })
   // @ts-expect-error Only on elements with the HTML attribute.
-  h.div({ maxLength: 40 })
+  h.div({ maxlength: 40 })
+  // @ts-expect-error React-style names are not HTML attributes.
+  h.input({ readOnly: true })
   h(NoProps)
   h(Greeting, { name: "Ada" })
   const node: HtmlNode = h("my-widget", { mode: "compact" })
