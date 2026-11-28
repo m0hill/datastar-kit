@@ -7,7 +7,7 @@ import type {
   DatastarModifierOptions
 } from "./modifiers.js"
 import type { SignalState, SignalValue } from "../types.js"
-import type { SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
+import type { SignalStateInput, SignalTarget } from "./signals.js"
 import type { SignalFilter } from "./signal-filter.js"
 import type { AnyState } from "./state.js"
 import type { AnyClientFn, ClientFn } from "./client.js"

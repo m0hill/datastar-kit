@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { get, SignalNameError, state, unsafeExpression } from "../src/index.js"
-import { js, signal } from "./expr.js"
+import { signal } from "./expr.js"
 import type { Expr, Signal } from "../src/index.js"
 
 if (false) {

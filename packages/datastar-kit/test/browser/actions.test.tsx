@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { action, get, post, state } from "../../src/index.js"
-import { js, signal, rawSignals } from "../expr.js"
+import { signal, rawSignals } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
 import { action as registerAction } from "datastar-runtime"

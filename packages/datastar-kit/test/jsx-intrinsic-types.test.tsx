@@ -12,7 +12,7 @@ import {
   type Expr,
   type SignalTarget
 } from "../src/index.js"
-import { computed, js, rawSignals, signal } from "./expr.js"
+import { computed, js, signal } from "./expr.js"
 import { renderToString } from "../src/html.js"
 import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
 
