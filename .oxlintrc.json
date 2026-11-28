@@ -70,6 +70,8 @@
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "datastar-kit/attribute-names": "error",
+    "datastar-kit/html-nesting": "error",
     "datastar-kit/no-server-capture": "error"
   },
   "overrides": [

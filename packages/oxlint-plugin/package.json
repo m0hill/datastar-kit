@@ -1,7 +1,7 @@
 {
   "name": "@datastar-kit/oxlint-plugin",
   "version": "0.1.0",
-  "description": "Lint rules for datastar-kit apps: catch server variables used inside client() functions",
+  "description": "Lint rules for datastar-kit apps: catch mistakes that render fine and then fail in the browser",
   "homepage": "https://datastar-kit.dev",
   "repository": {
     "type": "git",
@@ -48,12 +48,16 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@oxlint/plugins": "^1.88.0"
+    "@oxlint/plugins": "^1.88.0",
+    "datastar-kit": "^0.9.0"
   },
   "devDependencies": {
     "@oxlint/plugins": "^1.88.0",
     "@types/node": "^24.10.1",
+    "@vitest/browser-playwright": "4.1.6",
+    "datastar-kit": "workspace:*",
     "oxlint": "^1.88.0",
+    "playwright": "1.64.1",
     "typescript": "^5.9.3",
     "vitest": "^4.0.14",
     "zod": "^4.4.3"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { htmlNestingProblem, movesTextOut } from "./html-nesting.js"
+import { htmlNestingProblem, movesTextOut } from "../src/html-parser.ts"
 
 // The browser is the oracle: a nesting is rewritten exactly when parsing the markup gives back
 // different markup. Each parent sits in the context it needs to parse as written itself.
