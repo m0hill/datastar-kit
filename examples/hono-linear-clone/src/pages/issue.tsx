@@ -211,19 +211,11 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.get("/issues/:id/live", async (c) => {
+  app.get("/issues/:id/live", (c) => {
     const issueId = issueIdParam.parse(c.req.param("id"))
-    const render = async () => event.patch(<IssuePageContent detail={await loadIssue(issueId)} />)
+    const render = async () => [event.patch(<IssuePageContent detail={await loadIssue(issueId)} />)]
 
-    async function* stream() {
-      yield await render()
-
-      for await (const _ of invalidations.subscribe(c.req.raw.signal)) {
-        yield await render()
-      }
-    }
-
-    return reply.stream(stream(), {
+    return reply.live((signal) => invalidations.subscribe(signal), render, {
       heartbeat: { intervalMs: 15_000, comment: "issue-detail" }
     })
   })

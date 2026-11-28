@@ -49,14 +49,9 @@ app.get("/", () =>
 )
 
 app.get("/live", () =>
-  reply.stream(
-    async function* (signal) {
-      yield event.patch(<Count />)
-
-      for await (const _ of invalidations.subscribe(signal)) {
-        yield event.patch(<Count />)
-      }
-    },
+  reply.live(
+    (signal) => invalidations.subscribe(signal),
+    () => [event.patch(<Count />)],
     { heartbeat: { intervalMs: 15_000, comment: "live-counter" } }
   )
 )

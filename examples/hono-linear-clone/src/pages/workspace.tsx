@@ -472,7 +472,7 @@ export const registerWorkspacePage = (app: App) => {
 
   // The live stream is the only place that renders workspace data. Commands change the data and
   // publish an invalidation, and their replies only change their own state.
-  app.get("/workspace/live", async (c) => {
+  app.get("/workspace/live", (c) => {
     const user = c.get("user")
 
     const render = async () => {
@@ -489,15 +489,7 @@ export const registerWorkspacePage = (app: App) => {
       ]
     }
 
-    async function* stream() {
-      yield* await render()
-
-      for await (const _ of invalidations.subscribe(c.req.raw.signal)) {
-        yield* await render()
-      }
-    }
-
-    return reply.stream(stream(), {
+    return reply.live((signal) => invalidations.subscribe(signal), render, {
       heartbeat: { intervalMs: 15_000, comment: "linear-clone" }
     })
   })
