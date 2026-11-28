@@ -192,6 +192,7 @@ describe("command(...)", () => {
 
     query("#sent").click()
     await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/9")
+    expect(signalValue("inspected.method")).toBe("PUT")
     expect(signalValue("inspected.body")).toBe('{"note":{"body":"Sent"}}')
   })
 })
@@ -282,6 +283,7 @@ describe("form command(...)", () => {
 
     query("#send-form").click()
     await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/status/2")
+    expect(signalValue("inspected.method")).toBe("PUT")
     expect(signalValue("inspected.body")).toBe("status=done")
   })
 })

@@ -64,8 +64,13 @@ export interface ClientFetchOptions {
 
 type FetchAction = (url: string, options?: ClientFetchOptions) => Promise<void>
 
+const fetchMethods = ["get", "post", "put", "patch", "delete"] as const
+const commandMethods = ["post", "put", "patch", "delete"] as const satisfies readonly FetchMethod[]
+
+type FetchMethod = (typeof fetchMethods)[number]
+
 /** The methods a command writes with. Reads belong to the page and its stream. */
-export type CommandMethod = "post" | "put" | "patch" | "delete"
+export type CommandMethod = (typeof commandMethods)[number]
 
 /**
  * A command bound to its params: plain JSON the browser can carry, such as in the args of a
@@ -80,8 +85,13 @@ export interface CommandTarget {
   readonly contentType: "json" | "form"
 }
 
-/** What a browser function receives besides its `args`. */
-export interface ClientContext<Signals, E, El extends Element> {
+/**
+ * What a browser function receives besides its `args`, including one fetch action per method:
+ * `get`, `post`, `put`, `patch`, and `delete`.
+ */
+export interface ClientContext<Signals, E, El extends Element> extends Readonly<
+  Record<FetchMethod, FetchAction>
+> {
   /** The signals of the states the function lists, live and writable. */
   readonly $: Signals
   /** The element the attribute is on. */
@@ -91,11 +101,6 @@ export interface ClientContext<Signals, E, El extends Element> {
    * the patch Datastar applied; elsewhere it is `undefined`.
    */
   readonly evt: E
-  readonly get: FetchAction
-  readonly post: FetchAction
-  readonly put: FetchAction
-  readonly patch: FetchAction
-  readonly delete: FetchAction
   /**
    * Runs a command bound on the server with `.at(params)` and passed in `args`. It sends the
    * command's state to the command's URL with the command's method.
@@ -159,11 +164,19 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
   return source
 }
 
-// Datastar's public action syntax, which it rewrites to its own internal call.
-const action = (name: string): string => `(url, options) => @${name}(url, options)`
+// Datastar rewrites only literal `@name(` calls, so each method is spelled out.
+const actions = fetchMethods
+  .map((method) => `${method}: (url, options) => @${method}(url, options)`)
+  .join(", ")
 
 // Written as one expression, with no semicolon, for the same reason as below.
-const send = `(target, options = target.contentType === "form" ? { contentType: "form" } : { filterSignals: { include: new RegExp(target.include) } }) => target.method === "put" ? @put(target.url, options) : target.method === "patch" ? @patch(target.url, options) : target.method === "delete" ? @delete(target.url, options) : @post(target.url, options)`
+const send = `(target, options = target.contentType === "form" ? { contentType: "form" } : { filterSignals: { include: new RegExp(target.include) } }) => ${commandMethods
+  .slice(1)
+  .reduce(
+    (otherwise, method) =>
+      `target.method === "${method}" ? @${method}(target.url, options) : ${otherwise}`,
+    `@${commandMethods[0]}(target.url, options)`
+  )}`
 
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
 // expressions at every semicolon. Text inside a string literal is left alone, so the function and
@@ -190,9 +203,7 @@ const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
 const call = (source: string, args: ClientArgs | undefined): string =>
   `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
     `${source}\n//# sourceURL=${sourceName(source)}`
-  )})({ $, el, evt: ${eventOrPatch}, get: ${action("get")}, post: ${action("post")}, put: ${action(
-    "put"
-  )}, patch: ${action("patch")}, delete: ${action("delete")}, send: ${send} }, JSON.parse(decodeURIComponent(${encode(
+  )})({ $, el, evt: ${eventOrPatch}, ${actions}, send: ${send} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})
   )})))`
 
