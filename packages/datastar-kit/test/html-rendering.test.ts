@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { HtmlNameError, renderToString, unsafeHtml } from "../src/index.js"
 import type { HtmlChild, HtmlPropValue } from "../src/index.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 // Untyped callers, such as plain JavaScript or a cast, still reach the renderer.
 const node = (
   tag: string,
   props: Readonly<Record<string, HtmlPropValue>> = {},
   ...children: HtmlChild[]
-) => runtimeJsx(tag, { ...props, children })
+) => jsx(tag, { ...props, children })
 
 describe("HTML rendering boundary", () => {
   it("escapes text by default and requires explicit unsafe HTML", () => {

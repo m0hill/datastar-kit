@@ -12,7 +12,7 @@ import {
   type SignalTarget
 } from "../src/index.js"
 import { js, signal } from "./expr.js"
-import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
+import type { JSX } from "../src/jsx-runtime.js"
 
 declare module "datastar-kit/jsx-runtime" {
   interface CustomJsxAttributes {
@@ -449,31 +449,31 @@ typecheckOnly(() => {
 // rejects mistyped tags, attributes, and event expressions at compile time
 typecheckOnly(() => {
   const count = signal<number>("count")
-  const invalidCustomObject: DatastarJsx.IntrinsicElements["div"] = {
+  const invalidCustomObject: JSX.IntrinsicElements["div"] = {
     // @ts-expect-error rich ordinary custom attributes cannot be serialized at runtime
     "custom-object": { id: 1 }
   }
-  const invalidCustomExpression: DatastarJsx.IntrinsicElements["div"] = {
+  const invalidCustomExpression: JSX.IntrinsicElements["div"] = {
     // @ts-expect-error expressions require a data-* attribute for runtime serialization
     "custom-expression": js`$count`
   }
-  const invalidCustomElement: DatastarJsx.IntrinsicElements["typed-widget"] = {
+  const invalidCustomElement: JSX.IntrinsicElements["typed-widget"] = {
     mode: "compact",
     // @ts-expect-error rich custom-element props cannot be serialized as HTML attributes
     payload: { id: 1 }
   }
-  const invalidCustomModifier: DatastarJsx.IntrinsicElements["div"] = {
+  const invalidCustomModifier: JSX.IntrinsicElements["div"] = {
     // @ts-expect-error custom data attributes have no modifier metadata target
     "data-custom": mod("$count", { prevent: true })
   }
-  const classMap: DatastarJsx.IntrinsicElements["div"] = {
+  const classMap: JSX.IntrinsicElements["div"] = {
     "data-class": unsafeExpression<Readonly<Record<string, boolean>>>("{active: $active}")
   }
-  const attrMap: DatastarJsx.IntrinsicElements["div"] = {
+  const attrMap: JSX.IntrinsicElements["div"] = {
     "data-attr":
       unsafeExpression<Readonly<Record<string, { readonly id: number }>>>("{payload: $payload}")
   }
-  const invalidUnregisteredElement: DatastarJsx.IntrinsicElements["loose-widget"] = {
+  const invalidUnregisteredElement: JSX.IntrinsicElements["loose-widget"] = {
     // @ts-expect-error unregistered custom elements only accept props the runtime can render
     handler: () => undefined
   }

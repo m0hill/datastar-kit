@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { renderToString, type HtmlChild } from "../src/html.js"
-import { jsxDEV as runtimeJsxDev } from "../src/jsx-dev-runtime.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsxDEV } from "../src/jsx-dev-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 describe("automatic JSX runtime", () => {
   it("does not render compiler-managed JSX runtime props", () => {
-    const node = runtimeJsx("button", {
+    const node = jsx("button", {
       key: "save",
       __self: {},
       __source: { fileName: "fixture.tsx" },
@@ -16,7 +16,7 @@ describe("automatic JSX runtime", () => {
   })
 
   it("renders through the development JSX runtime entrypoint", () => {
-    const node = runtimeJsxDev(
+    const node = jsxDEV(
       "span",
       { class: "badge", children: "Dev" },
       undefined,

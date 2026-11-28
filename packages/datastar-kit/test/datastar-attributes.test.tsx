@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest"
 import { preserve, state } from "../src/index.js"
 import { signal } from "./expr.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 // Datastar behavior is checked against the real runtime in test/browser. This file covers what the
 // browser suite cannot observe: server-side rejection, and attributes that only exist in
 // Datastar Pro, which the vendored open-source bundle does not include.
 const renderAttribute = (name: string, value: unknown): string =>
-  renderToString(runtimeJsx("div", { [name]: value }))
+  renderToString(jsx("div", { [name]: value }))
 
 describe("Datastar attribute rendering", () => {
   // Which attributes are presence attributes is checked against their types in
@@ -25,7 +25,7 @@ describe("Datastar attribute rendering", () => {
   })
 
   it("rejects expressions and objects on non-data attributes", () => {
-    expect(() => runtimeJsx("output", { id: signal<number>("count") })).toThrow(
+    expect(() => jsx("output", { id: signal<number>("count") })).toThrow(
       'Unsupported prop value for "id"'
     )
   })

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { DatastarAttributeError, renderToString } from "../src/index.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 describe("plain strings on Datastar attributes", () => {
   // Untyped callers, such as plain JavaScript or a cast, still reach the renderer.
   const render = (name: string, value: unknown) => () =>
-    renderToString(runtimeJsx("div", { [name]: value }))
+    renderToString(jsx("div", { [name]: value }))
 
   it("throws where Datastar would run the string or read it as a signal name", () => {
     expect(render("data-on:click", "$count++")).toThrow(DatastarAttributeError)
@@ -23,7 +23,7 @@ describe("plain strings on Datastar attributes", () => {
 })
 
 describe("Datastar attribute names", () => {
-  const name = (attribute: string) => () => renderToString(runtimeJsx("div", { [attribute]: true }))
+  const name = (attribute: string) => () => renderToString(jsx("div", { [attribute]: true }))
 
   it("names the fix for old syntax Datastar now ignores", () => {
     expect(name("data-on-click")).toThrow("Write the key after a colon: data-on:click")

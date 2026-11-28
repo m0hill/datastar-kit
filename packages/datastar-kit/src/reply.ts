@@ -1,11 +1,7 @@
 import * as event from "./event.js"
 import type { HtmlChild } from "./html.js"
 import { renderPage, type PageOptions } from "./page.js"
-import {
-  comment as sseComment,
-  type PatchElementsOptions,
-  type PatchSignalsOptions
-} from "./sse.js"
+import type { PatchElementsOptions, PatchSignalsOptions } from "./sse.js"
 import type { SignalState } from "./types.js"
 
 export type { PageOptions } from "./page.js"
@@ -131,7 +127,7 @@ const readableStreamFrom = (
     async pull(controller) {
       if (heartbeat !== undefined && !started) {
         started = true
-        const comment = sseComment(heartbeat.comment ?? "heartbeat")
+        const comment = event.comment(heartbeat.comment ?? "heartbeat")
         const intervalMs = heartbeat.intervalMs ?? 15_000
         const tick = () => {
           if (!closed && (controller.desiredSize ?? 0) > 0) controller.enqueue(encodeChunk(comment))

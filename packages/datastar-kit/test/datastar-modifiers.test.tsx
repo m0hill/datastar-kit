@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { mod, post } from "../src/index.js"
 import { renderToString } from "../src/html.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 const save = post("/save")
 
 // Bypasses the compile-time attribute types to exercise the runtime checks that protect
 // JavaScript callers and loosely typed props.
 const renderModified = (name: string, value: unknown): string =>
-  renderToString(runtimeJsx("div", { [name]: value }))
+  renderToString(jsx("div", { [name]: value }))
 
 // How Datastar applies rendered modifiers is checked against the real runtime in
 // test/browser/modifiers.test.tsx. This file covers the server-side validation that rejects

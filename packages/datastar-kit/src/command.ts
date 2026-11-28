@@ -15,7 +15,7 @@ import { ExprBase, type Expr } from "./ds/expression.js"
 import { pathsSource } from "./ds/signal-filter.js"
 import type { State } from "./ds/state.js"
 import { validate, type SchemaFieldCheck } from "./read.js"
-import { signals as replySignals } from "./reply.js"
+import * as reply from "./reply.js"
 import type { StandardSchemaV1 } from "./standard-schema.js"
 import type { SignalState } from "./types.js"
 
@@ -211,7 +211,7 @@ const build = <Path extends string, Input>(
       if (result.issues !== undefined) {
         return state === undefined
           ? new Response(null, { status: 400 })
-          : replySignals(state.invalid(result.issues))
+          : reply.signals(state.invalid(result.issues))
       }
       const params = Object.fromEntries(names.map((name, index) => [name, values[index]]))
       // SAFETY: `names` lists exactly the params of `path`, so the record has every param.

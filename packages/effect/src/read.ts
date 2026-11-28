@@ -1,4 +1,4 @@
-import { read as core, type AnyState, type SignalState } from "datastar-kit"
+import { read, type AnyState, type SignalState } from "datastar-kit"
 import { Data, Effect, Schema, SchemaIssue } from "effect"
 import {
   HttpServerRequest,
@@ -12,7 +12,7 @@ import {
  * leaves it unhandled answers `400`, as Effect does for a `SchemaError`.
  */
 export class SignalReadError extends Data.TaggedError("SignalReadError")<{
-  readonly cause: core.SignalParseError | core.SignalShapeError
+  readonly cause: read.SignalParseError | read.SignalShapeError
 }> {
   [HttpServerRespondable.symbol]() {
     return Effect.succeed(HttpServerResponse.empty({ status: 400 }))
@@ -33,9 +33,9 @@ export const signals: Effect.Effect<
   const request = yield* HttpServerRequest.HttpServerRequest
   const body = yield* request.text
   return yield* Effect.try({
-    try: () => core.parseSignals({ method: request.method, url: request.url, body }),
+    try: () => read.parseSignals({ method: request.method, url: request.url, body }),
     catch: (cause) => {
-      if (cause instanceof core.SignalParseError || cause instanceof core.SignalShapeError) {
+      if (cause instanceof read.SignalParseError || cause instanceof read.SignalShapeError) {
         return new SignalReadError({ cause })
       }
       throw cause
@@ -55,7 +55,7 @@ export const signals: Effect.Effect<
  */
 export const decode = <T extends SignalState, S extends Schema.Constraint>(
   state: AnyState<T>,
-  schema: S & core.SchemaFieldCheck<T, S["Encoded"]>
+  schema: S & read.SchemaFieldCheck<T, S["Encoded"]>
 ): Effect.Effect<
   S["Type"],
   SignalReadError | HttpServerError.HttpServerError | Schema.SchemaError,
