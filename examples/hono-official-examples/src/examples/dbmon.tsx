@@ -76,8 +76,10 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           data-on:focus={client([settings], ({ $ }) => {
             $.settings._editing = true
           })}
-          data-on:blur={client([settings], ({ $, put }) => {
-            void put("/examples/dbmon/inputs")
+          data-on:blur={client([settings], async ({ $, put }) => {
+            // Datastar reads the signals after this function returns, so keep editing until the
+            // request is sent; otherwise the effect puts the server's value back first.
+            await put("/examples/dbmon/inputs")
             $.settings._editing = false
           })}
         />
@@ -93,8 +95,10 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           data-on:focus={client([settings], ({ $ }) => {
             $.settings._editing = true
           })}
-          data-on:blur={client([settings], ({ $, put }) => {
-            void put("/examples/dbmon/inputs")
+          data-on:blur={client([settings], async ({ $, put }) => {
+            // Datastar reads the signals after this function returns, so keep editing until the
+            // request is sent; otherwise the effect puts the server's value back first.
+            await put("/examples/dbmon/inputs")
             $.settings._editing = false
           })}
         />
