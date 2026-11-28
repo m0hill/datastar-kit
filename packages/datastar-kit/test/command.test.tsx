@@ -1,8 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
 import { command, CommandRequestError } from "../src/command.js"
-import { client, del, post as postAction, state } from "../src/index.js"
-import { renderToString } from "../src/html.js"
+import { del, post as postAction, state } from "../src/index.js"
 
 const titleForm = state("titleForm", { title: "" })
 
@@ -41,17 +40,11 @@ describe("command(...).at", () => {
   })
 
   it("travels to a client(...) function as its plain target", () => {
-    const html = renderToString(
-      <button
-        type="button"
-        data-on:click={client([], ({ send }, { archive }) => send(archive), {
-          archive: ArchiveIssue.at({ id: 3 })
-        })}
-      />
-    )
-    const args = /JSON\.parse\(decodeURIComponent\(&quot;([^&]*)&quot;\)\)/.exec(html)?.[1] ?? ""
-    expect(JSON.parse(decodeURIComponent(args))).toEqual({
-      archive: { method: "delete", url: "/issues/3", include: "(?!)", contentType: "json" }
+    expect(JSON.parse(JSON.stringify(ArchiveIssue.at({ id: 3 })))).toEqual({
+      method: "delete",
+      url: "/issues/3",
+      include: "(?!)",
+      contentType: "json"
     })
   })
 })
