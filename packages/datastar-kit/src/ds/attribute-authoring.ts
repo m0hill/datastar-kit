@@ -15,6 +15,7 @@ import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import { signalRootsOf } from "./signal-roots.js"
 import { Signal } from "./signals.js"
 import { initialSignals } from "./state.js"
+import { isBoolean, isNumber, isObject, isText } from "../values.js"
 
 /** A JSX attribute after Datastar-specific name and value normalization. */
 type NormalizedDatastarAttribute = {
@@ -53,14 +54,14 @@ const takesCode = (resolved: ResolvedDatastarAttribute): boolean =>
   isExpressionForm(resolved) || takesSignalName(resolved) || takesSignalFilter(resolved)
 
 const isSignalFilter = (value: unknown): value is SignalFilter =>
-  typeof value === "object" && value !== null && !isExpr(value) && !Array.isArray(value)
+  isObject(value) && !isExpr(value) && !Array.isArray(value)
 
 const normalizeDatastarValue = (
   name: string,
   resolved: ResolvedDatastarAttribute | undefined,
   authored: unknown
 ): unknown => {
-  if (resolved !== undefined && typeof authored === "string" && takesCode(resolved)) {
+  if (resolved !== undefined && isText(authored) && takesCode(resolved)) {
     throw new DatastarAttributeError(
       name,
       `Datastar would run this string as unchecked code. ${typedFix(resolved)}`
@@ -76,10 +77,10 @@ const normalizeDatastarValue = (
       ? resolveSignalFilter(authored)
       : authored
   const serializable =
-    (typeof value === "object" && value !== null) ||
+    isObject(value) ||
     (resolved !== undefined &&
       isExpressionForm(resolved) &&
-      (typeof value === "number" || typeof value === "boolean" || value === null))
+      (isNumber(value) || isBoolean(value) || value === null))
 
   return serializable ? toJs(value) : value
 }

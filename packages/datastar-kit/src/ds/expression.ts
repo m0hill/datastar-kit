@@ -1,3 +1,5 @@
+import { isBigInt, isBoolean, isFunction, isNumber, isObject, isText } from "../values.js"
+
 /** Type-only brand for the value produced by a Datastar expression. */
 export declare const expressionValue: unique symbol
 
@@ -91,18 +93,13 @@ export const toJs = (value: ExprInput<unknown>): string => {
     return "undefined"
   }
 
-  if (typeof value === "number" && !Number.isFinite(value)) {
+  if (isNumber(value) && !Number.isFinite(value)) {
     throw new TypeError(
       `Cannot serialize ${value} as a Datastar expression. Send a finite number or null.`
     )
   }
 
-  if (
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean" ||
-    value === null
-  ) {
+  if (isText(value) || isNumber(value) || isBoolean(value) || value === null) {
     return JSON.stringify(value)
   }
 
@@ -114,7 +111,7 @@ export const toJs = (value: ExprInput<unknown>): string => {
     return `[${value.map((item) => toJs(item)).join(", ")}]`
   }
 
-  if (typeof value === "object") {
+  if (isObject(value)) {
     if (!isPlainObject(value)) {
       throw new TypeError(
         `Cannot serialize a ${value.constructor.name} as a Datastar expression. Pass plain data or a state ref; convert dates and other objects to strings or numbers first.`
@@ -125,15 +122,18 @@ export const toJs = (value: ExprInput<unknown>): string => {
       .join(", ")}}`
   }
 
-  if (typeof value === "bigint") {
+  if (isBigInt(value)) {
     return `${value}n`
   }
 
-  throw new TypeError(
-    `Cannot serialize a ${typeof value} as a Datastar expression.${
-      typeof value === "function" ? " If you passed a state, pass one of its refs instead." : ""
-    }`
-  )
+  if (isFunction(value)) {
+    throw new TypeError(
+      "Cannot serialize a function as a Datastar expression. If you passed a state, pass one of its refs instead."
+    )
+  }
+
+  // Only a symbol is left.
+  throw new TypeError("Cannot serialize a symbol as a Datastar expression.")
 }
 
 /**

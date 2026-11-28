@@ -10,6 +10,7 @@ import {
 } from "./html.js"
 import { htmlElementTags, reactAttributeAliases, type HtmlElements } from "./html-attributes.js"
 import type { IntrinsicElementProps } from "./jsx-runtime.js"
+import { isBoolean, isNumber, isText } from "./values.js"
 
 /**
  * Loosely typed props accepted by unregistered hyphenated custom elements, in `h()` and JSX.
@@ -36,11 +37,7 @@ const isAliasedProp = (key: string): key is keyof typeof reactAttributeAliases =
   Object.hasOwn(reactAttributeAliases, key)
 
 const isPropValue = (value: unknown): value is HtmlPropValue =>
-  value === null ||
-  value === undefined ||
-  typeof value === "string" ||
-  typeof value === "number" ||
-  typeof value === "boolean"
+  value === null || value === undefined || isText(value) || isNumber(value) || isBoolean(value)
 
 /** An element's rendered props, and the signals its attributes read and place. */
 type ElementProps = { readonly props: HtmlProps; readonly use: SignalUse }
@@ -93,7 +90,7 @@ export type JsxTag = string | JsxComponent
  * @internal
  */
 export const buildElement = (tag: JsxTag, input: JsxInput | null): HtmlChild => {
-  if (typeof tag === "function") return tag(componentProps(input))
+  if (!isText(tag)) return tag(componentProps(input))
   const { props, use } = elementProps(input)
   const node = htmlNode(tag, props, ...childList(input?.children))
   recordSignalUse(node, use)

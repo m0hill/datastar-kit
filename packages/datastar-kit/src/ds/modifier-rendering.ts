@@ -1,6 +1,7 @@
 import type { DatastarModifierTarget } from "./attribute-metadata.js"
 import { isExpr } from "./expression.js"
 import { datastarCaseModifiers, type DatastarModifierKey } from "./modifiers.js"
+import { isNumber, isObject, isText } from "../values.js"
 
 const compatibleModifierTargets = {
   capture: ["on"],
@@ -55,13 +56,13 @@ const isDatastarModifierCompatible = (
 }
 
 const durationModifier = (value: unknown): string => {
-  if (typeof value === "number") return `${value}ms`
-  if (typeof value === "string") return /^\d+$/.test(value) ? `${value}ms` : value
+  if (isNumber(value)) return `${value}ms`
+  if (isText(value)) return /^\d+$/.test(value) ? `${value}ms` : value
   throw new TypeError(`Unsupported Datastar duration modifier value: ${JSON.stringify(value)}`)
 }
 
 const isModifierRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value) && !isExpr(value)
+  isObject(value) && !Array.isArray(value) && !isExpr(value)
 
 const isModifierOff = (value: unknown): boolean =>
   value === false || value === null || value === undefined
@@ -100,15 +101,15 @@ const timingTags = (key: "debounce" | "throttle", value: unknown): string => {
 }
 
 const valueTag = (key: DatastarModifierKey, value: unknown): string => {
-  if (typeof value !== "string" && typeof value !== "number") {
+  if (!isText(value) && !isNumber(value)) {
     throw new TypeError(`Datastar modifier ${JSON.stringify(key)} expects a string or number value`)
   }
   return String(value)
 }
 
 const eventTags = (value: unknown): string => {
-  const events = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined
-  if (events === undefined || events.some((event) => typeof event !== "string")) {
+  const events = isText(value) ? [value] : Array.isArray(value) ? value : undefined
+  if (events === undefined || !events.every(isText)) {
     throw new TypeError('Datastar modifier "event" expects a string or string array')
   }
   return events.join(".")

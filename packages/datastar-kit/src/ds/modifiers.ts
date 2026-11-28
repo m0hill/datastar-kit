@@ -1,3 +1,5 @@
+import { isObject } from "../values.js"
+
 /** Structured options for Datastar's `debounce` modifier, which fires on the trailing edge. */
 export type DebounceModifierOptions = Readonly<{
   duration: string | number
@@ -121,7 +123,7 @@ export interface DatastarModifiedValue<
 }
 
 const isModifierOptions = (value: unknown): value is DatastarModifierOptions =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+  isObject(value) && !Array.isArray(value)
 
 const modifiedValue = <Value, Modifiers extends DatastarModifierOptions>(
   value: Value,
@@ -177,7 +179,6 @@ export function mod<const Value>(
 
 /** @internal */
 export const isDatastarModifiedValue = (value: unknown): value is DatastarModifiedValue =>
-  typeof value === "object" &&
-  value !== null &&
+  isObject(value) &&
   datastarModifiedValueBrand in value &&
   value[datastarModifiedValueBrand] === true

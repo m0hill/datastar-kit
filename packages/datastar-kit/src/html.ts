@@ -1,4 +1,5 @@
 import { isDatastarPresenceAttribute } from "./ds/attribute-metadata.js"
+import { isBoolean, isObject } from "./values.js"
 
 /**
  * A primitive value that can be serialized as an HTML attribute value.
@@ -76,15 +77,11 @@ export const voidTagNames = [
 const voidTags = new Set<string>(voidTagNames)
 
 const isRawHtml = (value: unknown): value is RawHtml =>
-  typeof value === "object" && value !== null && "_tag" in value && value._tag === "RawHtml"
+  isObject(value) && "_tag" in value && value._tag === "RawHtml"
 
 /** @internal */
 export const isHtmlNode = (value: unknown): value is HtmlNode =>
-  typeof value === "object" &&
-  value !== null &&
-  "tag" in value &&
-  "props" in value &&
-  "children" in value
+  isObject(value) && "tag" in value && "props" in value && "children" in value
 
 const escapeHtmlText = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -235,7 +232,7 @@ export const renderToString = (child: HtmlChild): string => {
     return child.map(renderToString).join("")
   }
 
-  if (child === null || child === undefined || typeof child === "boolean") {
+  if (child === null || child === undefined || isBoolean(child)) {
     return ""
   }
 

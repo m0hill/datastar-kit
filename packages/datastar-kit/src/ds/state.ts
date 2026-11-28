@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from "../standard-schema.js"
 import type { SignalState, SignalValue } from "../types.js"
 import { assertTopLevelSignalName, Signal } from "./signals.js"
+import { isObject, isText } from "../values.js"
 
 type IsUnion<T, Candidate = T> = [T] extends [never]
   ? false
@@ -140,7 +141,7 @@ export type AnyState<T extends SignalState = SignalState> = Pick<
 >
 
 export const isState = (value: unknown): value is AnyState =>
-  typeof value === "object" && value !== null && stateDefaults in value
+  isObject(value) && stateDefaults in value
 
 /**
  * Returns the initial signals of a state, or of a list of states, each under its own name.
@@ -180,8 +181,8 @@ const errorMessages = (
   const seen = new Set<string>()
   for (const issue of issues) {
     const first = issue.path?.[0]
-    const segment = typeof first === "object" ? first.key : first
-    const key = typeof segment === "string" && messages.has(segment) ? segment : formErrorKey
+    const segment = isObject(first) ? first.key : first
+    const key = isText(segment) && messages.has(segment) ? segment : formErrorKey
     if (seen.has(key)) continue
     seen.add(key)
     messages.set(key, issue.message)
@@ -190,7 +191,7 @@ const errorMessages = (
 }
 
 const isSignalObject = (value: SignalValue): value is SignalState =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+  isObject(value) && !Array.isArray(value)
 
 const mergeSignalValue = (base: SignalValue | undefined, override: SignalValue): SignalValue => {
   if (base !== undefined && isSignalObject(base) && isSignalObject(override)) {
