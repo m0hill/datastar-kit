@@ -1,5 +1,6 @@
 import { raw, toJs, type Expr, type ExprInput } from "./expression.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
+import { signalRootsOf } from "./signal-roots.js"
 import type { SignalStateInput } from "./signals.js"
 
 /**
@@ -70,7 +71,7 @@ export const fetchAction = (
     .filter((key) => rendered[key] !== undefined)
     .map((key) => `${key}: ${toJs(rendered[key])}`)
   const args = entries.length === 0 ? toJs(url) : `${toJs(url)}, {${entries.join(", ")}}`
-  return raw(`@${method}(${args})`)
+  return raw(`@${method}(${args})`, signalRootsOf(options))
 }
 
 export class ActionNameError extends Error {
@@ -127,5 +128,5 @@ export const action = <T = unknown>(
   ...args: ReadonlyArray<ExprInput<unknown>>
 ): Expr<T> => {
   assertActionName(name)
-  return raw(`@${name}(${args.map((arg) => toJs(arg)).join(", ")})`)
+  return raw(`@${name}(${args.map((arg) => toJs(arg)).join(", ")})`, signalRootsOf(args))
 }

@@ -37,7 +37,7 @@ export const pathsSource = (paths: readonly SignalPath[]): string =>
   `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`
 
 const pathsPattern = (paths: readonly SignalPath[]): Expr<RegExp> =>
-  raw(toJs(new RegExp(pathsSource(paths))))
+  raw(toJs(new RegExp(pathsSource(paths))), [])
 
 const resolvePaths = (paths: SignalFilterPaths | undefined) => {
   if (isSignalPath(paths)) return pathsPattern([paths])

@@ -92,14 +92,9 @@ class BoundCommandExpr extends ExprBase<void> implements CommandTarget {
     readonly url: string,
     readonly include: string,
     readonly contentType: "json" | "form",
-    private readonly roots: readonly string[]
+    roots: readonly string[]
   ) {
-    super()
-  }
-
-  // A command sends its state's signals, so the page must hold them.
-  override signalRoots(): readonly string[] {
-    return this.roots
+    super(roots)
   }
 
   toDatastarExpression(): string {

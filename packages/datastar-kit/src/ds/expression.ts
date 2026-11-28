@@ -36,14 +36,17 @@ export class ExpressionTextError extends Error {
 export abstract class ExprBase<T = unknown> implements Expr<T> {
   declare readonly [expressionValue]: T
 
+  /**
+   * @param roots The top-level signals this expression reads, such as `form` for `$form.email`,
+   *   so a page can check that it puts each one on itself.
+   */
+  constructor(private readonly roots: readonly string[]) {}
+
   abstract toDatastarExpression(): string
 
-  /**
-   * @internal The top-level signals this expression reads, such as `form` for `$form.email`, so a
-   * page can check that it puts each one on itself.
-   */
+  /** @internal The top-level signals this expression reads. */
   signalRoots(): readonly string[] {
-    return []
+    return this.roots
   }
 
   toString(): never {
@@ -56,8 +59,11 @@ export abstract class ExprBase<T = unknown> implements Expr<T> {
 }
 
 class RawExpr<T = unknown> extends ExprBase<T> {
-  constructor(private readonly code: string) {
-    super()
+  constructor(
+    private readonly code: string,
+    roots: readonly string[]
+  ) {
+    super(roots)
   }
 
   toDatastarExpression(): string {
@@ -65,7 +71,9 @@ class RawExpr<T = unknown> extends ExprBase<T> {
   }
 }
 
-export const raw = <T = unknown>(code: string): Expr<T> => new RawExpr<T>(code)
+/** Expression source built from values that read the signals `roots`. */
+export const raw = <T = unknown>(code: string, roots: readonly string[]): Expr<T> =>
+  new RawExpr<T>(code, roots)
 
 export const isExpr = (value: unknown): value is Expr => value instanceof ExprBase
 
@@ -141,4 +149,4 @@ export const toJs = (value: ExprInput<unknown>): string => {
  * @typeParam T What the expression evaluates to, if you want to state it.
  * @param code Datastar expression source, used as written.
  */
-export const unsafeExpression = <T = never>(code: string): Expr<T> => raw<T>(code)
+export const unsafeExpression = <T = never>(code: string): Expr<T> => raw<T>(code, [])

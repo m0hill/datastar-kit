@@ -63,16 +63,12 @@ export class Signal<T, Name extends string = string>
   declare readonly [signalTargetValue]: (value: T) => void
 
   constructor(readonly name: Name) {
-    super()
+    super([name.split(".", 1)[0] ?? name])
     assertSignalName(name)
   }
 
   toDatastarExpression(): string {
     return `$${this.name}`
-  }
-
-  override signalRoots(): readonly string[] {
-    return [this.name.split(".", 1)[0] ?? this.name]
   }
 
   /** Creates a typed child signal reference below this signal path. */

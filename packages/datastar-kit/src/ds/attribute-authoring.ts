@@ -10,16 +10,20 @@ import {
 import { isExpr, toJs } from "./expression.js"
 import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
 import { isDatastarModifiedValue } from "./modifiers.js"
+import { noSignalUse, type SignalUse } from "./page-signals.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
+import { signalRootsOf } from "./signal-roots.js"
 import { Signal } from "./signals.js"
 import { initialSignals } from "./state.js"
 
 /** A JSX attribute after Datastar-specific name and value normalization. */
-export type NormalizedDatastarAttribute = {
+type NormalizedDatastarAttribute = {
   /** Rendered attribute name, including modifier suffixes when present. */
   readonly name: string
   /** Value ready for the generic JSX primitive-value check. */
   readonly value: unknown
+  /** The signals the attribute reads, and the ones it puts on the page. */
+  readonly use: SignalUse
 }
 
 /**
@@ -93,11 +97,16 @@ const signalsAttribute = (
   if (initial !== undefined) {
     return {
       name: "data-signals__ifmissing",
-      value: normalizeDatastarValue("data-signals", resolved, initial)
+      value: normalizeDatastarValue("data-signals", resolved, initial),
+      use: { reads: [], places: Object.keys(initial), opaque: false }
     }
   }
   if (isExpr(value)) {
-    return { name: "data-signals", value: normalizeDatastarValue("data-signals", resolved, value) }
+    return {
+      name: "data-signals",
+      value: normalizeDatastarValue("data-signals", resolved, value),
+      use: { reads: [], places: [], opaque: true }
+    }
   }
   throw new DatastarAttributeError(
     "data-signals",
@@ -124,7 +133,7 @@ export const normalizeDatastarAttribute = (
   value: unknown
 ): NormalizedDatastarAttribute => {
   if (!isDatastarAttribute(name)) {
-    return { name, value }
+    return { name, value, use: noSignalUse }
   }
 
   const named = classifyDatastarAttributeName(name)
@@ -132,6 +141,12 @@ export const normalizeDatastarAttribute = (
   const resolved = named._tag === "datastar" ? named.resolved : undefined
 
   if (name === "data-signals") return signalsAttribute(resolved, value)
+
+  // `data-ref` sets its signal; every other attribute reads the signals its value names.
+  const use: SignalUse =
+    name === "data-ref" && value instanceof Signal
+      ? { reads: [], places: [value.name], opaque: false }
+      : { reads: signalRootsOf(value), places: [], opaque: false }
 
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)
@@ -142,9 +157,10 @@ export const normalizeDatastarAttribute = (
     const suffixes = renderDatastarModifierSuffixes(target, name, value.modifiers)
     return {
       name: suffixes.length === 0 ? name : `${name}__${suffixes.join("__")}`,
-      value: normalizeDatastarValue(name, resolved, value.value)
+      value: normalizeDatastarValue(name, resolved, value.value),
+      use
     }
   }
 
-  return { name, value: normalizeDatastarValue(name, resolved, value) }
+  return { name, value: normalizeDatastarValue(name, resolved, value), use }
 }

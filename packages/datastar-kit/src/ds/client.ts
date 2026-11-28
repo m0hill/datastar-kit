@@ -205,17 +205,13 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
 
   constructor(
     private readonly code: string,
-    private readonly roots: readonly string[]
+    roots: readonly string[]
   ) {
-    super()
+    super(roots)
   }
 
   toDatastarExpression(): string {
     return this.code
-  }
-
-  override signalRoots(): readonly string[] {
-    return this.roots
   }
 }
 

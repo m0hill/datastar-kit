@@ -1,5 +1,5 @@
 import { normalizeDatastarAttribute } from "./ds/attribute-authoring.js"
-import { recordSignalUse } from "./ds/page-signals.js"
+import { mergeSignalUses, recordSignalUse, type SignalUse } from "./ds/page-signals.js"
 import type { DatastarAttributeValue } from "./ds/attribute-types.js"
 import {
   htmlNode,
@@ -43,8 +43,12 @@ const isPropValue = (value: unknown): value is HtmlPropValue =>
   typeof value === "number" ||
   typeof value === "boolean"
 
-const elementProps = (input: JsxInput | null): HtmlProps => {
+/** An element's rendered props, and the signals its attributes read and place. */
+type ElementProps = { readonly props: HtmlProps; readonly use: SignalUse }
+
+const elementProps = (input: JsxInput | null): ElementProps => {
   const cleaned: Record<string, HtmlPropValue> = {}
+  const uses: SignalUse[] = []
 
   for (const [key, value] of Object.entries(input ?? {})) {
     if (compilerProps.has(key) || key === "children") continue
@@ -58,9 +62,10 @@ const elementProps = (input: JsxInput | null): HtmlProps => {
     }
 
     cleaned[prop.name] = prop.value
+    uses.push(prop.use)
   }
 
-  return cleaned
+  return { props: cleaned, use: mergeSignalUses(uses) }
 }
 
 const componentProps = (input: JsxInput | null): JsxInput =>
@@ -91,8 +96,9 @@ export type JsxTag = string | JsxComponent
  */
 export const buildElement = (tag: JsxTag, input: JsxInput | null): HtmlChild => {
   if (typeof tag === "function") return tag(componentProps(input))
-  const node = htmlNode(tag, elementProps(input), ...childList(input?.children))
-  recordSignalUse(node, Object.entries(input ?? {}))
+  const { props, use } = elementProps(input)
+  const node = htmlNode(tag, props, ...childList(input?.children))
+  recordSignalUse(node, use)
   return node
 }
 

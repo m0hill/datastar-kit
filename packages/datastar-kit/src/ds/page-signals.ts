@@ -1,11 +1,7 @@
 import type { HtmlChild, HtmlNode } from "../html.js"
-import { ExprBase } from "./expression.js"
-import { isDatastarModifiedValue } from "./modifiers.js"
-import { Signal } from "./signals.js"
-import { isState } from "./state.js"
 
-/** What one element's Datastar attributes read, and the signals they put on the page. */
-type SignalUse = {
+/** What Datastar attributes read, and the signals they put on the page. */
+export type SignalUse = {
   /** Top-level signals read, such as `form` for `$form.email`. */
   readonly reads: readonly string[]
   /** Top-level signals put on the page: states by `data-signals`, refs by `data-ref`. */
@@ -14,47 +10,19 @@ type SignalUse = {
   readonly opaque: boolean
 }
 
-const noUse: SignalUse = { reads: [], places: [], opaque: false }
+export const noSignalUse: SignalUse = { reads: [], places: [], opaque: false }
+
+export const mergeSignalUses = (uses: readonly SignalUse[]): SignalUse => ({
+  reads: uses.flatMap((use) => use.reads),
+  places: uses.flatMap((use) => use.places),
+  opaque: uses.some((use) => use.opaque)
+})
 
 const usesByNode = new WeakMap<HtmlNode, SignalUse>()
 
-const rootsIn = (value: unknown): readonly string[] => {
-  if (isDatastarModifiedValue(value)) return rootsIn(value.value)
-  if (value instanceof ExprBase) return value.signalRoots()
-  if (isState(value)) return [value.name]
-  if (Array.isArray(value)) return value.flatMap(rootsIn)
-  // Maps and filters, such as data-class={{ open: menu.refs.open }}.
-  if (value instanceof Object && !(value instanceof RegExp)) {
-    return Object.values(value).flatMap(rootsIn)
-  }
-  return []
-}
-
-const useOfProp = (name: string, value: unknown): SignalUse => {
-  if (name === "data-signals") {
-    const states = isState(value) ? [value] : value
-    if (Array.isArray(states) && states.every(isState)) {
-      return { reads: [], places: states.map((state) => state.name), opaque: false }
-    }
-    return { reads: [], places: [], opaque: value instanceof ExprBase }
-  }
-  if (name === "data-ref" && value instanceof Signal) {
-    return { reads: [], places: [value.name], opaque: false }
-  }
-  return name.startsWith("data-") ? { reads: rootsIn(value), places: [], opaque: false } : noUse
-}
-
-/** Remembers what a built element's attributes read and place, from the props as written. */
-export const recordSignalUse = (
-  node: HtmlNode,
-  props: readonly (readonly [name: string, value: unknown])[]
-): void => {
-  const uses = props.map(([name, value]) => useOfProp(name, value))
-  usesByNode.set(node, {
-    reads: uses.flatMap((use) => use.reads),
-    places: uses.flatMap((use) => use.places),
-    opaque: uses.some((use) => use.opaque)
-  })
+/** Remembers what a built element's attributes read and place, for the page it ends up on. */
+export const recordSignalUse = (node: HtmlNode, use: SignalUse): void => {
+  usesByNode.set(node, use)
 }
 
 const isNode = (child: HtmlChild): child is HtmlNode =>
@@ -63,7 +31,7 @@ const isNode = (child: HtmlChild): child is HtmlNode =>
 const usesIn = (child: HtmlChild): readonly SignalUse[] => {
   if (Array.isArray(child)) return child.flatMap(usesIn)
   if (!isNode(child)) return []
-  return [usesByNode.get(child) ?? noUse, ...child.children.flatMap(usesIn)]
+  return [usesByNode.get(child) ?? noSignalUse, ...child.children.flatMap(usesIn)]
 }
 
 /**
@@ -85,11 +53,9 @@ export class UnplacedSignalError extends Error {
  * @throws {@link UnplacedSignalError} When it reads one it never puts there.
  */
 export const assertPagePlacesSignals = (page: HtmlChild): void => {
-  const uses = usesIn(page)
-  if (uses.some((use) => use.opaque)) return
-  const placed = new Set(uses.flatMap((use) => use.places))
-  const unplaced = [...new Set(uses.flatMap((use) => use.reads))].filter(
-    (name) => !placed.has(name)
-  )
+  const use = mergeSignalUses(usesIn(page))
+  if (use.opaque) return
+  const placed = new Set(use.places)
+  const unplaced = [...new Set(use.reads)].filter((name) => !placed.has(name))
   if (unplaced.length > 0) throw new UnplacedSignalError(unplaced)
 }

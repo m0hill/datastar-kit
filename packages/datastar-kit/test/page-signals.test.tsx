@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 import {
+  action,
   client,
   command,
+  get,
   mod,
   ref,
   state,
@@ -60,6 +62,15 @@ describe("a page that reads a state or ref", () => {
       input: z.object({ title: z.string() })
     })
     expect(() => renderPage(<button data-on:click={rename.at()} />)).toThrow("$form")
+  })
+
+  it("counts the states a fetch action's filter sends and the refs an action is given", () => {
+    expect(() =>
+      renderPage(<button data-on:click={get("/search", { filterSignals: { include: form } })} />)
+    ).toThrow("$form")
+    expect(() => renderPage(<button data-on:click={action("track", form.refs.title)} />)).toThrow(
+      "$form"
+    )
   })
 
   it("finds readers in maps, filters and modifiers, and in the head", () => {
