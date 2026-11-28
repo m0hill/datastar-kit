@@ -62,6 +62,13 @@ describe("a page that reads a state or ref", () => {
       input: z.object({ title: z.string() })
     })
     expect(() => reply.page(<button data-on:click={rename.at()} />)).toThrow("$form")
+    expect(() =>
+      reply.page(
+        <button
+          data-on:click={client([], ({ send }, { save }) => send(save), { save: rename.at() })}
+        />
+      )
+    ).toThrow("$form")
   })
 
   it("counts the states a fetch action's filter sends and the refs an action is given", () => {

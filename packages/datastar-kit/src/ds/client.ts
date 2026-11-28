@@ -15,6 +15,7 @@
  */
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase, type Expr } from "./expression.js"
+import { signalRootsOf } from "./signal-roots.js"
 import type { AnyState, ErrorsKey, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
@@ -268,6 +269,7 @@ export const client = <
 ): ClientFn<E, El, R> => {
   return new ClientExpr<E, El, R>(
     call(sourceOf(fn), args[0]),
-    states.map((item) => item.name)
+    // A command in the args sends its own state, so the page must hold that state too.
+    [...states.map((item) => item.name), ...signalRootsOf(args[0])]
   )
 }
