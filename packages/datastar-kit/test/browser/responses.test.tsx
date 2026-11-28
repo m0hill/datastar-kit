@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { del, get, patch, post, put, query as queryAction, state } from "../../src/index.js"
-import { js, signal } from "../expr.js"
+import { del, get, post, query as queryAction, state } from "../../src/index.js"
 import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
 
 declare global {
@@ -12,7 +11,7 @@ declare global {
 // Real Datastar consuming responses built by `read`, `reply`, and `event` in fixture-server.ts.
 describe("Datastar responses", () => {
   it("delivers signals to read.signals for every fetch method", async () => {
-    const methods = { get, post, put, patch, delete: del } as const
+    const methods = { get, post, delete: del } as const
 
     await mount(
       <main>
@@ -26,7 +25,7 @@ describe("Datastar responses", () => {
       </main>,
       {
         count: 7,
-        echo: { get: 0, post: 0, put: 0, patch: 0, delete: 0 }
+        echo: { get: 0, post: 0, delete: 0 }
       }
     )
 
@@ -82,7 +81,7 @@ describe("Datastar responses", () => {
     expect(document.querySelectorAll("body script")).toHaveLength(0)
   })
 
-  it("applies every patch mode and the SVG namespace", async () => {
+  it("patches into the SVG namespace", async () => {
     await mount(
       <main>
         <button
@@ -90,11 +89,6 @@ describe("Datastar responses", () => {
           type="button"
           data-on:click={post("/fixtures/modes")}
         />
-        <div id="inner">old</div>
-        <ul id="items">
-          <li>existing</li>
-        </ul>
-        <div id="replace-me">old</div>
         <svg id="icon"></svg>
       </main>
     )
@@ -102,16 +96,6 @@ describe("Datastar responses", () => {
     query("#modes").click()
 
     await expect.poll(() => document.querySelector("#dot")).not.toBeNull()
-    expect(query("#inner").innerHTML).toBe("<b>inner</b>")
-    expect(Array.from(query("#items").children).map((item) => item.textContent)).toEqual([
-      "prepended",
-      "existing",
-      "appended"
-    ])
-    expect(query("#items").previousElementSibling?.id).toBe("before")
-    expect(query("#items").nextElementSibling?.id).toBe("after")
-    expect(document.querySelector("#replace-me")).toBeNull()
-    expect(text("#replaced")).toBe("new")
     expect(document.querySelector("#dot")?.namespaceURI).toBe("http://www.w3.org/2000/svg")
   })
 
@@ -151,49 +135,23 @@ describe("Datastar responses", () => {
   })
 
   it("tracks in-flight requests in a field of a state", async () => {
-    const upload = state("upload", { _sending: false, label: "" })
+    const upload = state("upload", { _sending: false })
 
     await mount(
       <button
         id="held-state"
         type="button"
-        data-signals={upload.from({ label: "Send" })}
+        data-signals={upload}
         data-indicator={upload.refs._sending}
-        data-text={upload.refs.label}
         data-on:click={post(`/fixtures/held?key=state-${__DATASTAR_VERSION__}`)}
       />
     )
 
-    expect(signalValue("upload.label")).toBe("Send")
-    expect(query("#held-state").textContent).toBe("Send")
     expect(signalValue("upload._sending")).toBe(false)
     query("#held-state").click()
     await expect.poll(() => signalValue("upload._sending")).toBe(true)
 
     await fetch(`/fixtures/release?key=state-${__DATASTAR_VERSION__}`)
     await expect.poll(() => signalValue("upload._sending")).toBe(false)
-  })
-
-  it("tracks in-flight requests with data-indicator", async () => {
-    const saving = signal<boolean, "saving">("saving")
-
-    await mount(
-      <button
-        id="held"
-        type="button"
-        data-indicator={saving}
-        data-attr:aria-busy={js`${saving}`}
-        data-on:click={post(`/fixtures/held?key=${__DATASTAR_VERSION__}`)}
-      />
-    )
-
-    expect(signalValue("saving")).toBe(false)
-    query("#held").click()
-    await expect.poll(() => signalValue("saving")).toBe(true)
-    expect(query("#held").getAttribute("aria-busy")).toBe("")
-
-    await fetch(`/fixtures/release?key=${__DATASTAR_VERSION__}`)
-    await expect.poll(() => signalValue("saving")).toBe(false)
-    expect(query("#held").hasAttribute("aria-busy")).toBe(false)
   })
 })

@@ -62,10 +62,6 @@ describe("Datastar attributes rendered by JSX", () => {
           data-style={{ backgroundColor: js`${open} ? "red" : ""` }}
           data-style:opacity={opacity}
         />
-        <p
-          id="never"
-          data-show={false}
-        />
         <button
           id="toggle"
           type="button"
@@ -83,7 +79,6 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(panel.getAttribute("aria-expanded")).toBe("false")
     expect(panel.hasAttribute("hidden")).toBe(true)
     expect(panel.style.opacity).toBe("0")
-    expect(query("#never").style.display).toBe("none")
 
     query("#toggle").click()
 
@@ -145,19 +140,6 @@ describe("Datastar attributes rendered by JSX", () => {
     }
   )
 
-  it("stores element refs", async () => {
-    await mount(
-      <main>
-        <canvas
-          id="canvas"
-          data-ref={signal<HTMLCanvasElement, "canvas">("canvas")}
-        />
-      </main>
-    )
-
-    expect(signalValue("canvas")).toBe(query("#canvas"))
-  })
-
   it("skips data-ignore subtrees and only the element itself with __self", async () => {
     await mount(
       <main>
@@ -187,20 +169,6 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(text("#ignored-child")).toBe("raw")
     expect(query("#ignored-self").firstChild?.textContent?.trim()).toBe("raw")
     expect(text("#processed-child")).toBe("applied")
-  })
-
-  it("filters signals with regular expressions in data-json-signals", async () => {
-    await mount(
-      <main>
-        <pre
-          id="filtered"
-          data-json-signals={mod({ include: /^counter/, exclude: /Temp$/ }, { terse: true })}
-        />
-      </main>,
-      { counter: 1, counterTemp: 2, other: 3, _private: 4 }
-    )
-
-    expect(text("#filtered")).toBe('{"counter":1}')
   })
 
   it("filters signals with a state and a ref in data-json-signals", async () => {

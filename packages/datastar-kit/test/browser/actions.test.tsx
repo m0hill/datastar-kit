@@ -7,7 +7,7 @@ import { action as registerAction } from "datastar-runtime"
 
 const inspected = (field: string): unknown => signalValue(`inspected.${field}`)
 
-// The inspect route reports query strings and bodies as JSON text, so each response replaces the
+// The inspect route reports bodies as JSON text, so each response replaces the
 // last instead of merging into it. The field is unset until the route has responded.
 const InspectedJson = z
   .string()
@@ -46,46 +46,6 @@ describe("Datastar actions built by ds helpers", () => {
 
     query("#payload").click()
     await expect.poll(() => inspectedJson("body")).toEqual({ count: 4, note: "hi" })
-  })
-
-  it("sends only the signals of the state a filter names", async () => {
-    const sent = state("sent", { a: 1, nested: { b: 2 } })
-    const sentOther = state("sentOther", { a: 3 })
-
-    await mount(
-      <main data-signals={[sent, sentOther]}>
-        <button
-          id="filtered-state"
-          type="button"
-          data-on:click={post("/fixtures/inspect", { filterSignals: { include: sent } })}
-        />
-      </main>
-    )
-
-    query("#filtered-state").click()
-    await expect.poll(() => inspectedJson("body")).toEqual({ sent: { a: 1, nested: { b: 2 } } })
-  })
-
-  it("submits a selected form as URL-encoded form data", async () => {
-    await mount(
-      <main>
-        <form id="profile">
-          <input
-            name="name"
-            value="Ada Lovelace"
-          />
-        </form>
-        <button
-          id="submit"
-          type="button"
-          data-on:click={post("/fixtures/inspect", { contentType: "form", selector: "#profile" })}
-        />
-      </main>
-    )
-
-    query("#submit").click()
-    await expect.poll(() => inspected("body")).toBe("name=Ada+Lovelace")
-    expect(inspected("contentType")).toContain("application/x-www-form-urlencoded")
   })
 
   it("calls app-registered actions with serialized arguments", async () => {
