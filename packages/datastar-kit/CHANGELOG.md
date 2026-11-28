@@ -36,6 +36,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 
 ### Fixed
 
+- Strings in Datastar expressions, such as a state's values or an action's arguments, reach the browser unchanged. Before, Datastar misread a backslash followed later by a `;`, which broke the attribute, and on 1.0.0–1.0.3 it ran `@name(` inside a string as an action.
 - `popover={false}` leaves the attribute out, and `popover={true}` renders it bare. Before, they rendered `popover="false"` and `popover="true"`, which the browser reads as a popover.
 - `reply.stream(event.signals(...))`, which threw a `TypeError` at runtime, is now a type error: a lone string is not a stream. Pass `[event]`.
 

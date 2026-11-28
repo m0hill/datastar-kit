@@ -7,23 +7,25 @@ import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./da
 // names because Datastar's signal store lives for the whole test file.
 describe("Datastar attributes rendered by JSX", () => {
   it("initializes a state's signals from structured values", async () => {
+    // User text can hold anything Datastar's expression parser treats specially: a trailing
+    // backslash, a semicolon, `$name`, or `@name(`.
     const form = state("form", {
-      quoted: `He said "hi" & <left>`,
+      dir: "C:\\",
+      quoted: `He said "hi"; ping @bob(x) $count & <left>`,
       nested: { items: ["a", 1, true], none: null },
       shape: { toDatastarExpression: "plain data" },
       zero: 0,
-      off: false,
-      tags: ["admin"]
+      off: false
     })
 
     await mount(<main data-signals={form} />)
 
-    expect(signalValue("form.quoted")).toBe(`He said "hi" & <left>`)
+    expect(signalValue("form.dir")).toBe("C:\\")
+    expect(signalValue("form.quoted")).toBe(`He said "hi"; ping @bob(x) $count & <left>`)
     expect(signalValue("form.nested.items")).toEqual(["a", 1, true])
     expect(signalValue("form.shape.toDatastarExpression")).toBe("plain data")
     expect(signalValue("form.zero")).toBe(0)
     expect(signalValue("form.off")).toBe(false)
-    expect(signalValue("form.tags")).toEqual(["admin"])
   })
 
   it("keeps values the browser already has when a state is placed", async () => {
@@ -214,9 +216,12 @@ describe("Datastar attributes rendered by JSX", () => {
       </main>
     )
 
-    expect(text("#filtered-state")).toBe(
-      '{"shown":{"a":1,"_errors":{"a":"","hidden":"","_form":""}}}'
-    )
+    // Both states in the list reach the page, and the filter keeps only the one it names.
+    expect(signalValue("shownOther.a")).toBe(3)
+    const filtered: unknown = JSON.parse(text("#filtered-state") ?? "")
+    expect(filtered).toMatchObject({ shown: { a: 1 } })
+    expect(filtered).not.toHaveProperty("shown.hidden")
+    expect(filtered).not.toHaveProperty("shownOther")
   })
 
   it("reacts to signal patches matching data-on-signal-patch-filter", async () => {

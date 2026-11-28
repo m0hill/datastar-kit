@@ -84,6 +84,23 @@ const isPlainObject = (value: unknown): boolean => {
   return prototype === Object.prototype || prototype === null
 }
 
+// Datastar scans expression text before running it: it splits at semicolons, rewrites `$name` and
+// `@name(` even inside strings on some versions, and reads `\"` as an escaped quote even after an
+// escaped backslash. These escapes mean the same characters to JavaScript and give the scan
+// nothing to find.
+const scannedCharacters: ReadonlyMap<string, string> = new Map([
+  ["\\\\", "\\u005c"],
+  ["@", "\\u0040"],
+  ["$", "\\u0024"],
+  [";", "\\u003b"]
+])
+
+// A JSON string literal, which is valid JavaScript, with the characters Datastar scans escaped.
+// JSON writes one backslash as `\\`; no other escape it writes has a backslash second, so matching
+// pairs from the left finds exactly the literal backslashes.
+const stringLiteral = (text: string): string =>
+  JSON.stringify(text).replaceAll(/\\\\|[@$;]/g, (match) => scannedCharacters.get(match) ?? match)
+
 export const toJs = (value: ExprInput<unknown>): string => {
   if (isExpr(value)) {
     return value.toDatastarExpression()
@@ -99,12 +116,16 @@ export const toJs = (value: ExprInput<unknown>): string => {
     )
   }
 
-  if (isText(value) || isNumber(value) || isBoolean(value) || value === null) {
+  if (isText(value)) {
+    return stringLiteral(value)
+  }
+
+  if (isNumber(value) || isBoolean(value) || value === null) {
     return JSON.stringify(value)
   }
 
   if (value instanceof RegExp) {
-    return `new RegExp(${JSON.stringify(value.source)}, ${JSON.stringify(value.flags)})`
+    return `new RegExp(${stringLiteral(value.source)}, ${stringLiteral(value.flags)})`
   }
 
   if (Array.isArray(value)) {
@@ -118,7 +139,7 @@ export const toJs = (value: ExprInput<unknown>): string => {
       )
     }
     return `{${Object.entries(value)
-      .map(([key, item]) => `${JSON.stringify(key)}: ${toJs(item)}`)
+      .map(([key, item]) => `${stringLiteral(key)}: ${toJs(item)}`)
       .join(", ")}}`
   }
 
