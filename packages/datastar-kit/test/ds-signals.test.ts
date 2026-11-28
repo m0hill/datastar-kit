@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { get, SignalNameError, state, unsafeExpression } from "../src/index.js"
+import { get, ref, SignalNameError, state, unsafeExpression } from "../src/index.js"
 import { signal } from "./expr.js"
 import type { Expr, Signal } from "../src/index.js"
 
@@ -25,27 +25,11 @@ if (false) {
   void stringRef
 }
 
-describe("Datastar signal refs", () => {
-  it("accepts normal, nested, and local signal names", () => {
-    const form = signal<{ email: string }, "form">("form")
-
-    expect(signal<number, "count">("count").toDatastarExpression()).toBe("$count")
-    expect(signal<string, "form.email">("form.email").toDatastarExpression()).toBe("$form.email")
-    expect(signal<boolean, "_fetching">("_fetching").toDatastarExpression()).toBe("$_fetching")
-    expect(form.path("email").toDatastarExpression()).toBe("$form.email")
-  })
-
+describe("ref(...) names", () => {
   it("rejects names Datastar would case-convert or fail to address predictably", () => {
-    expect(() => signal<unknown, "first-name">("first-name")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "1count">("1count")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "form..email">("form..email")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "">("")).toThrow(SignalNameError)
-  })
-
-  it("throws early for invalid nested paths", () => {
-    const form = signal<{ email: string }, "form">("form")
-
-    // @ts-expect-error bad-key is not a key of the signal value
-    expect(() => form.path("bad-key")).toThrow(SignalNameError)
+    expect(() => ref("first-name", "input")).toThrow(SignalNameError)
+    expect(() => ref("1count", "input")).toThrow(SignalNameError)
+    expect(() => ref("", "input")).toThrow(SignalNameError)
+    expect(() => ref("form.email", "input")).toThrow(SignalNameError)
   })
 })

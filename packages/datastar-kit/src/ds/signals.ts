@@ -70,13 +70,6 @@ export class Signal<T, Name extends string = string>
   toDatastarExpression(): string {
     return `$${this.name}`
   }
-
-  /** Creates a typed child signal reference below this signal path. */
-  path<Key extends keyof NonNullable<T> & string>(
-    key: Key
-  ): Signal<NonNullable<T>[Key], `${Name}.${Key}`> {
-    return new Signal(`${this.name}.${key}`)
-  }
 }
 
 /**
