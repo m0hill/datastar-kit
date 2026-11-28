@@ -120,7 +120,6 @@ export interface State<T extends SignalState, Name extends string = string> {
   /**
    * Returns a signal patch that shows these issues in {@link State.errors} and clears every other
    * message. Pass the `issues` of a failed `read.validate`; pass `[]` to clear all messages.
-   * `values` changes fields in the same patch.
    *
    * Each field shows its first message. An issue about a nested field, such as `address.city`,
    * shows on its top-level field, `errors.address`. An issue about no field shows on `_form`.
@@ -131,7 +130,7 @@ export interface State<T extends SignalState, Name extends string = string> {
    * if (result.issues) return reply.signals(signup.invalid(result.issues))
    * ```
    */
-  invalid(issues: readonly StandardSchemaV1.Issue[], values?: StatePatch<T>): SignalState
+  invalid(issues: readonly StandardSchemaV1.Issue[]): SignalState
 }
 
 /** Any `state(...)` helper, whatever its fields. `data-signals` and the request readers take it. */
@@ -253,14 +252,8 @@ const buildState = <T extends SignalState, Name extends string>(
     },
     // SAFETY: errorKeys lists exactly the sent keys of T plus "_form", each a string leaf.
     errors: buildRefs(noErrors(initial), `${name}.${errorsKey}`) as StateErrorRefs<T, Name>,
-    invalid(issues, values) {
-      return {
-        [name]: {
-          // SAFETY: as in initialWith(), StatePatch values are always SignalValues or null.
-          ...structuredClone((values ?? {}) as SignalState),
-          [errorsKey]: errorMessages(initial, issues)
-        }
-      }
+    invalid(issues) {
+      return { [name]: { [errorsKey]: errorMessages(initial, issues) } }
     }
   }
 }

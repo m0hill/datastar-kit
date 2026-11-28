@@ -59,7 +59,7 @@ return reply.signals(
 return reply.signals(contact.invalid([{ message: "Something went wrong, try again" }])) // errors._form
 ```
 
-`contact.invalid([])` clears every message, and `contact.reset()` clears them along with the fields. Pass values as the second argument to change fields in the same patch: `contact.invalid([], { name: "" })`.
+`contact.invalid([])` clears every message, and `contact.reset()` clears them along with the fields.
 
 With `@datastar-kit/effect`, `read.issues(error)` turns a `Schema.SchemaError` into issues: `reply.signals(contact.invalid(read.issues(error)))`.
 

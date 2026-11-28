@@ -25,12 +25,12 @@ The root package exports typed signal state, browser functions, commands, and fe
 
 ### State and signals
 
-| API                              | Use                                                                                                                                                                                                                                |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state(name, defaults)`          | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
-| `state.errors.<field>`           | Ref to the validation message for each field the browser sends, plus `state.errors._form` for messages about the whole state. Every state holds them; `data-signals={state}` starts them empty.                                    |
-| `ref(name, tag)`                 | Create a signal that holds an element. `data-ref={ref}` fits only that tag, and a `client(...)` function that lists the ref gets the element as `$.<name>`.                                                                        |
-| `state.invalid(issues, values?)` | Signal patch that shows Standard Schema issues in `state.errors` (first message per top-level field, issues with no path on `_form`) and clears every other message. `[]` clears all; `values` patches fields too.                 |
+| API                     | Use                                                                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state(name, defaults)` | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
+| `state.errors.<field>`  | Ref to the validation message for each field the browser sends, plus `state.errors._form` for messages about the whole state. Every state holds them; `data-signals={state}` starts them empty.                                    |
+| `ref(name, tag)`        | Create a signal that holds an element. `data-ref={ref}` fits only that tag, and a `client(...)` function that lists the ref gets the element as `$.<name>`.                                                                        |
+| `state.invalid(issues)` | Signal patch that shows Standard Schema issues in `state.errors` (first message per top-level field, issues with no path on `_form`) and clears every other message. `[]` clears all.                                              |
 
 ### Browser functions and commands
 

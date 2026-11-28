@@ -150,18 +150,14 @@ describe("state helpers", () => {
     const form = state("form", { name: "", address: { city: "" } })
 
     expect(
-      form.invalid(
-        [
-          { message: "Enter your name", path: ["name"] },
-          { message: "Too short", path: [{ key: "name" }] },
-          { message: "Unknown city", path: ["address", "city"] },
-          { message: "Try again later" }
-        ],
-        { name: "Ada" }
-      )
+      form.invalid([
+        { message: "Enter your name", path: ["name"] },
+        { message: "Too short", path: [{ key: "name" }] },
+        { message: "Unknown city", path: ["address", "city"] },
+        { message: "Try again later" }
+      ])
     ).toEqual({
       form: {
-        name: "Ada",
         _errors: { name: "Enter your name", address: "Unknown city", _form: "Try again later" }
       }
     })
