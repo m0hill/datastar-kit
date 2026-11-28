@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { preserve, state } from "../src/ds/index.js"
+import { mod, preserve, state } from "../src/ds/index.js"
 import { signal } from "./expr.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
@@ -69,6 +69,15 @@ describe("data-signals with states", () => {
 
     expect(() => renderToString(<main data-signals={[signup, otherSignup]} />)).toThrow(
       'data-signals received two states named "signup"'
+    )
+  })
+
+  it("rejects plain objects and modifiers from untyped callers, naming the fix", () => {
+    expect(() => renderAttribute("data-signals", { count: 0 })).toThrow(
+      'state("ui", { open: false })'
+    )
+    expect(() => renderAttribute("data-signals", mod(signup, { case: "camel" }))).toThrow(
+      "takes no modifiers"
     )
   })
 })

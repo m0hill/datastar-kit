@@ -13,7 +13,6 @@ const compatibleModifierTargets = {
   exit: ["intersect"],
   full: ["intersect"],
   half: ["intersect"],
-  ifMissing: ["signals"],
   leading: ["interval"],
   once: ["on", "intersect"],
   outside: ["on"],
@@ -130,7 +129,6 @@ const renderDatastarModifier = (key: DatastarModifierKey, value: unknown): strin
     case "exit":
     case "full":
     case "half":
-    case "ifMissing":
     case "once":
     case "outside":
     case "passive":

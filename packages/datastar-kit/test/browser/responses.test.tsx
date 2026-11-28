@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { del, get, patch, post, put, query as queryAction, state } from "../../src/ds/index.js"
-import { js, signal } from "../expr.js"
+import { js, signal, rawSignals } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
 
 declare global {
@@ -15,7 +15,12 @@ describe("Datastar responses", () => {
     const methods = { get, post, put, patch, delete: del } as const
 
     await mount(
-      <main data-signals={{ count: 7, echo: { get: 0, post: 0, put: 0, patch: 0, delete: 0 } }}>
+      <main
+        data-signals={rawSignals({
+          count: 7,
+          echo: { get: 0, post: 0, put: 0, patch: 0, delete: 0 }
+        })}
+      >
         {Object.entries(methods).map(([method, action]) => (
           <button
             id={`send-${method}`}
@@ -36,7 +41,7 @@ describe("Datastar responses", () => {
     "delivers signals to read.signals in the body of a QUERY request",
     async () => {
       await mount(
-        <main data-signals={{ count: 7, echo: { query: 0 } }}>
+        <main data-signals={rawSignals({ count: 7, echo: { query: 0 } })}>
           <button
             id="send-query"
             type="button"
@@ -54,7 +59,7 @@ describe("Datastar responses", () => {
     delete window.scriptResult
 
     await mount(
-      <main data-signals={{ streamed: { ok: false } }}>
+      <main data-signals={rawSignals({ streamed: { ok: false } })}>
         <button
           id="stream"
           type="button"
@@ -111,7 +116,7 @@ describe("Datastar responses", () => {
 
   it("only adds missing signals when onlyIfMissing is set", async () => {
     await mount(
-      <main data-signals={{ kept: "original" }}>
+      <main data-signals={rawSignals({ kept: "original" })}>
         <button
           id="sse"
           type="button"

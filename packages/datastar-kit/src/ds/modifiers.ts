@@ -47,7 +47,6 @@ export type DatastarModifierOptions = Readonly<{
   exit?: boolean
   full?: boolean
   half?: boolean
-  ifMissing?: boolean
   leading?: boolean
   once?: boolean
   outside?: boolean

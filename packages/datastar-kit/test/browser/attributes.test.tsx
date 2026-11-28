@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { mod, state } from "../../src/ds/index.js"
-import { js, local, signal } from "../expr.js"
+import { js, local, signal, rawSignals } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 // Real Datastar applying attributes rendered by the JSX runtime. Each test uses its own signal
@@ -11,13 +11,13 @@ describe("Datastar attributes rendered by JSX", () => {
 
     await mount(
       <main
-        data-signals={{
+        data-signals={rawSignals({
           quoted: `He said "hi" & <left>`,
           nested: { items: ["a", 1, true], none: null },
           shape: { toDatastarExpression: "plain data" },
           zero: 0,
           off: false
-        }}
+        })}
       >
         <div data-signals={form} />
       </main>
@@ -32,17 +32,18 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(signalValue("form.tags")).toEqual(["admin"])
   })
 
-  it("removes signals patched with null and keeps existing ones with ifMissing", async () => {
+  it("removes signals patched with null, and a state keeps values the browser has", async () => {
+    const kept = state("kept", { value: "replaced", added: "new" })
     await mount(
-      <main data-signals={{ temporary: 1, kept: "original" }}>
-        <div data-signals={{ temporary: null }} />
-        <div data-signals={mod({ kept: "replaced", added: "new" }, { ifMissing: true })} />
+      <main data-signals={rawSignals({ temporary: 1, kept: { value: "original" } })}>
+        <div data-signals={rawSignals({ temporary: null })} />
+        <div data-signals={kept} />
       </main>
     )
 
     expect(signalValue("temporary")).toBeUndefined()
-    expect(signalValue("kept")).toBe("original")
-    expect(signalValue("added")).toBe("new")
+    expect(signalValue("kept.value")).toBe("original")
+    expect(signalValue("kept.added")).toBe("new")
   })
 
   it("renders text, visibility, classes, attributes, and styles reactively", async () => {
@@ -51,7 +52,7 @@ describe("Datastar attributes rendered by JSX", () => {
     const opacity = signal<number, "opacity">("opacity")
 
     await mount(
-      <main data-signals={{ label: "Ada", open: false, opacity: 0 }}>
+      <main data-signals={rawSignals({ label: "Ada", open: false, opacity: 0 })}>
         <output
           id="text"
           data-text={label}
@@ -103,7 +104,7 @@ describe("Datastar attributes rendered by JSX", () => {
     const expanded = signal<boolean, "expanded">("expanded")
 
     await mount(
-      <main data-signals={{ search: "", expanded: false }}>
+      <main data-signals={rawSignals({ search: "", expanded: false })}>
         <input
           id="search"
           data-bind={query_}
@@ -131,7 +132,7 @@ describe("Datastar attributes rendered by JSX", () => {
       const draft = signal<string, "draft">("draft")
 
       await mount(
-        <main data-signals={{ draft: "" }}>
+        <main data-signals={rawSignals({ draft: "" })}>
           <input
             id="draft"
             data-bind={mod(draft, { event: "change" })}
@@ -151,7 +152,7 @@ describe("Datastar attributes rendered by JSX", () => {
 
     await mount(
       <main
-        data-signals={{ count: 2 }}
+        data-signals={rawSignals({ count: 2 })}
         data-computed:double={js`${count} * 2`}
         data-computed={{ totals: { triple: js`() => ${count} * 3` } }}
       >
@@ -178,7 +179,7 @@ describe("Datastar attributes rendered by JSX", () => {
 
   it("skips data-ignore subtrees and only the element itself with __self", async () => {
     await mount(
-      <main data-signals={{ shown: "applied" }}>
+      <main data-signals={rawSignals({ shown: "applied" })}>
         <div data-ignore>
           <output
             id="ignored-child"
@@ -208,7 +209,7 @@ describe("Datastar attributes rendered by JSX", () => {
 
   it("filters signals with regular expressions in data-json-signals", async () => {
     await mount(
-      <main data-signals={{ counter: 1, counterTemp: 2, other: 3, _private: 4 }}>
+      <main data-signals={rawSignals({ counter: 1, counterTemp: 2, other: 3, _private: 4 })}>
         <pre
           id="filtered"
           data-json-signals={mod({ include: /^counter/, exclude: /Temp$/ }, { terse: true })}
@@ -243,7 +244,7 @@ describe("Datastar attributes rendered by JSX", () => {
 
     await mount(
       <main
-        data-signals={{ watched: 0, unwatched: 0, _changes: 0 }}
+        data-signals={rawSignals({ watched: 0, unwatched: 0, _changes: 0 })}
         data-on-signal-patch={js<void>`${changes}++`}
         data-on-signal-patch-filter={{ include: /^watched$/ }}
       >

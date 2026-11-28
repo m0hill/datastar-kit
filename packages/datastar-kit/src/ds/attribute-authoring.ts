@@ -9,7 +9,7 @@ import {
 } from "./attribute-metadata.js"
 import { isExpr, toJs } from "./expression.js"
 import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
-import { isDatastarModifiedValue, mod } from "./modifiers.js"
+import { isDatastarModifiedValue } from "./modifiers.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import { Signal } from "./signals.js"
 import { initialSignals } from "./state.js"
@@ -82,6 +82,29 @@ const normalizeDatastarValue = (
   return serializable ? toJs(value) : value
 }
 
+// data-signals takes states only: any other value creates signals no typed ref points at. A state
+// sets its initial values only where the browser has none, so a re-rendered element never
+// overwrites what the user typed. `unsafeExpression(...)` stays the escape hatch.
+const signalsAttribute = (
+  resolved: ResolvedDatastarAttribute | undefined,
+  value: unknown
+): NormalizedDatastarAttribute => {
+  const initial = initialSignals(value)
+  if (initial !== undefined) {
+    return {
+      name: "data-signals__ifmissing",
+      value: normalizeDatastarValue("data-signals", resolved, initial)
+    }
+  }
+  if (isExpr(value)) {
+    return { name: "data-signals", value: normalizeDatastarValue("data-signals", resolved, value) }
+  }
+  throw new DatastarAttributeError(
+    "data-signals",
+    'it takes a state or a list of states, which give every signal a typed ref. Declare the values in a state, such as state("ui", { open: false }), and write data-signals={ui}. A state already sets values only where the browser has none, so it takes no modifiers.'
+  )
+}
+
 /**
  * Normalizes one authored JSX attribute using Datastar serialization and modifier policy.
  *
@@ -104,16 +127,11 @@ export const normalizeDatastarAttribute = (
     return { name, value }
   }
 
-  // A state sets its initial values only where the browser has none, so a re-rendered element
-  // never overwrites what the user typed.
-  const initial = name === "data-signals" ? initialSignals(value) : undefined
-  if (initial !== undefined) {
-    return normalizeDatastarAttribute(name, mod(initial, { ifMissing: true }))
-  }
-
   const named = classifyDatastarAttributeName(name)
   if (named._tag === "invalid") throw new DatastarAttributeError(name, named.problem)
   const resolved = named._tag === "datastar" ? named.resolved : undefined
+
+  if (name === "data-signals") return signalsAttribute(resolved, value)
 
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)

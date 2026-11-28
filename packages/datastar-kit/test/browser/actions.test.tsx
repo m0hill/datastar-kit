@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { action, get, post, state } from "../../src/ds/index.js"
-import { js, signal } from "../expr.js"
+import { js, signal, rawSignals } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
 import { action as registerAction } from "datastar-runtime"
@@ -22,7 +22,7 @@ describe("Datastar actions built by ds helpers", () => {
     const count = signal<number, "count">("count")
 
     await mount(
-      <main data-signals={{ keepA: 1, keepB: 2, drop: 3, count: 4 }}>
+      <main data-signals={rawSignals({ keepA: 1, keepB: 2, drop: 3, count: 4 })}>
         <button
           id="filtered"
           type="button"
@@ -98,7 +98,7 @@ describe("Datastar actions built by ds helpers", () => {
     const count = signal<number, "count">("count")
 
     await mount(
-      <main data-signals={{ count: 5 }}>
+      <main data-signals={rawSignals({ count: 5 })}>
         <button
           id="record"
           type="button"

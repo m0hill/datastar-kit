@@ -85,7 +85,6 @@ type DatastarIntervalModifierKey = DatastarModifierKeysFor<"interval">
 type DatastarJsonSignalsModifierKey = DatastarModifierKeysFor<"jsonSignals">
 type DatastarOnModifierKey = DatastarModifierKeysFor<"on">
 type DatastarSignalPatchModifierKey = DatastarModifierKeysFor<"signalPatch">
-type DatastarSignalsModifierKey = DatastarModifierKeysFor<"signals">
 
 /**
  * Value accepted by presence-style Datastar attributes such as `data-ignore`.
@@ -403,11 +402,7 @@ export interface DatastarAttributes<
    * overwriting ones the browser already has; two states in a list cannot share a name.
    * @see https://data-star.dev/reference/attributes#data-signals
    */
-  "data-signals"?:
-    | AnyState
-    | readonly AnyState[]
-    | DatastarModifiable<SignalStateInput | Expr<SignalStateInput>, DatastarSignalsModifierKey>
-    | undefined
+  "data-signals"?: AnyState | readonly AnyState[] | Expr<SignalStateInput> | undefined
   /** Sets inline styles from an object of style properties to expressions. @see https://data-star.dev/reference/attributes#data-style */
   "data-style"?:
     | Readonly<Record<string, DatastarStyleExpression>>

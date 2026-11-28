@@ -3,6 +3,7 @@ import { dataAttrs } from "../src/data-attributes.js"
 import {
   get,
   mod,
+  state,
   unsafeExpression,
   type DatastarAttributes,
   type DatastarAttributeValue,
@@ -11,7 +12,7 @@ import {
   type Expr,
   type SignalTarget
 } from "../src/ds/index.js"
-import { computed, js, signal } from "./expr.js"
+import { computed, js, rawSignals, signal } from "./expr.js"
 import { renderToString } from "../src/html.js"
 import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
 
@@ -397,19 +398,25 @@ typecheckOnly(() => {
   void nodes
 })
 
-// restricts signal initialization to structured signal values
+// data-signals takes states, or an unsafeExpression escape hatch
 typecheckOnly(() => {
   const count = signal<number>("count")
   const effect = get("/refresh")
+  const ui = state("ui", { open: false })
   const invalidKeyedSignal: DatastarAttributes = {
     // @ts-expect-error Keyed data-signals is gone: it would create a signal with no typed ref.
     "data-signals:count": effect
   }
   const nodes = [
-    <div data-signals={{ count, nested: { ready: true } }} />,
+    <div data-signals={ui} />,
+    <div data-signals={[ui]} />,
     <div data-signals={unsafeExpression<Readonly<Record<string, number>>>("{count: 1}")} />,
-    // @ts-expect-error Signal maps reject effect expressions as values.
-    <div data-signals={{ count: effect }} />,
+    // @ts-expect-error Plain objects create signals with no typed ref.
+    <div data-signals={{ count: 1 }} />,
+    // @ts-expect-error A state already sets values only where missing, so it takes no modifiers.
+    <div data-signals={mod(ui, { prevent: true })} />,
+    // @ts-expect-error Effects are not signal values.
+    <div data-signals={effect} />,
     // @ts-expect-error Whole data-signals expressions must produce a signal map.
     <div data-signals={count} />
   ]
@@ -570,9 +577,7 @@ typecheckOnly(() => {
   const nodes = [
     // @ts-expect-error unknown modifier keys are rejected by mod()
     <button data-on:click={mod(get("/save"), { prevent: true, nope: true })} />,
-    // @ts-expect-error data-signals does not accept the prevent modifier
-    <form data-signals={mod({ count: 0 }, { prevent: true })} />,
-    // @ts-expect-error data-on events do not accept the ifMissing modifier
+    // @ts-expect-error ifMissing is gone: data-signals={state} already sets values only where missing
     <button data-on:click={mod(get("/save"), { ifMissing: true })} />,
     // @ts-expect-error data-bind does not accept timing modifiers
     <input data-bind={mod("accepted", { debounce: "200ms" })} />,
@@ -584,8 +589,8 @@ typecheckOnly(() => {
     <div data-on-signal-patch={mod("console.log(patch)", { viewTransition: true })} />
   ]
   const customEventAttrs: DatastarAttributes = {
-    // @ts-expect-error custom data-on events do not accept the ifMissing modifier
-    "data-on:widget-loaded": mod(get("/save"), { ifMissing: true })
+    // @ts-expect-error custom data-on events do not accept the self modifier
+    "data-on:widget-loaded": mod(get("/save"), { self: true })
   }
 
   void nodes

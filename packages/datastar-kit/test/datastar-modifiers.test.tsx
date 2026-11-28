@@ -15,8 +15,8 @@ const renderModified = (name: string, value: unknown): string =>
 // modifiers before any markup is produced.
 describe("Datastar modifier validation", () => {
   it("rejects modifiers the attribute does not support", () => {
-    expect(() => renderModified("data-signals", mod({ ready: false }, { prevent: true }))).toThrow(
-      'Datastar modifier "prevent" is not valid on "data-signals"'
+    expect(() => renderModified("data-bind", mod("$ready", { prevent: true }))).toThrow(
+      'Datastar modifier "prevent" is not valid on "data-bind"'
     )
     expect(() => renderModified("data-on-interval", mod("$count++", { delay: 500 }))).toThrow(
       'Datastar modifier "delay" is not valid on "data-on-interval"'

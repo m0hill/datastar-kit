@@ -12,7 +12,6 @@ export type DatastarModifierTarget =
   | "jsonSignals"
   | "on"
   | "signalPatch"
-  | "signals"
 
 type DatastarAttributeDefinition = {
   readonly name: string
@@ -105,12 +104,7 @@ export const datastarAttributeDefinitions = [
   { name: "data-scope-children", key: "forbidden", presence: ["exact"] },
   { name: "data-scroll-into-view", key: "forbidden", presence: ["exact"] },
   { name: "data-show", key: "forbidden", expression: ["exact"] },
-  {
-    name: "data-signals",
-    key: "forbidden",
-    expression: ["exact"],
-    exactModifierTarget: "signals"
-  },
+  { name: "data-signals", key: "forbidden", expression: ["exact"] },
   { name: "data-style", key: "optional", expression: ["exact", "key"] },
   { name: "data-text", key: "forbidden", expression: ["exact"] }
 ] as const satisfies readonly DatastarAttributeDefinition[]
