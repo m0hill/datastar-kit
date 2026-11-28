@@ -44,7 +44,7 @@ export class SignalNameError extends Error {
 
 const signalNamePattern = /^_?[A-Za-z][A-Za-z0-9_]*(\._?[A-Za-z][A-Za-z0-9_]*)*$/
 
-export const assertSignalName = (name: string): void => {
+const assertSignalName = (name: string): void => {
   if (!signalNamePattern.test(name)) {
     throw new SignalNameError(name)
   }
