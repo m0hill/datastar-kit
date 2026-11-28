@@ -29,6 +29,11 @@ describe("command(...).at", () => {
     )
   })
 
+  it("rejects a param that does not fill its path segment", () => {
+    expect(() => command("post", "/files/:id.json")).toThrow(":id.json is not a valid name")
+    expect(() => command("post", "/routes/:from-:to")).toThrow(":from-:to is not a valid name")
+  })
+
   it("sends no signals for a command without a state", () => {
     expect(ArchiveIssue.at({ id: 3 }).toDatastarExpression()).toBe(
       del("/issues/3", { filterSignals: { include: /(?!)/ } }).toDatastarExpression()

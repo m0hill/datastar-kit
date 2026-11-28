@@ -146,7 +146,9 @@ const formFields = async (request: Request): Promise<FormFields> => {
   return fields
 }
 
-const paramPattern = /:([A-Za-z_$][\w$]*)/g
+// A param fills the rest of its path segment, as `PathParamNames` reads it.
+const paramPattern = /:([^/]+)/g
+const paramName = /^[A-Za-z_$][\w$]*$/
 
 const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
@@ -160,6 +162,13 @@ const build = <Path extends string, Input>(
   const include = state === undefined ? nothing : pathsSource([state])
   const roots = state === undefined ? [] : [state.name]
   const names = [...path.matchAll(paramPattern)].map((match) => match[1] ?? "")
+  for (const name of names) {
+    if (!paramName.test(name)) {
+      throw new TypeError(
+        `${method.toUpperCase()} ${path}: a param fills its whole path segment, so :${name} is not a valid name. Write a segment such as /:id.`
+      )
+    }
+  }
   const matcher = new RegExp(
     `${path
       .split(paramPattern)
@@ -182,6 +191,7 @@ const build = <Path extends string, Input>(
       return new BoundCommandExpr(method, url, include, contentType, roots)
     },
     async handle(request, run) {
+      // Matched against the end of the pathname, so an app mounted under a base path still matches.
       const matched = matcher.exec(new URL(request.url).pathname)
       if (request.method.toLowerCase() !== method || matched === null) {
         throw new CommandRequestError(method, path, request)
