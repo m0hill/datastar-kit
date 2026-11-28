@@ -110,7 +110,7 @@ const LoginForm = () => (
 
 Ordinary HTML attributes take strings and render them as written. Datastar's expression attributes
 do not take strings: Datastar would run a string as code nothing checks. Give them a state ref, a
-`client(...)` function, a command, or, for raw Datastar source, `unsafeExpression("...")`. When a
+`client(...)` function, a fetch action, or, for raw Datastar source, `unsafeExpression("...")`. When a
 Datastar attribute needs modifiers, wrap the value with `mod(value, modifiers)`, such as
 `data-on:input={mod(get("/search"), { debounce: "200ms" })}`.
 
@@ -149,7 +149,7 @@ names are suggested while custom events such as `data-on:widget-loaded` still ty
 Datastar expression props are typed by what the browser will do with their result:
 
 - `data-on:*`, `data-effect`, `data-init`, and lifecycle handlers require an effect: a fetch
-  action, a command, or a `client(...)` function. A `client` function on `data-on:keydown` gets
+  action or a `client(...)` function. A `client` function on `data-on:keydown` gets
   `evt: KeyboardEvent`.
 - `data-text` accepts readable expressions, while `data-show` and `data-class:*` accept values that
   Datastar evaluates using JavaScript truthiness.

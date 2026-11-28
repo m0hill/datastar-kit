@@ -41,7 +41,7 @@ export type DatastarTruthyExpression = DatastarReadableExpression
 
 /**
  * Side-effecting expression accepted by Datastar event and lifecycle attributes, such as a fetch
- * action or a bound command. Typed helpers must produce `void`.
+ * action. Typed helpers must produce `void`.
  */
 export type DatastarEffectExpression = Expr<void>
 

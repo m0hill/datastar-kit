@@ -160,7 +160,7 @@ export const toJs = (value: ExprInput<unknown>): string => {
 /**
  * Raw Datastar expression source, for what typed values cannot express, such as an action from
  * your own Datastar plugin. Nothing checks it: a typo fails only in the browser, and it is typed
- * to fit any attribute. Prefer a state ref, `client(...)`, or `command(...)`.
+ * to fit any attribute. Prefer a state ref, `client(...)`, or a fetch action such as `post(url)`.
  *
  * @example
  * ```tsx

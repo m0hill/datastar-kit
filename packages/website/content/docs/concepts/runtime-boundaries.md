@@ -19,7 +19,7 @@ Use Datastar Kit for:
 
 | Area                            | API                                                                                                        |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Datastar attributes and actions | Native `data-*` TSX attributes, `state(...)`, `client(...)`, `command(...)`, `get(...)`                    |
+| Datastar attributes and actions | Native `data-*` TSX attributes, `state(...)`, `client(...)`, `get(...)`                                    |
 | Server HTML                     | TSX, `renderToString`, `unsafeHtml`                                                                        |
 | Signal request decoding         | `read.validate(request, state, schema)`                                                                    |
 | Datastar responses              | `reply.page(...)`, `reply.patch(...)`, `reply.signals(...)`, `reply.stream(...)`, `reply.done(...)`        |

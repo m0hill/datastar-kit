@@ -45,7 +45,7 @@ const typedFix = (resolved: ResolvedDatastarAttribute): string => {
   if (takesSignalName(resolved)) return "Pass a state ref, such as {form.refs.email}."
   if (takesSignalFilter(resolved))
     return "Pass true, a state, or a filter such as { include: [form] }."
-  return "Pass a state ref, a client(...) function, or a command. Only source nothing typed can express belongs in unsafeExpression(...)."
+  return "Pass a state ref, a client(...) function, or a fetch action such as post(url). Only source nothing typed can express belongs in unsafeExpression(...)."
 }
 
 // Strings are code or signal names wherever Datastar evaluates the value; elsewhere, such as

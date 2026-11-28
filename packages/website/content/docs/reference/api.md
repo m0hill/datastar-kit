@@ -21,7 +21,7 @@ TSX consumers should also set:
 
 ## Datastar authoring helpers
 
-The root package exports typed signal state, browser functions, commands, and fetch actions. Write Datastar attributes directly in TSX with native `data-*` names. Expression attributes take typed values, never strings.
+The root package exports typed signal state, browser functions, and fetch actions. Write Datastar attributes directly in TSX with native `data-*` names. Expression attributes take typed values, never strings.
 
 ### State and signals
 
@@ -32,17 +32,15 @@ The root package exports typed signal state, browser functions, commands, and fe
 | `ref(name, tag)`        | Create a signal that holds an element. `data-ref={ref}` fits only that tag, and a `client(...)` function that lists the ref gets the element as `$.<name>`.                                                                        |
 | `state.invalid(issues)` | Signal patch that shows Standard Schema issues in `state.errors` (first message per top-level field, issues with no path on `_form`) and clears every other message. `[]` clears all.                                              |
 
-### Browser functions and commands
+### Browser functions
 
-| API                               | Use                                                                                                                                                                                          |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client(states, fn, args?)`       | Browser code as a TypeScript function. The attribute types `evt`, `el`, and the result; `$` holds the listed states and refs, writable. Server values go in `args` as JSON.                  |
-| `command(method, path, options?)` | Declare a write once. `.at(params)` binds it for an attribute or `send(...)`, sending only its state; `.handle(request, fn)` reads params, validates, and replies with `state.invalid(...)`. |
-| `unsafeExpression(code)`          | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                                     |
-| `ClientFunctionError`             | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                                            |
-| `CommandRequestError`             | Thrown when a command handles a request of another method or path.                                                                                                                           |
-| `UnplacedSignalError`             | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                                        |
-| `ExpressionTextError`             | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                                        |
+| API                         | Use                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client(states, fn, args?)` | Browser code as a TypeScript function. The attribute types `evt`, `el`, and the result; `$` holds the listed states and refs, writable. Server values go in `args` as JSON. |
+| `unsafeExpression(code)`    | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                    |
+| `ClientFunctionError`       | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                           |
+| `UnplacedSignalError`       | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                       |
+| `ExpressionTextError`       | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                       |
 
 ### Actions
 

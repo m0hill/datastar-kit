@@ -59,65 +59,29 @@ import { mod, post } from "datastar-kit"
 const signupForm = <form data-on:submit={mod(post("/signup"), { prevent: true })}>...</form>
 ```
 
-## Commands
+## Handle a write
 
-`command(method, path, { state, input })` declares a write once, for both the view and the server:
+A write is a fetch action in the view and an ordinary route on the server. The route validates the state it needs with `read.validate` and, when validation fails, sends the messages back with `state.invalid(issues)`:
 
 ```tsx
-import { command, mod, reply, state } from "datastar-kit"
+import { mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
 
 const titleForm = state("titleForm", { title: "" })
+const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
 
-const RenameIssue = command("post", "/issues/:id/rename", {
-  state: titleForm,
-  input: z.object({ title: z.string().trim().min(1, "Name the issue") })
+<form data-on:submit={mod(post(`/issues/${issue.id}/rename`), { prevent: true })}>…</form>
+
+app.post("/issues/:id/rename", async (c) => {
+  const result = await read.validate(c.req.raw, titleForm, TitleSchema)
+  if (result.issues) return reply.signals(titleForm.invalid(result.issues))
+
+  await issues.rename(Number(c.req.param("id")), result.value.title)
+  return reply.signals(titleForm.reset())
 })
-
-<form data-on:submit={mod(RenameIssue.at({ id: issue.id }), { prevent: true })}>…</form>
-
-app.post(RenameIssue.path, (c) =>
-  RenameIssue.handle(c.req.raw, async ({ params, input }) => {
-    await issues.rename(Number(params.id), input.title)
-    return reply.signals(titleForm.reset())
-  })
-)
 ```
 
-`.at(params)` fills the path's `:params`, URL-encoded and typed from the path, and sends only the command's own state. `.handle(request, fn)` reads the params, validates the state with the schema, and replies with `titleForm.invalid(issues)` by itself when validation fails, so `fn` only sees valid input. A command without options sends no signals.
-
-A `client(...)` function sends a command it gets in its args:
-
-```tsx
-<input
-  data-bind={titleForm.refs.title}
-  data-on:keydown={client(
-    [titleForm],
-    ({ evt, send }, { rename }) => {
-      if (evt.key === "Enter") void send(rename)
-    },
-    { rename: RenameIssue.at({ id: issue.id }) }
-  )}
-/>
-```
-
-## Command handlers
-
-A command handler receives user intent and may mutate backend resources. Written by hand, without `command(...)`, it looks like this:
-
-```ts
-import { read, reply } from "datastar-kit"
-
-export async function addTodo(request: Request): Promise<Response> {
-  const user = await requireUser(request)
-  const result = await read.validate(request, todoForm, TodoSchema)
-  if (result.issues) return new Response("Invalid signals", { status: 400 })
-
-  await todos.create({ ownerId: user.id, title: result.value.title })
-
-  return reply.done()
-}
-```
+The request carries every signal on the page except those starting with `_`; `read.validate` reads only `titleForm`'s.
 
 Use this order:
 
@@ -199,26 +163,7 @@ const uploadForm = (
 
 `selector: null` tells Datastar to submit the closest form.
 
-A form command declares the same thing once, for both sides. It sends the closest form's fields, and `handle` validates them with the schema before your handler runs. Each field arrives as a string or a `File`, and a field sent more than once as a list:
-
-```tsx
-const UpdateIssue = command("patch", "/issues/:id", {
-  form: z.object({ status: z.enum(["todo", "done"]).optional() })
-})
-
-<form data-on:change={UpdateIssue.at({ id: issue.id })}>
-  <select name="status">…</select>
-</form>
-
-app.patch(UpdateIssue.path, (c) =>
-  UpdateIssue.handle(c.req.raw, async ({ params, input }) => {
-    await issues.update(Number(params.id), input)
-    return reply.done()
-  })
-)
-```
-
-A form command has no state to show validation messages in, so an invalid form gets an empty `400`. When the user needs to see what failed, use a state command instead.
+On the server, read the fields with `await request.formData()` and validate them with your schema.
 
 ## Custom browser actions and plugins
 

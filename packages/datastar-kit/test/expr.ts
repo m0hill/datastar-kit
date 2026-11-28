@@ -1,5 +1,5 @@
 // Test-only builders for raw expressions and free-standing signals. The public API offers neither:
-// apps use state refs, client(...), command(...), ref(...), and unsafeExpression(...). Tests use
+// apps use state refs, client(...), ref(...), fetch actions, and unsafeExpression(...). Tests use
 // these to reach rendering and runtime paths directly.
 import { toJs, unsafeExpression, type Expr, type ExprInput } from "../src/ds/expression.js"
 import { Signal } from "../src/ds/signals.js"

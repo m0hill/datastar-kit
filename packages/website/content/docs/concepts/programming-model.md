@@ -9,7 +9,7 @@ Instead of moving application state and rendering logic into a large browser app
 Most interactions follow the same loop:
 
 1. A page renders HTML from backend state.
-2. Datastar attributes describe browser behavior, such as `data-on:click={AddTodo.at()}`, which renders `@post("/todos/add")`.
+2. Datastar attributes describe browser behavior, such as `data-on:click={post("/todos/add")}`, which renders `@post("/todos/add")`.
 3. The browser sends a Datastar action request.
 4. Your handler reads input, checks policy, and reads or mutates backend resources.
 5. The handler returns `reply.done()`, `reply.patch(...)`, `reply.signals(...)`, or `reply.stream(...)`.

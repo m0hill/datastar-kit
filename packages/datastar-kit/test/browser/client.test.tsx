@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { z } from "zod"
-import { command } from "../../src/command.js"
 import { client, ref, state } from "../../src/index.js"
 import { mount, query, signalValue, text, typeInto } from "./datastar.js"
 
@@ -125,76 +123,6 @@ describe("client(...)", () => {
   })
 })
 
-const note = state("note", { body: "Ship it" })
-const SaveNote = command("put", "/fixtures/inspect/notes/:id", {
-  state: note,
-  input: z.object({ body: z.string() })
-})
-
-const Create = command("post", "/fixtures/inspect/created")
-const Update = command("patch", "/fixtures/inspect/updated")
-const Remove = command("delete", "/fixtures/inspect/removed")
-
-// A bound command sends only its own state, from an attribute or from a client(...) function.
-describe("command(...)", () => {
-  it("runs from an attribute and through send", async () => {
-    await mount(
-      <main data-signals={[note, form]}>
-        <button
-          id="direct"
-          type="button"
-          data-on:click={SaveNote.at({ id: "a b" })}
-        />
-        <button
-          id="sent"
-          type="button"
-          data-on:click={client(
-            [note],
-            ({ $, send }, { save }) => {
-              $.note.body = "Sent"
-              void send(save)
-            },
-            { save: SaveNote.at({ id: 9 }) }
-          )}
-        />
-      </main>
-    )
-
-    query("#direct").click()
-    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/a b")
-    expect(signalValue("inspected.method")).toBe("PUT")
-    expect(signalValue("inspected.body")).toBe('{"note":{"body":"Ship it"}}')
-
-    query("#sent").click()
-    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/9")
-    expect(signalValue("inspected.method")).toBe("PUT")
-    expect(signalValue("inspected.body")).toBe('{"note":{"body":"Sent"}}')
-  })
-
-  it("sends each command with its own method", async () => {
-    await mount(
-      <main>
-        {[Create, Update, Remove].map((target) => (
-          <button
-            id={target.method}
-            type="button"
-            data-on:click={client([], ({ send }, { bound }) => void send(bound), {
-              bound: target.at()
-            })}
-          />
-        ))}
-      </main>
-    )
-
-    for (const target of [Create, Update, Remove]) {
-      query(`#${target.method}`).click()
-      // oxlint-disable-next-line no-await-in-loop
-      await expect.poll(() => signalValue("inspected.path")).toBe(target.path)
-      expect(signalValue("inspected.method")).toBe(target.method.toUpperCase())
-    }
-  })
-})
-
 const searchBox = ref("searchBox", "input")
 
 describe("ref(...)", () => {
@@ -242,46 +170,5 @@ describe("client(...) on data-on-signal-patch", () => {
 
     query("#bump").click()
     await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":1}}')
-  })
-})
-
-const SaveStatus = command("put", "/fixtures/inspect/status/:id", {
-  form: z.object({ status: z.string() })
-})
-
-describe("form command(...)", () => {
-  it("sends the closest form's fields from an attribute and through send", async () => {
-    await mount(
-      <main data-signals={[note]}>
-        <form data-on:change={SaveStatus.at({ id: 1 })}>
-          <select
-            id="status"
-            name="status"
-          >
-            <option value="todo">Todo</option>
-            <option value="done">Done</option>
-          </select>
-          <button
-            id="send-form"
-            type="button"
-            data-on:click={client([], ({ send }, { save }) => send(save), {
-              save: SaveStatus.at({ id: 2 })
-            })}
-          />
-        </form>
-      </main>
-    )
-
-    const select = query("#status")
-    if (!(select instanceof HTMLSelectElement)) throw new Error("expected a select")
-    select.value = "done"
-    select.dispatchEvent(new Event("change", { bubbles: true }))
-    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/status/1")
-    expect(signalValue("inspected.body")).toBe("status=done")
-
-    query("#send-form").click()
-    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/status/2")
-    expect(signalValue("inspected.method")).toBe("PUT")
-    expect(signalValue("inspected.body")).toBe("status=done")
   })
 })

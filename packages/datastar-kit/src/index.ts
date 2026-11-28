@@ -36,13 +36,10 @@ export { client, ClientFunctionError } from "./ds/client.js"
 export type {
   AnyClientFn,
   ClientArgs,
-  ClientArgsIn,
   ClientContext,
   ClientFetchOptions,
   ClientFn,
   ClientSignals,
-  CommandMethod,
-  CommandTarget,
   SignalsOf
 } from "./ds/client.js"
 export type { Expr, ExprInput } from "./ds/expression.js"
@@ -62,16 +59,6 @@ export type { Ref, Signal, SignalStateInput, SignalTarget, SignalValueInput } fr
 export { state } from "./ds/state.js"
 export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./ds/state.js"
 
-export { command, CommandRequestError } from "./command.js"
-export type {
-  BoundCommand,
-  Command,
-  CommandContext,
-  CommandParams,
-  FormFields,
-  FormSchemaCheck,
-  PathParamNames
-} from "./command.js"
 /** SSE event chunk helpers for `reply.stream()`. */
 export * as event from "./event.js"
 /** Request-boundary helpers: decode, validate, and group validation issues. */

@@ -1,5 +1,5 @@
 import { HTTPException } from "hono/http-exception"
-import { command, event, reply, state, get, mod } from "datastar-kit"
+import { event, get, mod, patch, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import {
@@ -18,11 +18,9 @@ import { issuePriorities, issueStatuses } from "./workspace.js"
 
 const issueIdParam = z.coerce.number().int().positive()
 
-const UpdateIssue = command("patch", "/issues/:id", {
-  form: z.object({
-    status: z.enum(issueStatusValues).optional(),
-    priority: z.enum(issuePriorityValues).optional()
-  })
+const issuePropertiesSchema = z.object({
+  status: z.enum(issueStatusValues).optional(),
+  priority: z.enum(issuePriorityValues).optional()
 })
 
 const commentSchema = z.object({
@@ -35,11 +33,6 @@ const commentSchema = z.object({
 
 const issueState = state("issue", {
   commentBody: ""
-})
-
-const AddComment = command("post", "/issues/:id/comments", {
-  state: issueState,
-  input: commentSchema
 })
 
 const IssuePage = (props: { detail: IssueDetail }) => (
@@ -81,7 +74,7 @@ const IssueDetailView = (props: { detail: IssueDetail }) => {
 
       <form
         class="flex flex-col gap-3 bg-surface border border-border p-4"
-        data-on:submit={mod(AddComment.at({ id: issue.id }), { prevent: true })}
+        data-on:submit={mod(post(`/issues/${issue.id}/comments`), { prevent: true })}
       >
         <label class="flex flex-col gap-1.5 section-label">
           Add a comment
@@ -137,7 +130,7 @@ const IssueProperties = (props: { issue: NonNullable<IssueRecord> }) => (
     <h3 class="section-label mb-3">Properties</h3>
     <form
       class="flex flex-col bg-surface-inset border border-border rounded-xl px-3"
-      data-on:change={UpdateIssue.at({ id: props.issue.id })}
+      data-on:change={patch(`/issues/${props.issue.id}`, { contentType: "form" })}
     >
       <div class="grid grid-cols-[80px_1fr] items-center gap-3 py-2.5 border-b border-border-subtle">
         <label class="section-label">Status</label>
@@ -219,28 +212,29 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.patch(UpdateIssue.path, (c) =>
-    UpdateIssue.handle(c.req.raw, async ({ params, input }) => {
-      const issueId = issueIdParam.parse(params.id)
-      await updateIssue(issueId, input)
-      invalidations.publish()
-      const issue = await loadIssueRecord(issueId)
-      if (issue === null) {
-        return reply.patch(<IssuePageContent detail={null} />)
-      }
-      return reply.patch(<IssueProperties issue={issue} />)
-    })
-  )
+  app.patch("/issues/:id", async (c) => {
+    const form = issuePropertiesSchema.safeParse(await c.req.parseBody())
+    if (!form.success) return new Response(null, { status: 400 })
+    const issueId = issueIdParam.parse(c.req.param("id"))
+    await updateIssue(issueId, form.data)
+    invalidations.publish()
+    const issue = await loadIssueRecord(issueId)
+    if (issue === null) {
+      return reply.patch(<IssuePageContent detail={null} />)
+    }
+    return reply.patch(<IssueProperties issue={issue} />)
+  })
 
-  app.post(AddComment.path, (c) =>
-    AddComment.handle(c.req.raw, async ({ params, input }) => {
-      const issueId = issueIdParam.parse(params.id)
-      await createComment(c.get("user"), issueId, input.commentBody)
-      invalidations.publish()
-      return reply.stream([
-        event.signals(issueState.reset()),
-        event.patch(<IssueCommentsList comments={await loadIssueComments(issueId)} />)
-      ])
-    })
-  )
+  app.post("/issues/:id/comments", async (c) => {
+    const result = await read.validate(c.req.raw, issueState, commentSchema)
+    if (result.issues) return reply.signals(issueState.invalid(result.issues))
+    const input = result.value
+    const issueId = issueIdParam.parse(c.req.param("id"))
+    await createComment(c.get("user"), issueId, input.commentBody)
+    invalidations.publish()
+    return reply.stream([
+      event.signals(issueState.reset()),
+      event.patch(<IssueCommentsList comments={await loadIssueComments(issueId)} />)
+    ])
+  })
 }

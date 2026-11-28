@@ -84,7 +84,6 @@ Documentation pages live in `packages/website/content/docs/*.md` and are compile
 
 ### Request boundary
 
-- `command.ts` — `command(...)`: a write declared once, bound in the view with `.at(...)` and answered with `.handle(...)`.
 - `read.ts` — decodes Datastar signal payloads from native `Request` values. Generic query params, form posts, multipart uploads, JSON APIs, auth, and request context stay in the consuming app.
 
 ### Other

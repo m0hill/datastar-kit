@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { z } from "zod"
-import {
-  action,
-  client,
-  command,
-  get,
-  mod,
-  reply,
-  ref,
-  state,
-  UnplacedSignalError
-} from "../src/index.js"
+import { action, client, get, mod, reply, ref, state, UnplacedSignalError } from "../src/index.js"
 
 const form = state("form", { title: "" })
 const menu = state("_menu", { open: false })
@@ -53,21 +42,6 @@ describe("a page that reads a state or ref", () => {
     expect(() =>
       reply.page(<button data-on:click={client([search], ({ $ }) => $.searchInput.focus())} />)
     ).toThrow("data-ref={searchInput}")
-  })
-
-  it("counts a command's state, which the command sends", () => {
-    const rename = command("post", "/rename", {
-      state: form,
-      input: z.object({ title: z.string() })
-    })
-    expect(() => reply.page(<button data-on:click={rename.at()} />)).toThrow("$form")
-    expect(() =>
-      reply.page(
-        <button
-          data-on:click={client([], ({ send }, { save }) => send(save), { save: rename.at() })}
-        />
-      )
-    ).toThrow("$form")
   })
 
   it("counts the states a fetch action's filter sends and the refs an action is given", () => {

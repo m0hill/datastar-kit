@@ -1,4 +1,4 @@
-import { command, reply, state, mod } from "datastar-kit"
+import { mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import { createSession, getCurrentUser, sessionCookie } from "../auth/session.js"
@@ -21,8 +21,6 @@ const signupState = state("signup", {
   password: ""
 })
 
-const Signup = command("post", "/signup", { state: signupState, input: signupSchema })
-
 const SignupPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
@@ -37,7 +35,7 @@ const SignupPage = () => (
       </div>
       <form
         class="flex flex-col gap-4"
-        data-on:submit={mod(Signup.at(), { prevent: true })}
+        data-on:submit={mod(post("/signup"), { prevent: true })}
       >
         <label class="flex flex-col gap-1.5 section-label">
           Name
@@ -111,20 +109,21 @@ export const registerSignupPage = (app: App) => {
     return reply.page(<SignupPage />, { title: "Create account · Linear clone", head: pageHead })
   })
 
-  app.post(Signup.path, (c) =>
-    Signup.handle(c.req.raw, async ({ input }) => {
-      const user = await createUser(input)
-      if (user === null) {
-        return reply.signals(
-          signupState.invalid([{ message: "That username is already taken", path: ["username"] }])
-        )
-      }
-
-      return reply.navigate(
-        "/workspace",
-        {},
-        { headers: { "set-cookie": sessionCookie(await createSession(user.id)) } }
+  app.post("/signup", async (c) => {
+    const result = await read.validate(c.req.raw, signupState, signupSchema)
+    if (result.issues) return reply.signals(signupState.invalid(result.issues))
+    const input = result.value
+    const user = await createUser(input)
+    if (user === null) {
+      return reply.signals(
+        signupState.invalid([{ message: "That username is already taken", path: ["username"] }])
       )
-    })
-  )
+    }
+
+    return reply.navigate(
+      "/workspace",
+      {},
+      { headers: { "set-cookie": sessionCookie(await createSession(user.id)) } }
+    )
+  })
 }

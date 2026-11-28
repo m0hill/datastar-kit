@@ -15,7 +15,6 @@
  */
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase, type Expr } from "./expression.js"
-import { signalRootsOf } from "./signal-roots.js"
 import type { AnyState, ErrorsKey, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
@@ -70,25 +69,8 @@ export interface ClientFetchOptions {
 type FetchAction = (url: string, options?: ClientFetchOptions) => Promise<void>
 
 const fetchMethods = ["get", "post", "put", "patch", "delete"] as const
-const commandMethods = ["post", "put", "patch", "delete"] as const satisfies readonly FetchMethod[]
 
 type FetchMethod = (typeof fetchMethods)[number]
-
-/** The methods a command writes with. Reads belong to the page and its stream. */
-export type CommandMethod = (typeof commandMethods)[number]
-
-/**
- * A command bound to its params: plain JSON the browser can carry, such as in the args of a
- * `client(...)` function, where `send(target)` runs it.
- */
-export interface CommandTarget {
-  readonly method: CommandMethod
-  readonly url: string
-  /** Source of the regular expression that selects the signals the command sends. */
-  readonly include: string
-  /** `"form"` sends the closest form's fields instead of signals. */
-  readonly contentType: "json" | "form"
-}
 
 /**
  * What a browser function receives besides its `args`, including one fetch action per method:
@@ -106,23 +88,10 @@ export interface ClientContext<Signals, E, El extends Element> extends Readonly<
    * the patch Datastar applied; elsewhere it is `undefined`.
    */
   readonly evt: E
-  /**
-   * Runs a command bound on the server with `.at(params)` and passed in `args`. It sends the
-   * command's state to the command's URL with the command's method.
-   */
-  readonly send: (target: CommandTarget) => Promise<void>
 }
 
-/**
- * Values a function may receive from the server: anything JSON can carry, and bound commands for
- * `send`.
- */
-export type ClientArgs = Readonly<Record<string, SignalValue | CommandTarget>>
-
-/** The args as the browser function sees them: a bound command arrives as its plain target. */
-export type ClientArgsIn<Args extends ClientArgs> = {
-  readonly [Key in keyof Args]: Args[Key] extends CommandTarget ? CommandTarget : Args[Key]
-}
+/** Values a function may receive from the server: anything JSON can carry. */
+export type ClientArgs = Readonly<Record<string, SignalValue>>
 
 declare const clientBase: unique symbol
 declare const clientSite: unique symbol
@@ -174,15 +143,6 @@ const actions = fetchMethods
   .map((method) => `${method}: (url, options) => @${method}(url, options)`)
   .join(", ")
 
-// Written as one expression, with no semicolon, for the same reason as below.
-const send = `(target, options = target.contentType === "form" ? { contentType: "form" } : { filterSignals: { include: new RegExp(target.include) } }) => ${commandMethods
-  .slice(1)
-  .reduce(
-    (otherwise, method) =>
-      `target.method === "${method}" ? @${method}(target.url, options) : ${otherwise}`,
-    `@${commandMethods[0]}(target.url, options)`
-  )}`
-
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
 // expressions at every semicolon. Text inside a string literal is left alone, so the function and
 // its args travel as URI-encoded strings, which hold no quote, backslash or semicolon. The browser
@@ -208,7 +168,7 @@ const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
 const call = (source: string, args: ClientArgs | undefined): string =>
   `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
     `${source}\n//# sourceURL=${sourceName(source)}`
-  )})({ $, el, evt: ${eventOrPatch}, ${actions}, send: ${send} }, JSON.parse(decodeURIComponent(${encode(
+  )})({ $, el, evt: ${eventOrPatch}, ${actions} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})
   )})))`
 
@@ -251,8 +211,7 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  *   it uses, each as `$.<name>`.
  * @param fn An arrow function or function expression. It runs in the browser, so it may only use
  *   its parameters and browser globals.
- * @param args Server values for the function, serialized as JSON. A bound command arrives as its
- *   target, for `send`.
+ * @param args Server values for the function, serialized as JSON.
  * @throws {@link ClientFunctionError} When `fn` is not a function expression, or a bundler added
  *   helper code to it that the browser does not have.
  */
@@ -264,12 +223,11 @@ export const client = <
   Args extends ClientArgs = Record<never, never>
 >(
   states: States,
-  fn: (context: ClientContext<SignalsOf<States>, E, El>, args: ClientArgsIn<Args>) => R,
+  fn: (context: ClientContext<SignalsOf<States>, E, El>, args: Args) => R,
   ...args: keyof Args extends never ? [args?: Args] : [args: Args]
 ): ClientFn<E, El, R> => {
   return new ClientExpr<E, El, R>(
     call(sourceOf(fn), args[0]),
-    // A command in the args sends its own state, so the page must hold that state too.
-    [...states.map((item) => item.name), ...signalRootsOf(args[0])]
+    states.map((item) => item.name)
   )
 }
