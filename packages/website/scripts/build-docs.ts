@@ -142,15 +142,13 @@ const highlightFence = (highlighter: Highlighter, code: string, lang: string): s
       "figcaption",
       { class: "code-block-bar" },
       h("span", {}, label),
-      h(
-        "button",
+      h.button(
         {
           type: "button",
           class: "code-copy",
           "aria-label": "Copy code",
-          // Copies the code of the block the button sits in. Through h(), client(...) cannot infer the
-          // element from its placement, so the event and element are stated.
-          "data-on:click": client<[], PointerEvent, HTMLButtonElement, void>([], ({ el }) => {
+          // Copies the code of the block the button sits in.
+          "data-on:click": client([], ({ el }) => {
             void navigator.clipboard.writeText(
               el.closest("figure")?.querySelector("pre")?.innerText ?? ""
             )

@@ -132,9 +132,9 @@ type ElementArgs<Tag> = Tag extends keyof IntrinsicElementProps
 
 /**
  * Builds an element from a tag name, or calls a function component like `<Component />` in JSX.
- * Prefer `h.<tag>(...)` for HTML and SVG tags: TypeScript cannot infer an untyped `js`
- * expression's result inside this generic call, so typed attribute slots such as `data-text` need
- * `js<T>` here.
+ * Prefer `h.<tag>(...)` for HTML and SVG tags: inside this generic call TypeScript types the props
+ * before it knows the tag, so a `client(...)` function here cannot infer its element and needs its
+ * type arguments spelled out. `h.<tag>(...)` and JSX infer them.
  *
  * @param tag An HTML or SVG tag, a hyphenated custom element name, or a function component.
  * @param args Props, typed per element or component, then children; children replace

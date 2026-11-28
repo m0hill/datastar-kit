@@ -71,11 +71,10 @@ const cspPage: Route = async (request) => {
         type: "button",
         "data-on:click": unsafeExpression<void>("el.dataset.clicked = 'yes'")
       }),
-      h("button", {
+      h.button({
         id: "client",
         type: "button",
-        // h(...) cannot infer the element for client(...) the way JSX does, so it is spelled out.
-        "data-on:click": client<[], PointerEvent, HTMLButtonElement, void>([], ({ el }) => {
+        "data-on:click": client([], ({ el }) => {
           el.setAttribute("data-clicked", "yes")
         })
       })
