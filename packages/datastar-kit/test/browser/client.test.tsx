@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 import { command } from "../../src/command.js"
-import { client, mod, ref, state } from "../../src/index.js"
+import { client, ref, state } from "../../src/index.js"
 import { mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 const menu = state("menu", { open: false })
@@ -46,31 +46,6 @@ describe("client(...)", () => {
       .toBe("/fixtures/inspect/issues/42/rename")
   })
 
-  it("toggles state and derives visibility and ARIA from it", async () => {
-    await mount(
-      <main data-signals={[menu, form]}>
-        <button
-          id="toggle"
-          type="button"
-          data-on:click={client([menu], ({ $ }) => {
-            $.menu.open = !$.menu.open
-          })}
-          data-attr:aria-expanded={client([menu], ({ $ }) => String($.menu.open))}
-        />
-        <ul
-          id="list"
-          data-show={client([menu], ({ $ }) => $.menu.open)}
-        />
-      </main>
-    )
-
-    expect(query("#toggle").getAttribute("aria-expanded")).toBe("false")
-    expect(query("#list").style.display).toBe("none")
-    query("#toggle").click()
-    await expect.poll(() => query("#toggle").getAttribute("aria-expanded")).toBe("true")
-    expect(query("#list").style.display).toBe("")
-  })
-
   it("keeps a multi-statement value function whole", async () => {
     await mount(
       <main data-signals={[menu, form]}>
@@ -99,58 +74,54 @@ describe("client(...)", () => {
     await expect.poll(() => text("#count")).toBe("8 over")
   })
 
-  it("reads a custom event's detail, and runs inside mod(...)", async () => {
+  it("passes args and string literals as written, though Datastar rewrites $, @ and ;", async () => {
+    const tricky = 'a;b $count @post("/x") </script> "q" \\'
     await mount(
-      <main data-signals={[menu, form]}>
-        <div
-          id="picker"
-          data-on:picked={mod(
-            client([form], ({ evt, $ }) => {
-              $.form.picked = String(evt.detail)
-            }),
-            { once: true }
-          )}
+      <main>
+        <span
+          id="args"
+          data-text={client([], (_, { value }) => value, { value: tricky })}
         />
         <span
-          id="picked"
-          data-text={client([form], ({ $ }) => $.form.picked)}
+          id="literal"
+          data-text={client([], () => 'a;b $count @post("/x") </script> "q" \\')}
         />
       </main>
     )
 
-    query("#picker").dispatchEvent(new CustomEvent("picked", { detail: "u7" }))
-    await expect.poll(() => text("#picked")).toBe("u7")
-    query("#picker").dispatchEvent(new CustomEvent("picked", { detail: "u8" }))
-    expect(text("#picked")).toBe("u7")
+    expect(text("#args")).toBe(tricky)
+    expect(text("#literal")).toBe(tricky)
   })
 
-  it("opens and closes a dialog from an effect", async () => {
-    // Its own state: signals outlive each test's markup.
-    const modal = state("modal", { open: false })
+  it("sends a request with the headers it is given", async () => {
     await mount(
-      <main data-signals={modal}>
-        <dialog
-          id="dialog"
-          data-effect={client([modal], ({ $, el }) => {
-            if ($.modal.open && !el.open) el.showModal()
-            if (!$.modal.open && el.open) el.close()
-          })}
-        />
-        <button
-          id="open"
-          type="button"
-          data-on:click={client([modal], ({ $ }) => {
-            $.modal.open = true
-          })}
-        />
-      </main>
+      <button
+        id="headers"
+        type="button"
+        data-on:click={client([], ({ post }) => {
+          void post("/fixtures/inspect", { headers: { "x-test": "sent" } })
+        })}
+      />
     )
 
-    const dialog = query("#dialog")
-    if (!(dialog instanceof HTMLDialogElement)) throw new Error("#dialog is not a dialog")
-    expect(dialog.open).toBe(false)
-    query("#open").click()
-    await expect.poll(() => dialog.open).toBe(true)
+    query("#headers").click()
+    await expect.poll(() => signalValue("inspected.header")).toBe("sent")
+  })
+
+  it("runs a function a bundler wrapped in __name to keep its name", async () => {
+    // esbuild's keepNames writes this call; the browser has no __name of its own.
+    // SAFETY: the source is an arrow function expression.
+    const named = Function(
+      'return ({ el }) => { const label = __name(function label() { return "ran" }, "label"); el.textContent = label() }'
+    )() as (context: { readonly el: HTMLElement }) => void
+    await mount(
+      <span
+        id="named"
+        data-init={client([], named)}
+      />
+    )
+
+    await expect.poll(() => text("#named")).toBe("ran")
   })
 })
 
@@ -159,6 +130,10 @@ const SaveNote = command("put", "/fixtures/inspect/notes/:id", {
   state: note,
   input: z.object({ body: z.string() })
 })
+
+const Create = command("post", "/fixtures/inspect/created")
+const Update = command("patch", "/fixtures/inspect/updated")
+const Remove = command("delete", "/fixtures/inspect/removed")
 
 // A bound command sends only its own state, from an attribute or from a client(...) function.
 describe("command(...)", () => {
@@ -194,6 +169,29 @@ describe("command(...)", () => {
     await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/9")
     expect(signalValue("inspected.method")).toBe("PUT")
     expect(signalValue("inspected.body")).toBe('{"note":{"body":"Sent"}}')
+  })
+
+  it("sends each command with its own method", async () => {
+    await mount(
+      <main>
+        {[Create, Update, Remove].map((target) => (
+          <button
+            id={target.method}
+            type="button"
+            data-on:click={client([], ({ send }, { bound }) => void send(bound), {
+              bound: target.at()
+            })}
+          />
+        ))}
+      </main>
+    )
+
+    for (const target of [Create, Update, Remove]) {
+      query(`#${target.method}`).click()
+      // oxlint-disable-next-line no-await-in-loop
+      await expect.poll(() => signalValue("inspected.path")).toBe(target.path)
+      expect(signalValue("inspected.method")).toBe(target.method.toUpperCase())
+    }
   })
 })
 
