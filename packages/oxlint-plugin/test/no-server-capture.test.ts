@@ -51,9 +51,9 @@ describe("datastar-kit/no-server-capture", () => {
       "16: `Status` is a server variable, and this function runs in the browser, where it does not exist",
       "16: `limits` is a server variable, and this function runs in the browser, where it does not exist",
       "19: Pass an inline arrow function to client(...), so its source can be checked for server variables",
-      "20: JSX needs the server's JSX runtime, which the browser function does not have",
-      "21: A browser function cannot import modules",
-      "28: `this` here is the server's, and this function runs in the browser"
+      "22: JSX needs the server's JSX runtime, which the browser function does not have",
+      "25: A browser function cannot import modules",
+      "32: `this` here is the server's, and this function runs in the browser"
     ])
   })
 
