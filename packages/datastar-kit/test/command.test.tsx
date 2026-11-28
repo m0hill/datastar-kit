@@ -44,7 +44,7 @@ describe("command(...).at", () => {
     )
     const args = /JSON\.parse\(decodeURIComponent\(&quot;([^&]*)&quot;\)\)/.exec(html)?.[1] ?? ""
     expect(JSON.parse(decodeURIComponent(args))).toEqual({
-      archive: { method: "delete", url: "/issues/3", include: "(?!)" }
+      archive: { method: "delete", url: "/issues/3", include: "(?!)", contentType: "json" }
     })
   })
 })
@@ -86,5 +86,47 @@ describe("command(...).handle", () => {
     await expect(RenameIssue.handle(post("/issues/7/rename", {}), run)).rejects.toThrow(
       "is not the command POST /workspaces/:workspace/issues/:id/rename"
     )
+  })
+})
+
+describe("form commands", () => {
+  const UpdateIssue = command("patch", "/issues/:id", {
+    form: z.object({
+      status: z.enum(["todo", "done"]),
+      labels: z.array(z.string()).optional()
+    })
+  })
+
+  const form = (url: string, fields: readonly (readonly [string, string])[]) => {
+    const body = new FormData()
+    for (const [name, value] of fields) body.append(name, value)
+    return new Request(`http://localhost${url}`, { method: "PATCH", body })
+  }
+
+  it("sends the closest form's fields instead of signals", () => {
+    expect(UpdateIssue.at({ id: 7 }).toDatastarExpression()).toBe(
+      '@patch("/issues/7", {contentType: "form"})'
+    )
+  })
+
+  it("validates the fields, with a repeated field as a list", async () => {
+    const response = await UpdateIssue.handle(
+      form("/issues/7", [
+        ["status", "done"],
+        ["labels", "bug"],
+        ["labels", "ui"]
+      ]),
+      ({ input }) => Response.json(input)
+    )
+    expect(await response.json()).toEqual({ status: "done", labels: ["bug", "ui"] })
+  })
+
+  it("answers an invalid form with an empty 400, without running the handler", async () => {
+    let ran = false
+    const response = await UpdateIssue.handle(form("/issues/7", [["status", "lost"]]), () => {
+      ran = true
+      return new Response()
+    })
+    expect([response.status, ran]).toEqual([400, false])
   })
 })

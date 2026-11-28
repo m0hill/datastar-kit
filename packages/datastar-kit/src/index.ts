@@ -12,6 +12,8 @@ export type {
   CommandMethod,
   CommandParams,
   CommandTarget,
+  FormFields,
+  FormSchemaCheck,
   PathParamNames
 } from "./command.js"
 /** SSE event chunk helpers for `reply.stream()`. */

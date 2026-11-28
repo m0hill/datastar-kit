@@ -245,3 +245,43 @@ describe("client(...) on data-on-signal-patch", () => {
     await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":1}}')
   })
 })
+
+const SaveStatus = command("put", "/fixtures/inspect/status/:id", {
+  form: z.object({ status: z.string() })
+})
+
+describe("form command(...)", () => {
+  it("sends the closest form's fields from an attribute and through send", async () => {
+    await mount(
+      <main data-signals={[note]}>
+        <form data-on:change={SaveStatus.at({ id: 1 })}>
+          <select
+            id="status"
+            name="status"
+          >
+            <option value="todo">Todo</option>
+            <option value="done">Done</option>
+          </select>
+          <button
+            id="send-form"
+            type="button"
+            data-on:click={client([], ({ send }, { save }) => send(save), {
+              save: SaveStatus.at({ id: 2 })
+            })}
+          />
+        </form>
+      </main>
+    )
+
+    const select = query("#status")
+    if (!(select instanceof HTMLSelectElement)) throw new Error("expected a select")
+    select.value = "done"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/status/1")
+    expect(signalValue("inspected.body")).toBe("status=done")
+
+    query("#send-form").click()
+    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/status/2")
+    expect(signalValue("inspected.body")).toBe("status=done")
+  })
+})

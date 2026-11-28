@@ -149,7 +149,7 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
 const action = (name: string): string => `(url, options) => @${name}(url, options)`
 
 // Written as one expression, with no semicolon, for the same reason as below.
-const send = `(target, options = { filterSignals: { include: new RegExp(target.include) } }) => target.method === "put" ? @put(target.url, options) : target.method === "patch" ? @patch(target.url, options) : target.method === "delete" ? @delete(target.url, options) : @post(target.url, options)`
+const send = `(target, options = target.contentType === "form" ? { contentType: "form" } : { filterSignals: { include: new RegExp(target.include) } }) => target.method === "put" ? @put(target.url, options) : target.method === "patch" ? @patch(target.url, options) : target.method === "delete" ? @delete(target.url, options) : @post(target.url, options)`
 
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
 // expressions at every semicolon. Text inside a string literal is left alone, so the function and

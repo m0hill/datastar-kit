@@ -199,6 +199,27 @@ const uploadForm = (
 
 `selector: null` tells Datastar to submit the closest form.
 
+A form command declares the same thing once, for both sides. It sends the closest form's fields, and `handle` validates them with the schema before your handler runs. Each field arrives as a string or a `File`, and a field sent more than once as a list:
+
+```tsx
+const UpdateIssue = command("patch", "/issues/:id", {
+  form: z.object({ status: z.enum(["todo", "done"]).optional() })
+})
+
+<form data-on:change={UpdateIssue.at({ id: issue.id })}>
+  <select name="status">…</select>
+</form>
+
+app.patch(UpdateIssue.path, (c) =>
+  UpdateIssue.handle(c.req.raw, async ({ params, input }) => {
+    await issues.update(Number(params.id), input)
+    return reply.done()
+  })
+)
+```
+
+A form command has no state to show validation messages in, so an invalid form gets an empty `400`. When the user needs to see what failed, use a state command instead.
+
 ## Custom browser actions and plugins
 
 `client(...)` covers most browser-only behavior, including DOM APIs and branching. When the same behavior is shared across pages, or needs a library, register a Datastar action or plugin in a browser module and call it from TSX with `action(...)` or the plugin's native `data-*` attribute:
