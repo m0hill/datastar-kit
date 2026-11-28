@@ -16,7 +16,6 @@
     "dev:hono-modal": "pnpm --filter @datastar-kit/example-hono-modal dev",
     "dev:effect-helpdesk": "pnpm --filter @datastar-kit/example-effect-helpdesk dev",
     "dev:hono-form-validation": "pnpm --filter @datastar-kit/example-hono-form-validation dev",
-    "dev:hono-custom-actions": "pnpm --filter @datastar-kit/example-hono-custom-actions dev",
     "dev:hono-linear-clone": "pnpm --filter @datastar-kit/example-hono-linear-clone dev",
     "dev:hono-official-examples": "pnpm --filter @datastar-kit/example-hono-official-examples dev",
     "dev:worker-hono-counter": "pnpm --filter @datastar-kit/example-worker-hono-counter dev",
