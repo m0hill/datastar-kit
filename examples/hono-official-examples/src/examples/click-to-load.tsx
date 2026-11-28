@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js, local } from "datastar-kit"
+import { client, event, reply, read, state } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -10,8 +10,8 @@ const schema = z.object({
   limit: z.number().default(pageSize)
 })
 
-const loadState = state("load", { offset: 0, limit: pageSize })
-const fetching = local<boolean>("fetching")
+// `_fetching` stays in the browser: fields starting with _ are never sent.
+const loadState = state("load", { offset: 0, limit: pageSize, _fetching: false })
 
 const agents = Array.from({ length: 50 }, (_, index) => ({
   name: `Agent Smith ${index}`,
@@ -80,9 +80,11 @@ example.get("/", () =>
         </table>
         <button
           class="info wide"
-          data-indicator={fetching}
-          data-attr:aria-disabled={js`\`${fetching}\``}
-          data-on:click={js`if (!${fetching}) { ${get("/examples/click_to_load/more")} }`}
+          data-indicator={loadState.refs._fetching}
+          data-attr:aria-disabled={client([loadState], ({ $ }) => String($.load._fetching))}
+          data-on:click={client([loadState], ({ $, get }) => {
+            if (!$.load._fetching) void get("/examples/click_to_load/more")
+          })}
         >
           Load More
         </button>

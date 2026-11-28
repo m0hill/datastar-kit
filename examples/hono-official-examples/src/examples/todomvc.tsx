@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, del, get, js, mod, patch, post, put } from "datastar-kit"
+import { client, event, reply, read, state, del, get, mod, post, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -41,15 +41,19 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
           id="edit-todo"
           type="text"
           data-bind={todoInputState.refs.input}
-          data-init={js`el.focus()`}
+          data-init={client([], ({ el }) => el.focus())}
           data-on:blur={put("/examples/todomvc/cancel")}
-          data-on:keydown={js`
-              if (evt.key === ${"Escape"}) {
+          data-on:keydown={client(
+            [todoInputState],
+            ({ $, el, evt, patch }, { url }) => {
+              if (evt.key === "Escape") {
                 el.blur()
-              } else if (evt.key === ${"Enter"} && ${todoInputState.refs.input}.trim()) {
-                ${patch(`/examples/todomvc/${index}`)}
+              } else if (evt.key === "Enter" && $.todoInput.input.trim()) {
+                void patch(url)
               }
-            `}
+            },
+            { url: `/examples/todomvc/${index}` }
+          )}
         />
       </li>
     )
@@ -60,12 +64,24 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
       class={todo.completed ? "completed" : undefined}
       role="button"
       tabindex="0"
-      data-on:dblclick={js`if (evt.target === el) { ${get(`/examples/todomvc/${index}`)} }`}
+      data-on:dblclick={client(
+        [],
+        ({ el, evt, get }, { url }) => {
+          if (evt.target === el) void get(url)
+        },
+        { url: `/examples/todomvc/${index}` }
+      )}
     >
       <input
         id={`todo-checkbox-${index}`}
         type="checkbox"
-        data-init={js`el.checked = ${todo.completed}`}
+        data-init={client(
+          [],
+          ({ el }, { checked }) => {
+            el.checked = checked
+          },
+          { checked: todo.completed }
+        )}
         data-on:click={mod(post(`/examples/todomvc/${index}/toggle`), { prevent: true })}
       />
       <label for={`todo-checkbox-${index}`}>
@@ -108,7 +124,13 @@ const TodoMvc = () => {
         <input
           type="checkbox"
           aria-label="Toggle all todos"
-          data-init={js`el.checked = ${allCompleted}`}
+          data-init={client(
+            [],
+            ({ el }, { checked }) => {
+              el.checked = checked
+            },
+            { checked: allCompleted }
+          )}
           data-on:click={mod(post("/examples/todomvc/-1/toggle"), { prevent: true })}
         />
         <input
@@ -119,7 +141,16 @@ const TodoMvc = () => {
             ? {
                 "data-signals": todoInputState,
                 "data-bind": todoInputState.refs.input,
-                "data-on:keydown": js`if (evt.key === ${"Enter"} && ${todoInputState.refs.input}.trim()) { ${patch("/examples/todomvc/-1")}; ${todoInputState.refs.input} = ${""} }`
+                "data-on:keydown": client<
+                  readonly [typeof todoInputState],
+                  KeyboardEvent,
+                  HTMLInputElement
+                >([todoInputState], ({ $, evt, patch }) => {
+                  if (evt.key === "Enter" && $.todoInput.input.trim()) {
+                    void patch("/examples/todomvc/-1")
+                    $.todoInput.input = ""
+                  }
+                })
               }
             : {})}
         />

@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, state, js } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const eventState = state("event", { _eventDetails: "Waiting for event..." })
@@ -19,8 +19,13 @@ example.get("/", () =>
           id="custom-event-target"
           class="event-output"
           data-signals={eventState}
-          data-on:myevent={js`${eventState.refs._eventDetails} = evt.detail`}
-          data-text={js`${"Last Event Details: "} + ${eventState.refs._eventDetails}`}
+          data-on:myevent={client([eventState], ({ $, evt }) => {
+            $.event._eventDetails = String(evt.detail)
+          })}
+          data-text={client(
+            [eventState],
+            ({ $ }) => `Last Event Details: ${$.event._eventDetails}`
+          )}
         ></p>
       </div>
     </ExampleLayout>,

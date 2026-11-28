@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { fileURLToPath } from "node:url"
 import { Hono } from "hono"
-import { event, reply, get, js, post, state } from "datastar-kit"
+import { client, event, reply, get, post, state } from "datastar-kit"
 
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
@@ -65,9 +65,16 @@ app.get("/modal", () =>
       <dialog
         id="confirm-modal"
         aria-labelledby="confirm-modal-title"
-        data-effect={js`${modal.refs.open} ? (!el.open && el.showModal()) : (el.open && el.close())`}
-        data-on:click={js`if (evt.target === el) { ${modal.refs.open} = false }`}
-        data-on:close={js`${modal.refs.open} = false`}
+        data-effect={client([modal], ({ $, el }) => {
+          if ($.modal.open && !el.open) el.showModal()
+          if (!$.modal.open && el.open) el.close()
+        })}
+        data-on:click={client([modal], ({ $, el, evt }) => {
+          if (evt.target === el) $.modal.open = false
+        })}
+        data-on:close={client([modal], ({ $ }) => {
+          $.modal.open = false
+        })}
       >
         <section class="modal">
           <h2 id="confirm-modal-title">Confirm the action</h2>
@@ -79,7 +86,9 @@ app.get("/modal", () =>
             <button
               type="button"
               class="secondary"
-              data-on:click={js`${modal.refs.open} = false`}
+              data-on:click={client([modal], ({ $ }) => {
+                $.modal.open = false
+              })}
             >
               Cancel
             </button>

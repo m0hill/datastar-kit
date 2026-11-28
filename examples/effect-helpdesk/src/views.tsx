@@ -1,4 +1,4 @@
-import { get, js, mod, post, state } from "datastar-kit"
+import { client, get, mod, post, state } from "datastar-kit"
 import { priorities, statuses, type Ticket } from "./tickets.js"
 
 export const boardFilters = ["all", ...statuses] as const
@@ -96,8 +96,13 @@ export const TicketList = (props: {
 
 const NewTicketDialog = () => (
   <dialog
-    data-effect={js`${ticketDialog.refs.open} ? (!el.open && el.showModal()) : (el.open && el.close())`}
-    data-on:close={js`${ticketDialog.refs.open} = false`}
+    data-effect={client([ticketDialog], ({ $, el }) => {
+      if ($.ticketDialog.open && !el.open) el.showModal()
+      if (!$.ticketDialog.open && el.open) el.close()
+    })}
+    data-on:close={client([ticketDialog], ({ $ }) => {
+      $.ticketDialog.open = false
+    })}
   >
     <form data-on:submit={mod(post("/tickets"), { prevent: true })}>
       <h2>New ticket</h2>
@@ -122,7 +127,9 @@ const NewTicketDialog = () => (
       <div class="actions">
         <button
           type="button"
-          data-on:click={js`${ticketDialog.refs.open} = false`}
+          data-on:click={client([ticketDialog], ({ $ }) => {
+            $.ticketDialog.open = false
+          })}
         >
           Cancel
         </button>
@@ -156,7 +163,9 @@ export const HelpdeskPage = () => (
         <button
           type="button"
           class="primary"
-          data-on:click={js`${ticketDialog.refs.open} = true`}
+          data-on:click={client([ticketDialog], ({ $ }) => {
+            $.ticketDialog.open = true
+          })}
         >
           New ticket
         </button>

@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, get, signal } from "datastar-kit"
+import { event, reply, state, get } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const LoadShell = () => (
@@ -54,7 +54,9 @@ const Comment = ({ id, name }: { id: number; name: string }) => (
 )
 
 const Footer = () => <div id="footer">Hope you like it.</div>
-const progressiveLoad = signal<boolean>("progressiveLoad")
+// The request indicator, local to the browser: fields starting with _ are never sent.
+const loadRequest = state("progressiveLoad", { _loading: false })
+const progressiveLoad = loadRequest.refs._loading
 
 export const example = new Hono()
 
@@ -66,7 +68,10 @@ example.get("/", () =>
       summary="Streams independent page sections as they become available."
       source="https://data-star.dev/examples/progressive_load"
     >
-      <div class="stack">
+      <div
+        class="stack"
+        data-signals={loadRequest}
+      >
         <div class="actions">
           <button
             id="load-button"

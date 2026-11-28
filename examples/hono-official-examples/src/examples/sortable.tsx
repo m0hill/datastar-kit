@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, js, signal } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const orderInfo = signal<string>("orderInfo")
+const sortState = state("sortable", { orderInfo: "Initial order" })
 
 export const example = new Hono()
 
@@ -17,13 +17,16 @@ example.get("/", () =>
       <div class="stack">
         <output
           class="event-output"
-          data-signals={{ [orderInfo.name]: "Initial order" }}
-          data-text={orderInfo}
+          data-signals={sortState}
+          data-text={sortState.refs.orderInfo}
         ></output>
         <div
           id="sortContainer"
           class="sortable-list"
-          data-on:reordered={js`${orderInfo} = evt.detail.orderInfo`}
+          data-on:reordered={client([sortState], ({ $, evt }) => {
+            // The page's script dispatches this event with a detail of { orderInfo: string }.
+            $.sortable.orderInfo = String(evt.detail.orderInfo)
+          })}
         >
           {Array.from({ length: 5 }, (_, index) => (
             <button type="button">Item {index + 1}</button>

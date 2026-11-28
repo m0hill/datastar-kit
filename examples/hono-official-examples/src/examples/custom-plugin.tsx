@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, action, js } from "datastar-kit"
+import { reply, action, unsafeExpression } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 export const example = new Hono()
@@ -24,7 +24,8 @@ example.get("/", () =>
           <button
             class="warning"
             type="button"
-            data-alert={js`${"Hello from an attribute"}`}
+            // data-alert is this example's own Datastar attribute plugin, so nothing typed covers it.
+            data-alert={unsafeExpression<string>(JSON.stringify("Hello from an attribute"))}
           >
             Alert using an attribute
           </button>

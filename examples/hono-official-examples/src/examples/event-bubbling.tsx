@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, state, js } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const keyState = state("key", { key: "" })
@@ -39,7 +39,11 @@ example.get("/", () =>
         <div
           id="event-bubbling-container"
           class="keypad"
-          data-on:click={js`${keyState.refs.key} = evt.target.closest(${"button[data-id]"})?.dataset.id ?? ${keyState.refs.key}`}
+          data-on:click={client([keyState], ({ $, evt }) => {
+            const button =
+              evt.target instanceof Element ? evt.target.closest("button[data-id]") : null
+            if (button instanceof HTMLElement) $.key.key = button.dataset.id ?? $.key.key
+          })}
         >
           {keys.map((key) => (
             <button

@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, local, patch, put } from "datastar-kit"
+import { event, reply, read, state, get, patch, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -16,7 +16,9 @@ const editFormState = state("editForm", {
   lastName: "",
   email: ""
 })
-const fetching = local<boolean>("fetching")
+// The request indicator, local to the browser: fields starting with _ are never sent.
+const editRequest = state("editRequest", { _fetching: false })
+const fetching = editRequest.refs._fetching
 
 const originalContact: Contact = {
   firstName: "John",
@@ -27,7 +29,10 @@ const originalContact: Contact = {
 let contact = { ...originalContact }
 
 const ContactView = () => (
-  <div id="demo">
+  <div
+    id="demo"
+    data-signals={editRequest}
+  >
     <p>First Name: {contact.firstName}</p>
     <p>Last Name: {contact.lastName}</p>
     <p>Email: {contact.email}</p>
@@ -53,7 +58,10 @@ const ContactView = () => (
 )
 
 const ContactForm = () => (
-  <div id="demo">
+  <div
+    id="demo"
+    data-signals={editRequest}
+  >
     <label>
       First Name
       <input

@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js } from "datastar-kit"
+import { client, event, reply, read, state, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -72,7 +72,10 @@ example.get("/", () =>
         id="demo"
         class="stack"
         data-signals={scrollState}
-        data-init={js`${scrollState.refs.limit} = Math.ceil(window.innerHeight / 44) + 4; ${get("/examples/infinite_scroll/initial")}`}
+        data-init={client([scrollState], ({ $, get }) => {
+          $.scroll.limit = Math.ceil(window.innerHeight / 44) + 4
+          void get("/examples/infinite_scroll/initial")
+        })}
       >
         <table>
           <caption>Agents</caption>

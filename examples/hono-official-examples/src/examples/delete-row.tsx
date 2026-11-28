@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, del, js, put, state } from "datastar-kit"
+import { client, reply, put, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const initialRows = [
@@ -44,7 +44,13 @@ const DeleteRowTable = () => (
               <td>
                 <button
                   class="error"
-                  data-on:click={js`if (confirm(${"Are you sure?"})) { ${del(`/examples/delete_row/${index}`)} }`}
+                  data-on:click={client(
+                    [],
+                    ({ delete: remove }, { url }) => {
+                      if (confirm("Are you sure?")) void remove(url)
+                    },
+                    { url: `/examples/delete_row/${index}` }
+                  )}
                   data-indicator={fetching}
                   data-attr:disabled={fetching}
                 >

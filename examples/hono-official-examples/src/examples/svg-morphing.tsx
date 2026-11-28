@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, get, local } from "datastar-kit"
+import { event, reply, state, get } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const colors = [
@@ -141,10 +141,15 @@ const AnimatedSvg = ({ radius = 20, fill = "green" }: { radius?: number; fill?: 
   </svg>
 )
 
-const fetching = local<boolean>("fetching")
+// The request indicator, local to the browser: fields starting with _ are never sent.
+const morphRequest = state("svgMorphing", { _fetching: false })
+const fetching = morphRequest.refs._fetching
 
 const SvgMorphingDemo = () => (
-  <div class="grid morph-grid">
+  <div
+    class="grid morph-grid"
+    data-signals={morphRequest}
+  >
     <section class="subdemo">
       <ColorSvg />
       <button

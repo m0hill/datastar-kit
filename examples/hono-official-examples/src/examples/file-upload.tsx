@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, js, post } from "datastar-kit"
+import { client, event, reply, read, state } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -80,7 +80,9 @@ example.get("/", () =>
             type="file"
             multiple
             data-bind={uploadState.refs.files}
-            data-on:change={js`${uploadState.errors.files} = ${""}`}
+            data-on:change={client([uploadState], ({ $ }) => {
+              $.upload._errors.files = ""
+            })}
           />
         </label>
         <small
@@ -91,8 +93,10 @@ example.get("/", () =>
         ></small>
         <button
           class="warning"
-          data-attr:disabled={js`!${uploadState.refs.files}.length`}
-          data-on:click={js`if (${uploadState.refs.files}.length) { ${post("/examples/file_upload")} }`}
+          data-attr:disabled={client([uploadState], ({ $ }) => $.upload.files.length === 0)}
+          data-on:click={client([uploadState], ({ $, post }) => {
+            if ($.upload.files.length > 0) void post("/examples/file_upload")
+          })}
         >
           Submit
         </button>

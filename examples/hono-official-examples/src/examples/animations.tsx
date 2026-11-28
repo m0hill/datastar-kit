@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, del, get, local } from "datastar-kit"
+import { event, reply, read, state, del, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -27,24 +27,25 @@ const Throb = ({ index }: { index: number }) => {
 
 const animationState = state("animation", { shouldRestore: false })
 
-const ViewTransitionButton = ({ restored }: { restored: boolean }) => {
-  const fetching = local<boolean>("vtFetching")
+// Request indicators, local to the browser: fields starting with _ are never sent.
+const requests = state("animationRequests", {
+  _vtFetching: false,
+  _fadeOutFetching: false,
+  _fadeInFetching: false
+})
 
-  return (
-    <button
-      id="view-transition"
-      class={restored ? "success" : "info"}
-      data-signals={animationState.from({ shouldRestore: restored })}
-      data-indicator={fetching}
-      data-attr:disabled={fetching}
-      data-on:click={get("/examples/animations/view_transition")}
-    >
-      {restored ? "Restored. Swap again." : "Swap It!"}
-    </button>
-  )
-}
-
-const fadeOutFetching = local<boolean>("fadeOutFetching")
+const ViewTransitionButton = ({ restored }: { restored: boolean }) => (
+  <button
+    id="view-transition"
+    class={restored ? "success" : "info"}
+    data-signals={animationState.from({ shouldRestore: restored })}
+    data-indicator={requests.refs._vtFetching}
+    data-attr:disabled={requests.refs._vtFetching}
+    data-on:click={get("/examples/animations/view_transition")}
+  >
+    {restored ? "Restored. Swap again." : "Swap It!"}
+  </button>
+)
 
 const FadeOutButton = ({ fading = false }: { fading?: boolean }) => (
   <button
@@ -52,15 +53,13 @@ const FadeOutButton = ({ fading = false }: { fading?: boolean }) => (
     class="warning"
     style={fading ? "transition: opacity 1s ease-out; opacity: 0" : undefined}
     disabled={fading}
-    data-indicator={fadeOutFetching}
-    data-attr:disabled={fadeOutFetching}
+    data-indicator={requests.refs._fadeOutFetching}
+    data-attr:disabled={requests.refs._fadeOutFetching}
     data-on:click={del("/examples/animations")}
   >
     Fade out then delete on click
   </button>
 )
-
-const fadeInFetching = local<boolean>("fadeInFetching")
 
 const FadeInButton = ({ invisible = false }: { invisible?: boolean }) => (
   <button
@@ -68,8 +67,8 @@ const FadeInButton = ({ invisible = false }: { invisible?: boolean }) => (
     class="success"
     style={invisible ? "opacity: 0" : "transition: opacity 1s ease-out"}
     disabled={invisible}
-    data-indicator={fadeInFetching}
-    data-attr:disabled={fadeInFetching}
+    data-indicator={requests.refs._fadeInFetching}
+    data-attr:disabled={requests.refs._fadeInFetching}
     data-on:click={get("/examples/animations/fade_me_in")}
   >
     Fade me in on click
@@ -86,7 +85,10 @@ example.get("/", () =>
       summary="Uses stable element ids, SSE patches, and view transitions for CSS-driven animation."
       source="https://data-star.dev/examples/animations"
     >
-      <div class="stack">
+      <div
+        class="stack"
+        data-signals={requests}
+      >
         <section class="subdemo">
           <h2>Color Throb</h2>
           <div data-init={get("/examples/animations/throb")}>

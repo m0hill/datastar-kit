@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { gunzip } from "node:zlib"
 import { Hono } from "hono"
-import { event, reply, state, get, js } from "datastar-kit"
+import { client, event, reply, state, get } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const gunzipAsync = promisify(gunzip)
@@ -26,7 +26,10 @@ const BadApplePanel = () => (
       data-init={get("/examples/bad_apple/updates")}
     >
       <span
-        data-text={js`${"Percentage: "} + ${playbackState.refs._percentage}.toFixed(2) + ${"%"}`}
+        data-text={client(
+          [playbackState],
+          ({ $ }) => `Percentage: ${$.playback._percentage.toFixed(2)}%`
+        )}
       ></span>
       <input
         type="range"

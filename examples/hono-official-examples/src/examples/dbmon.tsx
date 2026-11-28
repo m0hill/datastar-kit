@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, get, js, local, mod, put } from "datastar-kit"
+import { client, event, reply, read, state, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -20,7 +20,16 @@ interface Database {
 const queryTexts = ["SELECT blah from something", "<IDLE> in transaction", "vacuum"] as const
 
 let config = { mutationRate: 20, fps: 60 }
-const editing = local<boolean>("editing")
+
+// The inputs edit `mutationRate` and `fps`, which a blur sends. The stream keeps the server's
+// values in `_mutationRate` and `_fps`, which stay in the browser, and they show in the inputs
+// unless one is being edited.
+const dbmonState = state("dbmon", {
+  ...config,
+  _mutationRate: config.mutationRate,
+  _fps: config.fps,
+  _editing: false
+})
 
 const randomDatabase = (name: string): Database => ({
   name,
@@ -40,7 +49,13 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
   <div
     id="demo"
     data-init={get("/examples/dbmon/updates")}
-    data-signals={mod({ [editing.name]: false }, { ifMissing: true })}
+    data-signals={dbmonState}
+    data-effect={client([dbmonState], ({ $ }) => {
+      const { _mutationRate, _fps } = $.dbmon
+      if ($.dbmon._editing) return
+      $.dbmon.mutationRate = _mutationRate
+      $.dbmon.fps = _fps
+    })}
   >
     <p>
       Average render time for entire page: {renderTime === 0 ? "0s" : `${renderTime.toFixed(3)}µs`}
@@ -53,10 +68,14 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="0"
           max="100"
           value={config.mutationRate}
-          data-on:focus={js`${editing} = true`}
-          data-on:blur={js`${put("/examples/dbmon/inputs")}; ${editing} = false`}
-          {...{ "data-attr:data-bind:mutation-rate": editing }}
-          {...{ "data-attr:data-bind:_mutation-rate": js`!${editing}` }}
+          data-bind={dbmonState.refs.mutationRate}
+          data-on:focus={client([dbmonState], ({ $ }) => {
+            $.dbmon._editing = true
+          })}
+          data-on:blur={client([dbmonState], ({ $, put }) => {
+            void put("/examples/dbmon/inputs")
+            $.dbmon._editing = false
+          })}
         />
       </label>
       <label>
@@ -66,10 +85,14 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="1"
           max="144"
           value={config.fps}
-          data-on:focus={js`${editing} = true`}
-          data-on:blur={js`${put("/examples/dbmon/inputs")}; ${editing} = false`}
-          {...{ "data-attr:data-bind:fps": editing }}
-          {...{ "data-attr:data-bind:_fps": js`!${editing}` }}
+          data-bind={dbmonState.refs.fps}
+          data-on:focus={client([dbmonState], ({ $ }) => {
+            $.dbmon._editing = true
+          })}
+          data-on:blur={client([dbmonState], ({ $, put }) => {
+            void put("/examples/dbmon/inputs")
+            $.dbmon._editing = false
+          })}
         />
       </label>
     </div>
@@ -121,12 +144,12 @@ example.get("/", () =>
 )
 
 example.put("/inputs", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, dbmonState, schema)
 
-  if (result.success) {
+  if (result.issues === undefined) {
     config = {
-      mutationRate: result.data.mutationRate ?? config.mutationRate,
-      fps: result.data.fps ?? config.fps
+      mutationRate: result.value.mutationRate ?? config.mutationRate,
+      fps: result.value.fps ?? config.fps
     }
   }
 
@@ -147,7 +170,9 @@ example.get("/updates", (c) =>
         const patch = event.patch(<DbmonDemo renderTime={renderTime} />)
         renderTime = (performance.now() - start) * 1000
 
-        yield event.signals({ _mutationRate: config.mutationRate, _fps: config.fps })
+        yield event.signals(
+          dbmonState.patch({ _mutationRate: config.mutationRate, _fps: config.fps })
+        )
         yield patch
         await new Promise((resolve) => setTimeout(resolve, 1000 / config.fps))
       }

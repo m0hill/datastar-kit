@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, action, state, js, put } from "datastar-kit"
+import { client, event, reply, read, state, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -47,10 +47,12 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
             <input
               type="checkbox"
               aria-label="Select all rows"
-              data-on:change={action("setAll", js`el.checked`, {
-                include: bulkUpdateState.refs.selections
+              data-on:change={client([bulkUpdateState], ({ $, el }) => {
+                $.bulkUpdate.selections = $.bulkUpdate.selections.map(() => el.checked)
               })}
-              data-effect={js`el.checked = ${bulkUpdateState.refs.selections}.every(Boolean)`}
+              data-effect={client([bulkUpdateState], ({ $, el }) => {
+                el.checked = $.bulkUpdate.selections.every(Boolean)
+              })}
               data-attr:disabled={bulkUpdateState.refs._fetching}
             />
           </th>
