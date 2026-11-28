@@ -133,27 +133,27 @@ const TodoMvc = () => {
           )}
           data-on:click={mod(post("/examples/todomvc/-1/toggle"), { prevent: true })}
         />
-        <input
-          id="new-todo"
-          type="text"
-          placeholder="What needs to be done?"
-          {...(editingIndex === undefined
-            ? {
-                "data-signals": todoInputState,
-                "data-bind": todoInputState.refs.input,
-                "data-on:keydown": client<
-                  readonly [typeof todoInputState],
-                  KeyboardEvent,
-                  HTMLInputElement
-                >([todoInputState], ({ $, evt, patch }) => {
-                  if (evt.key === "Enter" && $.todoInput.input.trim()) {
-                    void patch("/examples/todomvc/-1")
-                    $.todoInput.input = ""
-                  }
-                })
+        {editingIndex === undefined ? (
+          <input
+            id="new-todo"
+            type="text"
+            placeholder="What needs to be done?"
+            data-signals={todoInputState}
+            data-bind={todoInputState.refs.input}
+            data-on:keydown={client([todoInputState], ({ $, evt, patch }) => {
+              if (evt.key === "Enter" && $.todoInput.input.trim()) {
+                void patch("/examples/todomvc/-1")
+                $.todoInput.input = ""
               }
-            : {})}
-        />
+            })}
+          />
+        ) : (
+          <input
+            id="new-todo"
+            type="text"
+            placeholder="What needs to be done?"
+          />
+        )}
       </header>
       <ul
         id="todo-list"
