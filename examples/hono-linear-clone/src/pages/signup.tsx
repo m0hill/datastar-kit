@@ -1,6 +1,6 @@
 import { mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
-import { pageHead, type App } from "../app.js"
+import { Field, pageHead, type App } from "../app.js"
 import { createSession, getCurrentUser, sessionCookie } from "../auth/session.js"
 import { createUser } from "../db/users.js"
 
@@ -15,7 +15,7 @@ const signupSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters")
 })
 
-const signupState = state("signup", {
+const signup = state("signup", {
   name: "",
   username: "",
   password: ""
@@ -24,7 +24,7 @@ const signupState = state("signup", {
 const SignupPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
-    data-signals={signupState}
+    data-signals={signup}
   >
     <section class="w-full max-w-96 bg-surface border border-border p-6 flex flex-col gap-5 shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
       <div class="flex items-center gap-2 border-b border-border pb-4">
@@ -37,49 +37,43 @@ const SignupPage = () => (
         class="flex flex-col gap-4"
         data-on:submit={mod(post("/signup"), { prevent: true })}
       >
-        <label class="flex flex-col gap-1.5 section-label">
-          Name
+        <Field
+          label="Name"
+          error={signup.errors.name}
+        >
           <input
             class="field"
             autocomplete="name"
             placeholder="Your name"
-            data-bind={signupState.refs.name}
+            data-bind={signup.refs.name}
           />
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.errors.name}
-          ></small>
-        </label>
-        <label class="flex flex-col gap-1.5 section-label">
-          Username
+        </Field>
+        <Field
+          label="Username"
+          error={signup.errors.username}
+        >
           <input
             class="field"
             autocomplete="username"
             placeholder="Choose a username"
-            data-bind={signupState.refs.username}
+            data-bind={signup.refs.username}
           />
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.errors.username}
-          ></small>
-        </label>
-        <label class="flex flex-col gap-1.5 section-label">
-          Password
+        </Field>
+        <Field
+          label="Password"
+          error={signup.errors.password}
+        >
           <input
             class="field"
             type="password"
             autocomplete="new-password"
             placeholder="Create a password"
-            data-bind={signupState.refs.password}
+            data-bind={signup.refs.password}
           />
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.errors.password}
-          ></small>
-        </label>
+        </Field>
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={signupState.errors._form}
+          data-text={signup.errors._form}
         ></small>
         <button
           type="submit"
@@ -110,13 +104,12 @@ export const registerSignupPage = (app: App) => {
   })
 
   app.post("/signup", async (c) => {
-    const result = await read.validate(c.req.raw, signupState, signupSchema)
-    if (result.issues) return reply.signals(signupState.invalid(result.issues))
-    const input = result.value
-    const user = await createUser(input)
+    const result = await read.validate(c.req.raw, signup, signupSchema)
+    if (result.issues) return reply.signals(signup.invalid(result.issues))
+    const user = await createUser(result.value)
     if (user === null) {
       return reply.signals(
-        signupState.invalid([{ message: "That username is already taken", path: ["username"] }])
+        signup.invalid([{ message: "That username is already taken", path: ["username"] }])
       )
     }
 

@@ -30,9 +30,9 @@ pnpm --filter @datastar-kit/example-hono-linear-clone db:migrate
 This example is organized around pages, not frontend/backend layers:
 
 - `src/pages/login.tsx` and `src/pages/signup.tsx` keep each auth page's signals, schema, view, and routes together.
-- `src/pages/workspace.tsx` keeps the main workspace page, workspace signals, workspace queries, project creation, live board/sidebar patches, and modal UI together.
-- `src/pages/issue.tsx` keeps issue creation, issue detail loading, issue updates, comments, and issue-panel rendering together.
-- `src/shared/` contains small primitives and constants that are reused by multiple pages.
+- `src/pages/workspace.tsx` keeps the main workspace page, project and issue creation, the new-issue dialog, and the live board/sidebar stream together.
+- `src/pages/issue.tsx` keeps issue detail loading, status and priority updates, comments, and the live issue stream together.
+- `src/app.tsx` holds what every page shares: the page head and the labeled `Field` with its error message.
 - `src/auth/`, `src/db/`, and `src/realtime/` contain infrastructure that is not owned by one page.
 
 The page files are intentionally a little longer. The goal is that a reader can open one file and follow the Datastar flow in order: render signals, read signals, validate input, mutate backend state, then patch signals or server-rendered HTML.

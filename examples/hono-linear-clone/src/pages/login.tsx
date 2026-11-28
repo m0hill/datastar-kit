@@ -1,6 +1,6 @@
 import { mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
-import { pageHead, type App } from "../app.js"
+import { Field, pageHead, type App } from "../app.js"
 import { createSession, getCurrentUser, sessionCookie } from "../auth/session.js"
 import { authenticate } from "../db/users.js"
 
@@ -9,7 +9,7 @@ const loginSchema = z.object({
   password: z.string().min(1, "Enter your password")
 })
 
-const loginState = state("login", {
+const login = state("login", {
   username: "",
   password: ""
 })
@@ -17,7 +17,7 @@ const loginState = state("login", {
 const LoginPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
-    data-signals={loginState}
+    data-signals={login}
   >
     <section class="w-full max-w-96 bg-surface border border-border p-6 flex flex-col gap-5 shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
       <div class="flex items-center gap-2 border-b border-border pb-4">
@@ -30,36 +30,32 @@ const LoginPage = () => (
         class="flex flex-col gap-4"
         data-on:submit={mod(post("/login"), { prevent: true })}
       >
-        <label class="flex flex-col gap-1.5 section-label">
-          Username
+        <Field
+          label="Username"
+          error={login.errors.username}
+        >
           <input
             class="field"
             autocomplete="username"
             placeholder="Enter username"
-            data-bind={loginState.refs.username}
+            data-bind={login.refs.username}
           />
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={loginState.errors.username}
-          ></small>
-        </label>
-        <label class="flex flex-col gap-1.5 section-label">
-          Password
+        </Field>
+        <Field
+          label="Password"
+          error={login.errors.password}
+        >
           <input
             class="field"
             type="password"
             autocomplete="current-password"
             placeholder="Enter password"
-            data-bind={loginState.refs.password}
+            data-bind={login.refs.password}
           />
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={loginState.errors.password}
-          ></small>
-        </label>
+        </Field>
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={loginState.errors._form}
+          data-text={login.errors._form}
         ></small>
         <button
           type="submit"
@@ -94,12 +90,11 @@ export const registerLoginPage = (app: App) => {
   })
 
   app.post("/login", async (c) => {
-    const result = await read.validate(c.req.raw, loginState, loginSchema)
-    if (result.issues) return reply.signals(loginState.invalid(result.issues))
-    const input = result.value
-    const user = await authenticate(input)
+    const result = await read.validate(c.req.raw, login, loginSchema)
+    if (result.issues) return reply.signals(login.invalid(result.issues))
+    const user = await authenticate(result.value)
     if (user === null) {
-      return reply.signals(loginState.invalid([{ message: "Username or password is incorrect" }]))
+      return reply.signals(login.invalid([{ message: "Username or password is incorrect" }]))
     }
 
     return reply.navigate(

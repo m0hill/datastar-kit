@@ -1,7 +1,7 @@
 import { getCookie } from "hono/cookie"
 import { client, event, get, mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
-import { pageHead, type App } from "../app.js"
+import { Field, pageHead, type App } from "../app.js"
 import { deleteSessionCookie, deleteSession } from "../auth/session.js"
 import { createIssue, readIssues, type Issue } from "../db/issue.js"
 import { createProject, readProjects, type Project } from "../db/workspace.js"
@@ -33,14 +33,15 @@ const issueSchema = z.object({
   priority: z.enum(issuePriorityValues)
 })
 
-const projectForm = state("projectForm", {
+const newProject = state("newProject", {
   name: "",
   key: "",
   description: ""
 })
 
-const issueDialog = state("issueDialog", {
-  open: false,
+// `_open` stays in the browser: the server opens the dialog but never reads whether it is open.
+const newIssue = state("newIssue", {
+  _open: false,
   projectId: "",
   title: "",
   description: "",
@@ -101,43 +102,37 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
           class="flex flex-col gap-3 px-2"
           data-on:submit={mod(post("/projects"), { prevent: true })}
         >
-          <label class="flex flex-col gap-1.5 section-label">
-            Name
+          <Field
+            label="Name"
+            error={newProject.errors.name}
+          >
             <input
               class="field"
               placeholder="Engineering"
-              data-bind={projectForm.refs.name}
+              data-bind={newProject.refs.name}
             />
-            <small
-              class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.errors.name}
-            ></small>
-          </label>
-          <label class="flex flex-col gap-1.5 section-label">
-            Key
+          </Field>
+          <Field
+            label="Key"
+            error={newProject.errors.key}
+          >
             <input
               class="field"
               placeholder="ENG"
               maxlength={8}
-              data-bind={projectForm.refs.key}
+              data-bind={newProject.refs.key}
             />
-            <small
-              class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.errors.key}
-            ></small>
-          </label>
-          <label class="flex flex-col gap-1.5 section-label">
-            Description
+          </Field>
+          <Field
+            label="Description"
+            error={newProject.errors.description}
+          >
             <textarea
               class="field"
               rows={2}
-              data-bind={projectForm.refs.description}
+              data-bind={newProject.refs.description}
             ></textarea>
-            <small
-              class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.errors.description}
-            ></small>
-          </label>
+          </Field>
           <button
             type="submit"
             class="btn-primary"
@@ -226,7 +221,7 @@ const AssigneeCell = ({ name }: { name: string | null }) => {
   )
 }
 
-export const Board = (props: { issues: Issue[] }) => (
+const Board = (props: { issues: Issue[] }) => (
   <section
     id="board"
     class="overflow-hidden rounded-lg border border-border bg-surface-card"
@@ -272,11 +267,11 @@ export const Board = (props: { issues: Issue[] }) => (
   </section>
 )
 
-export const IssueProjectSelect = (props: { projects: Project[] }) => (
+const IssueProjectSelect = (props: { projects: Project[] }) => (
   <select
     id="issue-project-select"
     class="field"
-    data-bind={issueDialog.refs.projectId}
+    data-bind={newIssue.refs.projectId}
   >
     <option value="">Select project</option>
     {props.projects.map((project) => (
@@ -291,7 +286,6 @@ const IssueModalForm = (props: { projects: Project[] }) => (
   <form
     class="bg-surface border border-border w-full max-w-130 flex flex-col gap-4 p-5 shadow-[0_20px_40px_rgba(0,0,0,0.4)]"
     data-on:submit={mod(post("/issues"), { prevent: true })}
-    data-on:click={client([], ({ evt }) => evt.stopPropagation())}
   >
     <div class="flex items-center justify-between border-b border-border pb-3 -mx-5 px-5 -mt-1">
       <div class="flex items-center gap-2">
@@ -301,8 +295,8 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn h-8 w-8 p-0"
-        data-on:click={client([issueDialog], ({ $ }) => {
-          $.issueDialog.open = false
+        data-on:click={client([newIssue], ({ $ }) => {
+          $.newIssue._open = false
         })}
       >
         <svg
@@ -319,42 +313,40 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         </svg>
       </button>
     </div>
-    <label class="flex flex-col gap-1.5 section-label">
-      Title
+    <Field
+      label="Title"
+      error={newIssue.errors.title}
+    >
       <input
         class="field"
         autofocus
         placeholder="Fix keyboard focus after creating an issue"
-        data-bind={issueDialog.refs.title}
+        data-bind={newIssue.refs.title}
       />
-      <small
-        class="text-danger text-[13px] font-medium min-h-4"
-        data-text={issueDialog.errors.title}
-      ></small>
-    </label>
-    <label class="flex flex-col gap-1.5 section-label">
-      Description
+    </Field>
+    <Field
+      label="Description"
+      error={newIssue.errors.description}
+    >
       <textarea
         class="field"
         rows={3}
         placeholder="Add a description..."
-        data-bind={issueDialog.refs.description}
+        data-bind={newIssue.refs.description}
       ></textarea>
-    </label>
+    </Field>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-      <label class="flex flex-col gap-1.5 section-label">
-        Project
+      <Field
+        label="Project"
+        error={newIssue.errors.projectId}
+      >
         <IssueProjectSelect projects={props.projects} />
-        <small
-          class="text-danger text-[13px] font-medium min-h-4"
-          data-text={issueDialog.errors.projectId}
-        ></small>
-      </label>
+      </Field>
       <label class="flex flex-col gap-1.5 section-label">
         Status
         <select
           class="field"
-          data-bind={issueDialog.refs.status}
+          data-bind={newIssue.refs.status}
         >
           {issueStatuses.map((status) => (
             <option value={status.value}>{status.label}</option>
@@ -365,7 +357,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         Priority
         <select
           class="field"
-          data-bind={issueDialog.refs.priority}
+          data-bind={newIssue.refs.priority}
         >
           {issuePriorities.map((priority) => (
             <option value={priority.value}>{priority.label}</option>
@@ -377,8 +369,8 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn"
-        data-on:click={client([issueDialog], ({ $ }) => {
-          $.issueDialog.open = false
+        data-on:click={client([newIssue], ({ $ }) => {
+          $.newIssue._open = false
         })}
       >
         Cancel
@@ -397,18 +389,21 @@ const IssueModal = (props: { projects: Project[] }) => (
   <dialog
     id="issue-modal"
     class="bg-transparent p-0 m-0 max-w-none max-h-none w-full h-full border-0"
-    data-effect={client([issueDialog], ({ $, el }) => {
-      if ($.issueDialog.open && !el.open) el.showModal()
-      if (!$.issueDialog.open && el.open) el.close()
+    data-effect={client([newIssue], ({ $, el }) => {
+      if ($.newIssue._open && !el.open) el.showModal()
+      if (!$.newIssue._open && el.open) el.close()
     })}
-    data-on:click={client([issueDialog], ({ evt, el, $ }) => {
-      if (evt.target === el) $.issueDialog.open = false
-    })}
-    data-on:close={client([issueDialog], ({ $ }) => {
-      $.issueDialog.open = false
+    data-on:close={client([newIssue], ({ $ }) => {
+      $.newIssue._open = false
     })}
   >
-    <div class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4">
+    {/* The overlay fills the dialog, so a click outside the form lands on the overlay itself. */}
+    <div
+      class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4"
+      data-on:click={client([newIssue], ({ $, evt, el }) => {
+        if (evt.target === el) $.newIssue._open = false
+      })}
+    >
       <div id="modal-content">
         <IssueModalForm projects={props.projects} />
       </div>
@@ -419,7 +414,7 @@ const IssueModal = (props: { projects: Project[] }) => (
 const Page = (props: { user: User; projects: Project[]; issues: Issue[] }) => (
   <main
     class="h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-bg overflow-hidden"
-    data-signals={[projectForm, issueDialog]}
+    data-signals={[newProject, newIssue]}
     data-init={get("/workspace/live")}
   >
     <div class="hidden lg:flex">
@@ -491,30 +486,28 @@ export const registerWorkspacePage = (app: App) => {
     })
   })
 
-  app.get("/workspace/modal/issue", () => reply.signals(issueDialog.reset({ open: true })))
+  app.get("/workspace/modal/issue", () => reply.signals(newIssue.reset({ _open: true })))
 
   app.post("/projects", async (c) => {
-    const result = await read.validate(c.req.raw, projectForm, projectSchema)
-    if (result.issues) return reply.signals(projectForm.invalid(result.issues))
-    const input = result.value
-    const project = await createProject(c.get("user"), input)
+    const result = await read.validate(c.req.raw, newProject, projectSchema)
+    if (result.issues) return reply.signals(newProject.invalid(result.issues))
+    const project = await createProject(c.get("user"), result.value)
     if (project === null) {
       return reply.signals(
-        projectForm.invalid([{ message: "Project keys must be unique", path: ["key"] }])
+        newProject.invalid([{ message: "Project keys must be unique", path: ["key"] }])
       )
     }
 
     invalidations.publish()
-    return reply.signals(projectForm.reset())
+    return reply.signals(newProject.reset())
   })
 
   app.post("/issues", async (c) => {
-    const result = await read.validate(c.req.raw, issueDialog, issueSchema)
-    if (result.issues) return reply.signals(issueDialog.invalid(result.issues))
-    const input = result.value
-    const issue = await createIssue(c.get("user"), input)
+    const result = await read.validate(c.req.raw, newIssue, issueSchema)
+    if (result.issues) return reply.signals(newIssue.invalid(result.issues))
+    const issue = await createIssue(c.get("user"), result.value)
     invalidations.publish()
-    return reply.stream([event.signals(issueDialog.reset()), event.navigate(`/issues/${issue.id}`)])
+    return reply.stream([event.signals(newIssue.reset()), event.navigate(`/issues/${issue.id}`)])
   })
 
   app.post("/logout", async (c) => {
