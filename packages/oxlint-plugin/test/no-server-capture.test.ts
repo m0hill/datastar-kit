@@ -46,14 +46,16 @@ const lint = async (fixture: string): Promise<string[]> => {
 describe("datastar-kit/no-server-capture", () => {
   it("reports server variables, opaque functions, JSX, imports and the server's this", async () => {
     expect(await lint("captures.tsx")).toEqual([
-      "15: `max` is a server variable, and this function runs in the browser, where it does not exist",
-      "15: `props` is a server variable, and this function runs in the browser, where it does not exist",
-      "16: `Status` is a server variable, and this function runs in the browser, where it does not exist",
-      "16: `limits` is a server variable, and this function runs in the browser, where it does not exist",
-      "19: Pass an inline arrow function to client(...), so its source can be checked for server variables",
-      "22: JSX needs the server's JSX runtime, which the browser function does not have",
-      "25: A browser function cannot import modules",
-      "32: `this` here is the server's, and this function runs in the browser"
+      "16: `max` is a server variable, and this function runs in the browser, where it does not exist",
+      "16: `props` is a server variable, and this function runs in the browser, where it does not exist",
+      "17: `Status` is a server variable, and this function runs in the browser, where it does not exist",
+      "17: `limits` is a server variable, and this function runs in the browser, where it does not exist",
+      "20: Pass an inline arrow function to client(...), so its source can be checked for server variables",
+      "23: JSX needs the server's JSX runtime, which the browser function does not have",
+      "26: A browser function cannot import modules",
+      "33: `this` here is the server's, and this function runs in the browser",
+      "39: `max` is a server variable, and this function runs in the browser, where it does not exist",
+      "40: `max` is a server variable, and this function runs in the browser, where it does not exist"
     ])
   })
 

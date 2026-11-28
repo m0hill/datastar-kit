@@ -1,4 +1,5 @@
-import { client, state } from "datastar-kit"
+import { client, client as browser, state } from "datastar-kit"
+import * as ds from "datastar-kit"
 import { limits } from "./limits"
 
 enum Status {
@@ -32,3 +33,10 @@ export class Widget {
     return <p data-on:click={client([form], () => this.id)} />
   }
 }
+
+export const Renamed = () => (
+  <main>
+    <p data-on:click={browser([form], () => max)} />
+    <p data-on:click={ds.client([form], () => max)} />
+  </main>
+)

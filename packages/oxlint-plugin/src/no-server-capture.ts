@@ -34,6 +34,7 @@ export const noServerCaptureRule = defineRule({
   },
   createOnce(context) {
     const imported = new Set<string>()
+    const namespaces = new Set<string>()
     const bodies = new Set<unknown>()
 
     // The client(...) function a node sits in, if any.
@@ -60,14 +61,29 @@ export const noServerCaptureRule = defineRule({
       return false
     }
 
+    // `client(...)` under any local name, or `ns.client(...)` through a namespace import.
+    const isClientCall = (callee: Node): boolean => {
+      if (callee.type === "Identifier") return imported.has(callee.name)
+      return (
+        callee.type === "MemberExpression" &&
+        !callee.computed &&
+        callee.object.type === "Identifier" &&
+        namespaces.has(callee.object.name) &&
+        callee.property.type === "Identifier" &&
+        clientFunctions.has(callee.property.name)
+      )
+    }
+
     return {
       before() {
         imported.clear()
+        namespaces.clear()
         bodies.clear()
       },
       ImportDeclaration(node) {
         if (node.source.value !== "datastar-kit") return
         for (const specifier of node.specifiers) {
+          if (specifier.type === "ImportNamespaceSpecifier") namespaces.add(specifier.local.name)
           if (
             specifier.type === "ImportSpecifier" &&
             specifier.imported.type === "Identifier" &&
@@ -78,7 +94,7 @@ export const noServerCaptureRule = defineRule({
         }
       },
       CallExpression(node) {
-        if (node.callee.type !== "Identifier" || !imported.has(node.callee.name)) return
+        if (!isClientCall(node.callee)) return
         const fn = node.arguments[1]
         if (fn === undefined) return
         if (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") {
