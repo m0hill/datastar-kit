@@ -104,6 +104,14 @@ describe("state helpers", () => {
     })
   })
 
+  it("resets a state made with from(values) to those values", () => {
+    const profile = state("profile", { name: "" })
+
+    expect(profile.from({ name: "Ada" }).reset()).toEqual({
+      profile: { name: "Ada", _errors: { name: "", _form: "" } }
+    })
+  })
+
   it("replaces arrays in reset overrides instead of merging them", () => {
     const filters = state("filters", { tags: ["admin", "editor"], sort: { by: "name" } })
 

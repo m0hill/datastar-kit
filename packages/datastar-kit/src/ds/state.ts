@@ -104,8 +104,9 @@ export interface State<T extends SignalState, Name extends string = string> {
    */
   patch(values: StatePatch<T>): SignalState
   /**
-   * Returns the default state, under the state's name, optionally deep-merged with overrides. It
-   * also clears validation messages.
+   * Returns the state's starting values, under the state's name, optionally deep-merged with
+   * overrides. It also clears validation messages. A state made with `from(values)` starts from
+   * those values, so it resets to them.
    */
   reset(overrides?: StatePatch<T>): SignalState
   /**

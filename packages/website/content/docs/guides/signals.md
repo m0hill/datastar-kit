@@ -30,7 +30,7 @@ There are five things you do with a state, and one way to do each:
 | Change it        | `signup.patch({ ... })` or `signup.reset({ ... })`                                             |
 | Show what failed | `signup.errors.email`, filled by `signup.invalid(issues)`                                      |
 
-`patch(...)` and `reset(...)` return complete signal payloads, already under the state's name. You pass them the state's own fields, and they return `{ signup: { ... } }`, ready for `reply.signals(...)` or `event.signals(...)`.
+`patch(...)` and `reset(...)` return complete signal payloads, already under the state's name. You pass them the state's own fields, and they return `{ signup: { ... } }`, ready for `reply.signals(...)` or `event.signals(...)`. `reset()` returns the state's starting values: the defaults, or for `signup.from(values)`, those values.
 
 Put the state on the page and use its refs in Datastar attributes:
 
