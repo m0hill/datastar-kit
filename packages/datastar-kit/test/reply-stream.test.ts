@@ -3,6 +3,11 @@ import * as event from "../src/event.js"
 import { h } from "../src/element.js"
 import * as reply from "../src/reply.js"
 
+if (false) {
+  // @ts-expect-error A lone event string is not a stream of chunks; pass [event].
+  reply.stream(event.signals({ count: 1 }))
+}
+
 describe("reply SSE responses", () => {
   afterEach(() => {
     vi.useRealTimers()

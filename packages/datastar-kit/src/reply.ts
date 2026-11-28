@@ -56,9 +56,10 @@ export type NavigateOptions = event.NavigateOptions
 type SseChunkInput = string | Uint8Array
 
 /**
- * Input accepted by `reply.stream()` for Datastar SSE responses.
+ * Input accepted by `reply.stream()` for Datastar SSE responses: a list, generator, or other
+ * iterable of chunks. A lone string is not one; pass `[event]`.
  */
-export type SseStreamInput = Iterable<SseChunkInput> | AsyncIterable<SseChunkInput>
+export type SseStreamInput = (Iterable<SseChunkInput> | AsyncIterable<SseChunkInput>) & object
 
 /** Event source factory for `reply.stream()`. `signal` aborts when the client disconnects. */
 export type SseStreamSource = (signal: AbortSignal) => SseStreamInput

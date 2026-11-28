@@ -36,6 +36,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 ### Fixed
 
 - `popover={false}` leaves the attribute out, and `popover={true}` renders it bare. Before, they rendered `popover="false"` and `popover="true"`, which the browser reads as a popover.
+- `reply.stream(event.signals(...))`, which threw a `TypeError` at runtime, is now a type error: a lone string is not a stream. Pass `[event]`.
 
 ## 0.8.0 - 2026-11-21
 
