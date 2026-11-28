@@ -13,14 +13,11 @@ import { state } from "datastar-kit"
 
 const signup = state("signup", {
   name: "",
-  email: "",
-  errors: {
-    email: ""
-  }
+  email: ""
 })
 ```
 
-Every signal of a state lives under its name. This one owns `$signup.name`, `$signup.email`, and `$signup.errors.email`, and nothing else. Two states can both have an `email` field, and resetting one never touches the other.
+Every signal of a state lives under its name. This one owns `$signup.name` and `$signup.email`, plus one validation message per field under `$signup._errors`, and nothing else. Two states can both have an `email` field, and resetting one never touches the other.
 
 There are five things you do with a state, and one way to do each:
 
@@ -31,6 +28,7 @@ There are five things you do with a state, and one way to do each:
 | Point at a field | `signup.refs.email`                                                                            |
 | Read it          | `read.validate(request, signup, schema)`                                                       |
 | Change it        | `signup.patch({ ... })` or `signup.reset({ ... })`                                             |
+| Show what failed | `signup.errors.email`, filled by `signup.invalid(issues)`                                      |
 
 `patch(...)` and `reset(...)` return complete signal payloads, already under the state's name. You pass them the state's own fields, and they return `{ signup: { ... } }`, ready for `reply.signals(...)` or `event.signals(...)`.
 
@@ -60,7 +58,7 @@ const SignupForm = () => (
       />
     </label>
 
-    <small data-text={signup.refs.errors.email} />
+    <small data-text={signup.errors.email} />
   </form>
 )
 ```
@@ -92,13 +90,13 @@ Change a state's signals only through its helpers. A signal name written by hand
 Return signal patches for small browser-side state changes:
 
 ```ts
-return reply.signals(signup.patch({ errors: { email: "Enter a valid email" } }))
+return reply.signals(signup.patch({ email: user.email }))
 ```
 
-Use `null` to remove a signal through Datastar's patch semantics:
+Show validation messages with `invalid(...)`, which fills `signup.errors`:
 
 ```ts
-return reply.signals(signup.patch({ errors: { email: null } }))
+return reply.signals(signup.invalid([{ message: "Enter a valid email", path: ["email"] }]))
 ```
 
 Reset a form back to defaults:
@@ -109,75 +107,74 @@ return reply.signals(signup.reset())
 
 Signal patches are best for messages, validation, toggles, and UI flags. If visible HTML depends on backend state, render HTML and use `reply.patch(...)`.
 
-## Standalone signals
+## Page-wide flags
 
-Use `signal(...)` for one top-level signal that belongs to no state, such as a ref to an element or a flag shared by the whole page:
-
-```tsx
-import { signal } from "datastar-kit"
-
-const query = signal<string>("query")
-
-<input type="search" data-bind={query} />
-```
-
-Use `local(...)` for underscore-prefixed local/private signal refs:
+A flag shared by the whole page, such as whether a menu is open, is a state too. Start its name with an underscore and Datastar keeps it in the browser: it is never sent to the server.
 
 ```tsx
-import { local } from "datastar-kit"
+const ui = state("_ui", { menuOpen: false })
 
-const saving = local<boolean>("saving")
-
-<button data-attr:disabled={saving}>Save</button>
-```
-
-Standalone refs can initialize their own signal value:
-
-```tsx
-import { mod } from "datastar-kit"
-
-const savingSignal = <div data-signals:_saving={mod(false, { ifMissing: true })} />
+<main data-signals={ui}>…</main>
 ```
 
 Private names are a convention, not a security boundary. The browser still controls browser state.
 
-## Computed signals
+## Element refs
 
-`data-computed:<name>` defines a signal Datastar derives from other signals. Refer to it with `computed(...)`:
+`ref(name, tag)` declares a signal that holds an element. The tag types it, so `data-ref` fits only that element:
 
 ```tsx
-import { computed, js, state } from "datastar-kit"
+import { ref } from "datastar-kit"
 
-const cart = state("cart", { price: 10, qty: 2 })
-const total = computed<number>("total")
+const search = ref("searchInput", "input")
 
-<div data-computed:total={js`${cart.refs.price} * ${cart.refs.qty}`}>
-  <output data-text={total} />
-</div>
+<input type="search" data-ref={search} />
 ```
 
-A computed ref reads like any signal, but attributes that write to signals reject it. Datastar ignores writes to a computed signal, so `<input data-bind={total} />` would show what the user typed while `$total` kept its computed value. To let users edit the value, bind the signals it is computed from.
+A `client(...)` function that lists the ref gets the element as `$.searchInput`.
 
-## Expressions
+## Browser code
 
-For anything beyond a bare signal ref, use `js` so signal refs and JavaScript literals are serialized consistently:
+An attribute takes a state ref when it only reads or binds one signal. For anything more, write the browser code as a TypeScript function with `client(states, fn, args?)`:
 
 ```tsx
-import { js, signal } from "datastar-kit"
+import { client, state } from "datastar-kit"
 
-const count = signal<number>("count")
+const counter = state("counter", { count: 0 })
 
-<button data-attr:disabled={js`${count} >= ${10}`}>+</button>
+<button
+  data-attr:disabled={client([counter], ({ $ }) => $.counter.count >= 10)}
+  data-on:click={client([counter], ({ $ }) => {
+    $.counter.count += 1
+  })}
+>
+  +
+</button>
 ```
 
-For signal mutation in event handlers, write the assignment as an explicit expression:
+The attribute types the function. `data-on:<event>` gives `evt` that event, every attribute gives `el` the element it sits on, and `data-show`, `data-text`, `data-attr:*`, and `data-class:*` check what it returns. `$` holds the states (and refs) you list, writable.
+
+The function runs in the browser, so it cannot use variables from the server code around it. Pass server values in through `args`, which are sent as JSON:
 
 ```tsx
-import { js, signal } from "datastar-kit"
+<small
+  data-text={client([signup], ({ $ }, { max }) => `${$.signup.name.length} / ${max}`, { max: 40 })}
+/>
+```
 
-const open = signal<boolean>("open")
+Turn on `datastar-kit/no-server-capture` from `@datastar-kit/oxlint-plugin` to catch a server variable while you type.
 
-<button data-on:click={js`${open} = false`}>Close</button>
+A value derived from other signals, such as a cart total, is a `client` value function where you show it. It reruns when the signals it reads change:
+
+```tsx
+<output data-text={client([cart], ({ $ }) => $.cart.price * $.cart.qty)} />
+```
+
+For what typed values cannot express, such as an action from your own Datastar plugin, `unsafeExpression("...")` passes raw Datastar source. Nothing checks it, so keep it rare:
+
+```tsx
+import { unsafeExpression } from "datastar-kit"
+;<canvas data-init={unsafeExpression("@drawChart(el)")} />
 ```
 
 ## Read signal payloads
@@ -189,7 +186,7 @@ import { read } from "datastar-kit"
 
 const result = await read.validate(request, signup, SignupInput)
 if (result.issues) {
-  return reply.signals(signup.patch({ errors: { email: result.issues[0]?.message ?? "" } }))
+  return reply.signals(signup.invalid(result.issues))
 }
 
 result.value.email
@@ -203,24 +200,12 @@ Datastar Kit decodes the transport and verifies that the payload is a JSON objec
 
 ## Signal names
 
-Pass Datastar signal names or refs as attribute values, not raw HTML attribute suffixes:
+Attributes take refs, never signal names written as strings. A ref follows its state when the state is renamed, and TypeScript checks it:
 
 ```tsx
-<input data-bind="projectName" />
+<input data-bind={project.refs.name} />
 ```
 
-Datastar Kit renders case-preserving forms where needed because HTML attribute names are case-insensitive. Grouped initialization is usually simplest:
-
-```tsx
-<div data-signals={{ projectName: "", projectKey: "" }} />
-```
-
-If you write raw keyed Datastar attributes by hand, use Datastar's DOM-safe keyed spelling:
-
-```html
-<input data-bind:project-name />
-```
-
-Both bind the Datastar signal `$projectName`.
+Datastar Kit renders the case-preserving forms Datastar needs, because HTML attribute names are case-insensitive.
 
 Next: [Actions and responses](actions-and-responses.md).

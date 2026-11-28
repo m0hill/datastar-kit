@@ -75,14 +75,16 @@ Documentation pages live in `packages/website/content/docs/*.md` and are compile
 
 - `index.ts` — internal barrel re-exported by the root package.
 - `actions.ts` — Datastar action expressions (`get`, `post`, ...).
-- `expression.ts` — Datastar expression serialization (`js`, `regex`).
-- `signals.ts` — signal refs and name validation.
+- `expression.ts` — Datastar expression serialization, and `unsafeExpression`.
+- `client.ts` — `client(...)`: browser code written as TypeScript functions.
+- `signals.ts` — signal refs, `ref(...)`, and name validation.
 - `state.ts` — named, typed signal state for one piece of UI.
 - `attributes.ts`, `attribute-metadata.ts`, `attribute-types.ts`, `modifiers.ts`, `modifier-rendering.ts` — `data-*` attribute typing and modifier rendering.
 - `attribute-authoring.ts` — turns signal refs, `mod()` values, and expressions into rendered `data-*` attributes for the element core.
 
 ### Request boundary
 
+- `command.ts` — `command(...)`: a write declared once, bound in the view with `.at(...)` and answered with `.handle(...)`.
 - `read.ts` — decodes Datastar signal payloads from native `Request` values. Generic query params, form posts, multipart uploads, JSON APIs, auth, and request context stay in the consuming app.
 
 ### Other

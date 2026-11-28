@@ -48,7 +48,7 @@ View functions receive data and return HTML. Load data in handlers or route load
 custom elements or a tag chosen at runtime:
 
 ```ts
-import { h, js, mod, post, renderToString, state, type HtmlChild } from "datastar-kit"
+import { client, h, mod, post, renderToString, state, type HtmlChild } from "datastar-kit"
 
 const form = state("form", { email: "", count: 0 })
 
@@ -62,7 +62,7 @@ const SignupForm = () =>
       "data-on:submit": mod(post("/signup"), { prevent: true })
     },
     h(Field, { label: "Email" }, h.input({ type: "email", "data-bind": form.refs.email })),
-    h.output({ "data-text": js`${form.refs.count} * 2` }),
+    h.output({ "data-text": client([form], ({ $ }) => $.form.count * 2) }),
     h.button({ type: "submit" }, "Sign up")
   )
 
@@ -77,9 +77,8 @@ attributes with `...dataAttrs({ "data-testid": "row" })`.
 Positional children replace `props.children`. `Fragment` groups children without a wrapper:
 `h(Fragment, null, a, b)`, though an array of children works too.
 
-Prefer `h.div(...)` over `h("div", ...)` for known tags. Inside the generic `h("div", ...)` call
-TypeScript cannot infer what an untyped `js` expression returns, so attributes that check the
-result, such as `data-text` and `data-show`, need `js<number>` there. `h.div(...)` and JSX infer it.
+Prefer `h.div(...)` over `h("div", ...)` for known tags. `h.div(...)` and JSX type props from the
+tag, so a `client(...)` function gets the right `el` and `evt`.
 
 ## Datastar attributes
 
@@ -109,8 +108,10 @@ const LoginForm = () => (
 )
 ```
 
-String values stay raw, so ordinary HTML and hand-written Datastar expressions still render exactly
-as written. When a Datastar attribute needs modifiers, wrap the value with `mod(value, modifiers)`, such as
+Ordinary HTML attributes take strings and render them as written. Datastar's expression attributes
+do not take strings: Datastar would run a string as code nothing checks. Give them a state ref, a
+`client(...)` function, a command, or, for raw Datastar source, `unsafeExpression("...")`. When a
+Datastar attribute needs modifiers, wrap the value with `mod(value, modifiers)`, such as
 `data-on:input={mod(get("/search"), { debounce: "200ms" })}`.
 
 Some Datastar attributes are plain string attributes rather than expression-valued attributes.
@@ -135,7 +136,7 @@ const filters = (
 
 Intrinsic elements have typed common attributes. Your editor autocompletes HTML tag names,
 per-tag HTML attributes (`<input accept maxlength>`, `<form method enctype>`, ...), ARIA
-attributes, and every Datastar attribute. Known attribute values are checked too: `data-bind` expects a compatible signal ref or raw name,
+attributes, and every Datastar attribute. Known attribute values are checked too: `data-bind` expects a compatible signal ref,
 `data-show` expects an expression, `data-signals` expects a signal object, and
 `<button type="...">` only accepts real button types. Native binding follows Datastar's adapters:
 textareas write strings, file inputs write encoded file arrays, checkboxes write booleans or strings,
@@ -147,32 +148,32 @@ names are suggested while custom events such as `data-on:widget-loaded` still ty
 
 Datastar expression props are typed by what the browser will do with their result:
 
-- `data-on:*`, `data-effect`, `data-init`, and lifecycle handlers require an `Expr<void>` effect.
+- `data-on:*`, `data-effect`, `data-init`, and lifecycle handlers require an effect: a fetch
+  action, a command, or a `client(...)` function. A `client` function on `data-on:keydown` gets
+  `evt: KeyboardEvent`.
 - `data-text` accepts readable expressions, while `data-show` and `data-class:*` accept values that
   Datastar evaluates using JavaScript truthiness.
 - `data-style` accepts CSS-compatible values, and whole style expressions must produce a style map.
-- `data-signals` and computed maps require their corresponding structured shapes. Static signal
-  filters accept structured filter objects or raw strings, not reactive expressions.
+- `data-signals` takes a state or a list of states. Signal filters take states, state refs, or a
+  `RegExp`.
 
-Action helpers such as `get(...)` and `post(...)` already produce `Expr<void>`. A `js(...)` call used
-directly in JSX is contextually typed; when storing it in a variable, provide its result type, such
-as `js<void>("$count++")` or `js<string>("$label")`. Raw strings remain the explicit escape hatch for
-hand-written Datastar source. Primitive values such as `false` and `0` are not accepted at effect
-sites because they cannot perform an effect.
+A `client(...)` function takes its types from the attribute it is placed on, so a function written
+for `data-show` fails on `data-on:click`, and one that returns nothing fails on `data-text`.
+`unsafeExpression("...")` is the one escape hatch for hand-written Datastar source, and nothing
+checks it. Primitive values such as `false` and `0` are not accepted at effect sites because they
+cannot perform an effect.
 
 HTML attribute names work as written (`maxlength`, `readonly`, `class`, `for`). React-style names
 work too (`maxLength`, `readOnly`, `className`, `htmlFor`) and render as the HTML attribute; if you
 write both, the HTML name wins. Radios and single selects can bind a signal typed as a union of their
-values, such as `signal<"light" | "dark">("theme")`.
+values, such as a field declared with `state<{ theme: "light" | "dark" }, "prefs">("prefs", { theme: "light" })`.
 
 Known elements reject misspelled normal attributes, and unknown element names must use the HTML
 custom-element hyphen convention. An unregistered `<my-widget>` remains loosely typed, while a
 module augmentation can give custom attributes and elements exact props:
 
 ```tsx
-import { dataAttrs, js, signal, type Expr } from "datastar-kit"
-
-const statusWidget = signal<HTMLElement>("statusWidget")
+import { dataAttrs, ref, type Expr } from "datastar-kit"
 
 declare module "datastar-kit/jsx-runtime" {
   interface CustomJsxAttributes {
@@ -184,6 +185,14 @@ declare module "datastar-kit/jsx-runtime" {
     "status-widget": { mode: "compact" | "full" }
   }
 }
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "status-widget": HTMLElement
+  }
+}
+
+const statusWidget = ref("statusWidget", "status-widget")
 
 <div
   {...dataAttrs({ "data-id": 42, "data-state": "ready" })}
@@ -203,9 +212,10 @@ declare module "datastar-kit/jsx-runtime" {
 <my-widget anything="loose" />
 ```
 
-Register a custom element before using `data-ref`. TypeScript intentionally gives unregistered
-custom elements loose props, so it cannot verify that a reference signal accepts the element written
-by Datastar.
+`ref(name, tag)` takes tags from the DOM's `HTMLElementTagNameMap`. To ref a custom element, declare
+it there, as above, and register it in `CustomJsxElements` so its props are typed. TypeScript
+intentionally gives unregistered custom elements loose props, so it cannot verify that a ref accepts
+the element written by Datastar.
 
 Direct primitive dataset attributes such as `<li data-id={todo.id}>` remain valid. Use
 `dataAttrs(...)` when composing a dynamic primitive attribute bag; custom Datastar plugins that

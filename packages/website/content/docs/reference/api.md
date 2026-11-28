@@ -21,7 +21,7 @@ TSX consumers should also set:
 
 ## Datastar authoring helpers
 
-The root package exports helpers for action expressions, signal refs, typed signal state, and expression serialization. Write Datastar attributes directly in TSX with native `data-*` names.
+The root package exports typed signal state, browser functions, commands, and fetch actions. Write Datastar attributes directly in TSX with native `data-*` names. Expression attributes take typed values, never strings.
 
 ### State and signals
 
@@ -29,10 +29,18 @@ The root package exports helpers for action expressions, signal refs, typed sign
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `state(name, defaults)`          | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
 | `state.errors.<field>`           | Ref to the validation message for each field the browser sends, plus `state.errors._form` for messages about the whole state. Every state holds them; `data-signals={state}` starts them empty.                                    |
+| `ref(name, tag)`                 | Create a signal that holds an element. `data-ref={ref}` fits only that tag, and a `client(...)` function that lists the ref gets the element as `$.<name>`.                                                                        |
 | `state.invalid(issues, values?)` | Signal patch that shows Standard Schema issues in `state.errors` (first message per top-level field, issues with no path on `_form`) and clears every other message. `[]` clears all; `values` patches fields too.                 |
-| `signal(name)`                   | Create a standalone typed signal ref.                                                                                                                                                                                              |
-| `local(name)`                    | Create an underscore-prefixed local/private signal ref.                                                                                                                                                                            |
-| `computed(name)`                 | Create a read-only ref to a signal defined with `data-computed`.                                                                                                                                                                   |
+
+### Browser functions and commands
+
+| API                               | Use                                                                                                                                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client(states, fn, args?)`       | Browser code as a TypeScript function. The attribute types `evt`, `el`, and the result; `$` holds the listed states and refs, writable. Server values go in `args` as JSON.                  |
+| `command(method, path, options?)` | Declare a write once. `.at(params)` binds it for an attribute or `send(...)`, sending only its state; `.handle(request, fn)` reads params, validates, and replies with `state.invalid(...)`. |
+| `unsafeExpression(code)`          | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                                     |
+| `ClientFunctionError`             | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                                            |
+| `CommandRequestError`             | Thrown when a command handles a request of another method or path.                                                                                                                           |
 
 ### Actions
 
@@ -44,10 +52,6 @@ The root package exports helpers for action expressions, signal refs, typed sign
 | `patch(url, options?)`     | Build `@patch(...)`.                                              |
 | `query(url, options?)`     | Build `@query(...)`. Requires Datastar 1.0.4+.                    |
 | `del(url, options?)`       | Build `@delete(...)`.                                             |
-| `peek(callable)`           | Build `@peek(...)`.                                               |
-| `setAll(value, filter?)`   | Build `@setAll(...)`.                                             |
-| `toggleAll(filter?)`       | Build `@toggleAll(...)`.                                          |
-| `queryUrl(path, params)`   | Build a reactive URL expression with encoded query params.        |
 | `action(name, ...args)`    | Call an app-defined or Datastar built-in browser action.          |
 | `preserve(name, ...names)` | Build a `data-preserve-attr` space-separated attribute-name list. |
 
@@ -83,18 +87,12 @@ Use helpers for Datastar attributes that are defined as space-separated strings.
 
 ### Expressions
 
-| API                    | Use                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------- |
-| `js`                   | Tagged template for Datastar expressions with safe serialization of refs and literals. |
-| `regex(...)`           | Build a regular expression expression value.                                           |
-| `RegexExpressionError` | Thrown when regex pattern or flags cannot create a `RegExp`.                           |
-
 JSX attributes use semantic expression types rather than one universal expression union. Effect
 sites require `DatastarEffectExpression`; text sites use `DatastarTextExpression`; truthy sites use
 `DatastarTruthyExpression`; and dynamic attributes and styles use `DatastarAttributeExpression`
-and `DatastarStyleExpression`. Static signal filters accept structured filter objects or raw strings,
-not reactive expressions. Raw strings remain an escape hatch, and extracted `js(...)` expressions
-can declare their result with `js<T>(...)`.
+and `DatastarStyleExpression`. A `client(...)` function is typed by the site it is placed on. Signal
+filters take states, state refs, or a `RegExp`. `unsafeExpression("...")` is the only way to pass
+raw Datastar source.
 
 ## `read`
 
