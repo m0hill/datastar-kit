@@ -29,5 +29,6 @@ export const Page = (props: { id: number }) => (
         return [1].map(() => this)
       })}
     />
+    <p data-on:click={browser(({ get }, { url }) => get(url), { url: `/issues/${props.id}` })} />
   </main>
 )

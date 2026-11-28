@@ -53,7 +53,7 @@ export const placed = (
       })}
     />
     <svg>
-      <circle data-on:click={client([], ({ el }) => probe(el).exact<SVGCircleElement>())} />
+      <circle data-on:click={client(({ el }) => probe(el).exact<SVGCircleElement>())} />
     </svg>
   </main>
 )
@@ -88,11 +88,7 @@ export const misplaced = (
     {/* @ts-expect-error a dialog function on a div */}
     <div data-effect={needsDialog} />
     {/* @ts-expect-error data-text needs a value, and this returns nothing */}
-    <ul
-      data-text={client([menu], ({ $ }) => {
-        $.menu.open = true
-      })}
-    />
+    <ul data-text={menu.refs.open.set(true)} />
     {/* @ts-expect-error a state the function did not list */}
     <ul data-show={client([menu], ({ $ }) => $.form.title)} />
   </main>
@@ -175,27 +171,37 @@ export const customEvents = (
 export const modified = (
   <form
     data-on-intersect={mod(
-      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      client(({ el }) => probe(el).exact<HTMLFormElement>()),
       { once: true }
     )}
     data-on-signal-patch={mod(
-      client([], ({ evt, el }) => {
+      client(({ evt, el }) => {
         probe(evt).exact<DatastarSignalPatch>()
         probe(el).exact<HTMLFormElement>()
       }),
       { debounce: "1s" }
     )}
     data-init={mod(
-      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      client(({ el }) => probe(el).exact<HTMLFormElement>()),
       { delay: "1s" }
     )}
     data-on-interval={mod(
-      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      client(({ el }) => probe(el).exact<HTMLFormElement>()),
       { duration: "1s" }
     )}
     data-class:busy={mod(
-      client([], ({ el }) => el.checkValidity()),
+      client(({ el }) => el.checkValidity()),
       { case: "kebab" }
     )}
   />
+)
+
+// set and toggle are actions: they fit an event, not a value attribute.
+export const writes = (
+  <main>
+    <button data-on:click={menu.refs.open.toggle()} />
+    <button data-on:click={form.refs.title.set("")} />
+    {/* @ts-expect-error data-show needs a value, and an assignment has none */}
+    <div data-show={menu.refs.open.toggle()} />
+  </main>
 )

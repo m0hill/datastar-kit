@@ -17,9 +17,7 @@ export const attributeClean = (
     />
     <input
       data-attr:title={visible}
-      data-on:click={client([panel], ({ $ }) => {
-        $.panel.visible = true
-      })}
+      data-on:click={panel.refs.visible.set(true)}
     />
     <my-widget
       data-class:open={visible}

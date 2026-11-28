@@ -3,7 +3,7 @@ import { client } from "../src/index.js"
 import { h } from "../src/element.js"
 
 export const viaTagFunction = h.input({
-  "data-on:keydown": client([], ({ el, evt }) => {
+  "data-on:keydown": client(({ el, evt }) => {
     const input: HTMLInputElement = el
     const key: string = evt.key
     void input

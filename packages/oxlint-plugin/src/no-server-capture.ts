@@ -3,6 +3,8 @@ import { defineRule, type ESTree } from "@oxlint/plugins"
 type Node = ESTree.Node
 
 const clientFunctions = new Set(["client"])
+const isFunctionNode = (node: Node): boolean =>
+  node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression"
 const typePosition = /^TS(?:TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments)$/
 
 /**
@@ -22,7 +24,7 @@ export const noServerCaptureRule = defineRule({
     },
     messages: {
       capture:
-        "`{{name}}` is a server variable, and this function runs in the browser, where it does not exist. Pass it in the args object: client(states, ({ ... }, { {{name}} }) => ..., { {{name}} }).",
+        "`{{name}}` is a server variable, and this function runs in the browser, where it does not exist. Pass it in the args object: client(({ ... }, { {{name}} }) => ..., { {{name}} }).",
       notInline:
         "Pass an inline arrow function to client(...), so its source can be checked for server variables.",
       serverThis:
@@ -95,9 +97,14 @@ export const noServerCaptureRule = defineRule({
       },
       CallExpression(node) {
         if (!isClientCall(node.callee)) return
-        const fn = node.arguments[1]
+        // client(fn, args?) or client(states, fn, args?).
+        const [first, second] = node.arguments
+        const fn =
+          first?.type === "ArrayExpression" || (second !== undefined && isFunctionNode(second))
+            ? second
+            : first
         if (fn === undefined) return
-        if (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") {
+        if (!isFunctionNode(fn)) {
           context.report({ node: fn, messageId: "notInline" })
           return
         }

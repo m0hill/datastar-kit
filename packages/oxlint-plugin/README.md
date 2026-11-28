@@ -26,7 +26,7 @@ client(
 
 The rule also reports:
 
-- a function passed by name, such as `client([form], onKey)`, since its source cannot be checked where it is used;
+- a function passed by name, such as `client(onKey)`, since its source cannot be checked where it is used;
 - `this` inside an arrow function, which is the server's `this`;
 - JSX, which needs the server's JSX runtime;
 - `import()`.

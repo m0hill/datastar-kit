@@ -71,7 +71,7 @@ const cspPage: Route = async (request) => {
       h.button({
         id: "client",
         type: "button",
-        "data-on:click": client([], ({ el }) => {
+        "data-on:click": client(({ el }) => {
           el.setAttribute("data-clicked", "yes")
         })
       })

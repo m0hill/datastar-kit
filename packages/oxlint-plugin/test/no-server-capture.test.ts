@@ -19,7 +19,9 @@ describe("datastar-kit/no-server-capture", () => {
       "26: A browser function cannot import modules",
       "33: `this` here is the server's, and this function runs in the browser",
       "39: `max` is a server variable, and this function runs in the browser, where it does not exist",
-      "40: `max` is a server variable, and this function runs in the browser, where it does not exist"
+      "40: `max` is a server variable, and this function runs in the browser, where it does not exist",
+      "41: `max` is a server variable, and this function runs in the browser, where it does not exist",
+      "42: Pass an inline arrow function to client(...), so its source can be checked for server variables"
     ])
   })
 

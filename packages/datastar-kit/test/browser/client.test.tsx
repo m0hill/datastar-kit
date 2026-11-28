@@ -78,11 +78,11 @@ describe("client(...)", () => {
       <main>
         <span
           id="args"
-          data-text={client([], (_, { value }) => value, { value: tricky })}
+          data-text={client((_, { value }) => value, { value: tricky })}
         />
         <span
           id="literal"
-          data-text={client([], () => 'a;b $count @post("/x") </script> "q" \\')}
+          data-text={client(() => 'a;b $count @post("/x") </script> "q" \\')}
         />
       </main>
     )
@@ -96,7 +96,7 @@ describe("client(...)", () => {
       <button
         id="headers"
         type="button"
-        data-on:click={client([], ({ post }) => {
+        data-on:click={client(({ post }) => {
           void post("/fixtures/inspect", { headers: { "x-test": "sent" } })
         })}
       />
@@ -111,7 +111,7 @@ describe("client(...)", () => {
       <button
         id="del"
         type="button"
-        data-on:click={client([], ({ del }) => {
+        data-on:click={client(({ del }) => {
           void del("/fixtures/echo")
         })}
       />,
@@ -127,7 +127,7 @@ describe("client(...)", () => {
       <button
         id="query"
         type="button"
-        data-on:click={client([], ({ query }) => {
+        data-on:click={client(({ query }) => {
           void query("/fixtures/echo")
         })}
       />,
@@ -136,6 +136,30 @@ describe("client(...)", () => {
 
     query("#query").click()
     await expect.poll(() => signalValue("echo.query")).toBe(7)
+  })
+
+  it("sets and toggles a signal without a function", async () => {
+    await mount(
+      <main data-signals={[menu, form]}>
+        <button
+          id="toggle"
+          type="button"
+          data-on:click={menu.refs.open.toggle()}
+        />
+        <button
+          id="set"
+          type="button"
+          data-on:click={form.refs.title.set("Renamed")}
+        />
+      </main>
+    )
+
+    query("#toggle").click()
+    await expect.poll(() => signalValue("menu.open")).toBe(true)
+    query("#toggle").click()
+    await expect.poll(() => signalValue("menu.open")).toBe(false)
+    query("#set").click()
+    await expect.poll(() => signalValue("form.title")).toBe("Renamed")
   })
 
   it("runs a function a bundler wrapped in __name to keep its name", async () => {
@@ -147,7 +171,7 @@ describe("client(...)", () => {
     await mount(
       <span
         id="named"
-        data-init={client([], named)}
+        data-init={client(named)}
       />
     )
 

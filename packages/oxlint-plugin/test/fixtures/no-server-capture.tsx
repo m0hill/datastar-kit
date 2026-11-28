@@ -38,5 +38,7 @@ export const Renamed = () => (
   <main>
     <p data-on:click={browser([form], () => max)} />
     <p data-on:click={ds.client([form], () => max)} />
+    <p data-on:click={client(() => max)} />
+    <p data-on:click={client(named, { id: 1 })} />
   </main>
 )

@@ -14,6 +14,7 @@
  * needs `'unsafe-eval'` in its Content-Security-Policy `script-src`, even in Datastar's CSP mode.
  */
 import type { SignalState, SignalValue } from "../types.js"
+import { isFunction } from "../values.js"
 import { ExprBase, type Expr } from "./expression.js"
 import type { AnyState, ErrorsKey, IsBrowserOnly, State, StateErrorRefs } from "./state.js"
 
@@ -226,20 +227,32 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  *   }, { id: issue.id })}
  * />
  * <ul data-show={client([menu], ({ $ }) => $.menu.open)} />
+ * <input data-init={client(({ el }) => el.focus())} />
  * ```
  *
+ * To only set or flip one signal, use the ref's `set(value)` or `toggle()` instead.
+ *
  * @param states The states whose signals the function reads or writes, and the refs whose elements
- *   it uses, each as `$.<name>`.
+ *   it uses, each as `$.<name>`. Leave it out when the function uses no signals.
  * @param fn An arrow function or function expression. It runs in the browser, so it may only use
  *   its parameters and browser globals.
  * @param args Server values for the function, serialized as JSON.
  * @throws {@link ClientFunctionError} When `fn` is not a function expression, or a bundler added
  *   helper code to it that the browser does not have.
  */
-export const client = <
+// A function written inline gets its event type from the attribute. One stored in a variable has
+// no attribute yet, so its event is unknown, which lets it go on any attribute.
+export function client<
+  E = unknown,
+  El extends Element = Element,
+  R = unknown,
+  Args extends ClientArgs = Record<never, never>
+>(
+  fn: (context: ClientContext<Record<never, never>, E, El>, args: Args) => R,
+  ...args: keyof Args extends never ? [args?: Args] : [args: Args]
+): ClientFn<E, El, R>
+export function client<
   const States extends ReadonlyArray<ClientSignals>,
-  // A function written inline gets its event type from the attribute. One stored in a variable
-  // has no attribute yet, so its event is unknown, which lets it go on any attribute.
   E = unknown,
   El extends Element = Element,
   R = unknown,
@@ -248,9 +261,26 @@ export const client = <
   states: States,
   fn: (context: ClientContext<SignalsOf<States>, E, El>, args: Args) => R,
   ...args: keyof Args extends never ? [args?: Args] : [args: Args]
-): ClientFn<E, El, R> => {
-  return new ClientExpr<E, El, R>(
-    call(sourceOf(fn), args[0]),
+): ClientFn<E, El, R>
+export function client(
+  first: ReadonlyArray<ClientSignals> | AnyFunction,
+  second?: AnyFunction | ClientArgs,
+  third?: ClientArgs
+): AnyClientFn {
+  if (isFunction(first)) return clientExpr([], first, isFunction(second) ? undefined : second)
+  if (!isFunction(second))
+    throw new ClientFunctionError("Pass the browser function after the states.")
+  return clientExpr(first, second, third)
+}
+
+type AnyFunction = (...params: never[]) => unknown
+
+const clientExpr = (
+  states: ReadonlyArray<ClientSignals>,
+  fn: AnyFunction,
+  args: ClientArgs | undefined
+): AnyClientFn =>
+  new ClientExpr(
+    call(sourceOf(fn), args),
     states.map((item) => item.name)
   )
-}
