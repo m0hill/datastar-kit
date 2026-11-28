@@ -6,7 +6,9 @@ import { z } from "zod"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const projectForm = state("projectForm", { title: "" })
+const newProject = state("newProject", { title: "" })
+
+const NewProject = z.object({ title: z.string().trim() })
 
 interface Project {
   id: number
@@ -43,10 +45,7 @@ const projects: Project[] = [
 ]
 
 const DashboardLayout = (props: { title: string; toolbar?: HtmlChild; children?: HtmlChild }) => (
-  <div
-    class="shell"
-    data-signals={projectForm}
-  >
+  <div class="shell">
     <aside class="sidebar">
       <strong>Datastar Kit</strong>
       <nav>
@@ -118,11 +117,12 @@ export const app = new Elysia()
         toolbar={
           <form
             class="toolbar"
+            data-signals={newProject}
             data-on:submit={mod(post("/projects"), { prevent: true })}
           >
             <input
               placeholder="New project title"
-              data-bind={projectForm.refs.title}
+              data-bind={newProject.refs.title}
             />
             <button>Add project</button>
           </form>
@@ -168,15 +168,14 @@ export const app = new Elysia()
     )
   })
   .post("/projects", async ({ request }) => {
-    const parsed = await read.validate(request, projectForm, z.object({ title: z.string() }))
-    if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-    const signals = parsed.value
-    const projectTitle = signals.title.trim()
+    const result = await read.validate(request, newProject, NewProject)
+    if (result.issues) return new Response("Invalid signals", { status: 400 })
+    const { title } = result.value
 
-    if (projectTitle.length > 0) {
+    if (title.length > 0) {
       projects.unshift({
         id: nextProjectId,
-        title: projectTitle,
+        title,
         owner: "You",
         status: "New",
         summary: "New project created from the dashboard."
@@ -186,7 +185,7 @@ export const app = new Elysia()
 
     return reply.stream([
       event.patch(<ProjectList projects={projects} />),
-      event.signals(projectForm.reset())
+      event.signals(newProject.reset())
     ])
   })
 

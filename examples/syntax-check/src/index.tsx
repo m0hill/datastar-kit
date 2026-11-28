@@ -1,36 +1,15 @@
 import { client, get, mod, post, preserve, ref, renderToString, state } from "datastar-kit"
 
-const form = state("form", {
-  email: "",
-  search: "",
-  accepted: false,
-  message: "",
-  counter: 0,
-  errors: {
-    email: "",
-    search: ""
-  },
-  items: [
-    { id: "alpha", label: "Alpha" },
-    { id: "beta", label: "Beta" }
-  ],
-  selections: [false, false]
-})
-
-const ui = state("_ui", { saving: false, widgetReady: false })
-const panel = ref("panel", "form")
+const signup = state("signup", { email: "", accepted: false })
+const search = state("search", { query: "" })
+const ui = state("_ui", { saving: false, widgetReady: false, ticks: 0 })
+const signupForm = ref("signupForm", "form")
 
 const DebugPanel = () => (
   <aside
     data-json-signals={mod(
       {
-        include: [
-          form.refs.email,
-          form.refs.search,
-          form.refs.counter,
-          form.refs.errors.email,
-          form.refs.errors.search
-        ]
+        include: [signup.refs.email, signup.errors.email, search.refs.query, ui.refs.ticks]
       },
       {
         terse: true
@@ -42,25 +21,25 @@ const DebugPanel = () => (
 export const DatastarSyntaxCheck = () => (
   <main
     id="syntax-check"
-    data-signals={[form, ui]}
+    data-signals={[signup, search, ui]}
     data-on-signal-patch={mod(
       client([], ({ evt }) => console.log("patch", evt)),
       { debounce: "250ms" }
     )}
     data-on-signal-patch-filter={{
-      include: [form.refs.email, form.refs.search, form.refs.counter]
+      include: [signup, search.refs.query]
     }}
   >
     <form
       id="signup-form"
       class="stack"
       data-indicator={ui.refs.saving}
-      data-ref={panel}
+      data-ref={signupForm}
       data-attr={{
         "aria-busy": ui.refs.saving
       }}
       data-attr:data-state={client([ui], ({ $ }) => ($._ui.saving ? "saving" : "idle"))}
-      data-class={{ loading: ui.refs.saving, "has-errors": form.refs.errors.email }}
+      data-class={{ loading: ui.refs.saving, "has-errors": signup.errors.email }}
       data-style:opacity={client([ui], ({ $ }) => ($._ui.saving ? 0.6 : 1))}
       data-style:pointer-events={client([ui], ({ $ }) => ($._ui.saving ? "none" : "auto"))}
       data-on:submit={mod(post("/signup"), { prevent: true })}
@@ -71,15 +50,15 @@ export const DatastarSyntaxCheck = () => (
         name="email"
         type="email"
         autocomplete="email"
-        data-bind={form.refs.email}
-        data-attr:aria-invalid={client([form], ({ $ }) => Boolean($.form.errors.email))}
+        data-bind={signup.refs.email}
+        data-attr:aria-invalid={client([signup], ({ $ }) => Boolean($.signup._errors.email))}
         data-on:input={mod(get("/validate/email", { contentType: "form" }), {
           debounce: { duration: "300ms", leading: true }
         })}
       />
       <small
-        data-show={form.refs.errors.email}
-        data-text={form.refs.errors.email}
+        data-show={signup.errors.email}
+        data-text={signup.errors.email}
       ></small>
 
       <label for="search">Search</label>
@@ -87,14 +66,14 @@ export const DatastarSyntaxCheck = () => (
         id="search"
         name="search"
         type="search"
-        data-bind={form.refs.search}
+        data-bind={search.refs.query}
         data-on:input={mod(get("/search"), { throttle: "500ms" })}
       />
 
       <label>
         <input
           type="checkbox"
-          data-bind={mod(form.refs.accepted, { prop: "checked", event: ["input", "change"] })}
+          data-bind={mod(signup.refs.accepted, { prop: "checked", event: ["input", "change"] })}
         />
         Accept terms
       </label>
@@ -102,8 +81,8 @@ export const DatastarSyntaxCheck = () => (
       <button
         type="submit"
         data-attr:disabled={client(
-          [form, ui],
-          ({ $ }) => $._ui.saving || !$._ui.widgetReady || !$.form.email.includes("@")
+          [signup, ui],
+          ({ $ }) => $._ui.saving || !$._ui.widgetReady || !$.signup.email.includes("@")
         )}
         data-on:click={mod(
           client([], () => console.log("submit clicked")),
@@ -122,8 +101,8 @@ export const DatastarSyntaxCheck = () => (
       id="live-search"
       data-on-intersect={mod(get("/search/visible"), { once: true, half: true })}
       data-on-interval={mod(
-        client([form], ({ $ }) => {
-          $.form.counter += 1
+        client([ui], ({ $ }) => {
+          $._ui.ticks += 1
         }),
         {
           duration: "1s",
@@ -132,7 +111,7 @@ export const DatastarSyntaxCheck = () => (
         }
       )}
     >
-      <output data-text={client([form], ({ $ }) => `Search: ${$.form.search}`)}></output>
+      <output data-text={client([search], ({ $ }) => `Search: ${$.search.query}`)}></output>
     </section>
 
     <my-widget
@@ -142,7 +121,7 @@ export const DatastarSyntaxCheck = () => (
         }),
         { case: "camel" }
       )}
-      data-attr:user-email={form.refs.email}
+      data-attr:user-email={signup.refs.email}
     ></my-widget>
 
     <div data-ignore={mod({ self: true })}>

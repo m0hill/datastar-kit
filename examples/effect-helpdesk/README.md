@@ -13,7 +13,7 @@ Views and state are plain datastar-kit. Effect owns the rest: routing, the ticke
 
 What to look at:
 
-- **The dialog closes itself.** `ticketDialog` holds `open`, the fields, and the error messages. A successful `POST /tickets` replies with `ticketDialog.reset()`, which empties the form and closes the dialog in one patch.
+- **The dialog closes itself.** `ticketDialog` holds the fields, their error messages, and `_open`, which stays in the browser because the server never reads it. A successful `POST /tickets` replies with `ticketDialog.reset()`, which empties the form and closes the dialog in one patch.
 - **Validation is a typed error.** `read.decode(ticketDialog, NewTicket)` fails with `SchemaError`, and `Effect.catchTag` turns it into error messages under `ticketDialog._errors`.
 - **Routes catch only what the page shows.** A request the page cannot send, such as an unknown filter or status, fails with `SchemaError` or `SignalReadError`, and Effect answers `400` for both. Only the form's `SchemaError` is caught, because it becomes messages under the fields.
 - **The live view is a `Stream`, and the only thing that draws the list.** `Tickets.changes` emits the tickets as soon as the page connects and again after every change, and `reply.stream` sends each one as a patch. The page itself ships an empty list. The filter is the `board` state: choosing another one reopens the stream, and Datastar cancels the old request, which interrupts the old stream.

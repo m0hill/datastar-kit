@@ -10,13 +10,11 @@ export { LiveRoom } from "./realtime/hub.js"
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 const TODO_ROOM = "todos"
 
-const CreateTodoSignals = z.object({
+const NewTodo = z.object({
   title: z.string().trim().min(1, "Enter a todo title.")
 })
 
-const todoState = state("todo", {
-  title: ""
-})
+const newTodo = state("newTodo", { title: "" })
 
 const TodoForm = () => (
   <form
@@ -29,14 +27,14 @@ const TodoForm = () => (
         id="todo-title"
         type="text"
         placeholder="Ship the Datastar example"
-        data-bind={todoState.refs.title}
+        data-bind={newTodo.refs.title}
       />
       <button type="submit">Add</button>
     </div>
     <p
       class="error"
-      data-show={todoState.errors.title}
-      data-text={todoState.errors.title}
+      data-show={newTodo.errors.title}
+      data-text={newTodo.errors.title}
     ></p>
   </form>
 )
@@ -75,7 +73,7 @@ const TodoList = ({ todos }: { readonly todos: readonly Todo[] }) => (
 
 const TodosPage = ({ todos }: { readonly todos: readonly Todo[] }) => (
   <main
-    data-signals={todoState}
+    data-signals={newTodo}
     data-init={get("/live")}
   >
     <header>
@@ -142,43 +140,24 @@ app.get("/live", (c) =>
 )
 
 app.post("/todos", async (c) => {
-  const result = await read.validate(c.req.raw, todoState, CreateTodoSignals)
+  const result = await read.validate(c.req.raw, newTodo, NewTodo)
+  if (result.issues) return reply.signals(newTodo.invalid(result.issues))
 
-  if (result.issues) {
-    return reply.signals(todoState.invalid(result.issues))
-  }
-
-  const db = database(c.env.DB)
-  await createTodo(db, result.value.title)
-  const todos = await readTodos(db)
-
-  c.executionCtx.waitUntil(liveRoom(c.env).publish())
-
-  return reply.stream([event.signals(todoState.reset()), event.patch(<TodoList todos={todos} />)])
+  await createTodo(database(c.env.DB), result.value.title)
+  await liveRoom(c.env).publish()
+  return reply.signals(newTodo.reset())
 })
 
 app.patch("/todos/:id/toggle", async (c) => {
-  const db = database(c.env.DB)
-  const changed = await toggleTodo(db, c.req.param("id"))
-
-  if (!changed) return reply.done()
-
-  const todos = await readTodos(db)
-
-  c.executionCtx.waitUntil(liveRoom(c.env).publish())
-  return reply.patch(<TodoList todos={todos} />)
+  await toggleTodo(database(c.env.DB), c.req.param("id"))
+  await liveRoom(c.env).publish()
+  return reply.done()
 })
 
 app.delete("/todos/:id", async (c) => {
-  const db = database(c.env.DB)
-  const changed = await deleteTodo(db, c.req.param("id"))
-
-  if (!changed) return reply.done()
-
-  const todos = await readTodos(db)
-
-  c.executionCtx.waitUntil(liveRoom(c.env).publish())
-  return reply.patch(<TodoList todos={todos} />)
+  await deleteTodo(database(c.env.DB), c.req.param("id"))
+  await liveRoom(c.env).publish()
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

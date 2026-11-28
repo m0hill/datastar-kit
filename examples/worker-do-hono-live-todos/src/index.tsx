@@ -8,13 +8,11 @@ export { TodoRoom } from "./realtime/hub.js"
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 const TODO_ROOM = "todos"
 
-const CreateTodoSignals = z.object({
+const NewTodo = z.object({
   title: z.string().trim().min(1, "Enter a todo title.")
 })
 
-const todoState = state("todo", {
-  title: ""
-})
+const newTodo = state("newTodo", { title: "" })
 
 const TodoForm = () => (
   <form
@@ -27,14 +25,14 @@ const TodoForm = () => (
         id="todo-title"
         type="text"
         placeholder="Ship the Datastar example"
-        data-bind={todoState.refs.title}
+        data-bind={newTodo.refs.title}
       />
       <button type="submit">Add</button>
     </div>
     <p
       class="error"
-      data-show={todoState.errors.title}
-      data-text={todoState.errors.title}
+      data-show={newTodo.errors.title}
+      data-text={newTodo.errors.title}
     ></p>
   </form>
 )
@@ -73,7 +71,7 @@ const TodoList = ({ todos }: { readonly todos: readonly Todo[] }) => (
 
 const TodosPage = ({ todos }: { readonly todos: readonly Todo[] }) => (
   <main
-    data-signals={todoState}
+    data-signals={newTodo}
     data-init={get("/live")}
   >
     <header>
@@ -88,10 +86,7 @@ const TodosPage = ({ todos }: { readonly todos: readonly Todo[] }) => (
   </main>
 )
 
-function todoRoom(env: CloudflareBindings) {
-  const id = env.TODO_ROOMS.idFromName(TODO_ROOM)
-  return env.TODO_ROOMS.get(id)
-}
+const todoRoom = (env: CloudflareBindings) => env.TODO_ROOMS.getByName(TODO_ROOM)
 
 // Relays the room's changes until the browser disconnects. The room's first byte means "now
 // listening", so reply.live renders once more after it, and a write made while the stream was
@@ -144,38 +139,21 @@ app.get("/live", (c) =>
 )
 
 app.post("/todos", async (c) => {
-  const result = await read.validate(c.req.raw, todoState, CreateTodoSignals)
+  const result = await read.validate(c.req.raw, newTodo, NewTodo)
+  if (result.issues) return reply.signals(newTodo.invalid(result.issues))
 
-  if (result.issues) {
-    return reply.signals(todoState.invalid(result.issues))
-  }
-
-  const room = todoRoom(c.env)
-  const todos = await room.createTodo(result.value.title)
-
-  c.executionCtx.waitUntil(room.publish())
-
-  return reply.stream([event.signals(todoState.reset()), event.patch(<TodoList todos={todos} />)])
+  await todoRoom(c.env).createTodo(result.value.title)
+  return reply.signals(newTodo.reset())
 })
 
 app.patch("/todos/:id/toggle", async (c) => {
-  const room = todoRoom(c.env)
-  const { changed, todos } = await room.toggleTodo(c.req.param("id"))
-
-  if (!changed) return reply.done()
-
-  c.executionCtx.waitUntil(room.publish())
-  return reply.patch(<TodoList todos={todos} />)
+  await todoRoom(c.env).toggleTodo(c.req.param("id"))
+  return reply.done()
 })
 
 app.delete("/todos/:id", async (c) => {
-  const room = todoRoom(c.env)
-  const { changed, todos } = await room.deleteTodo(c.req.param("id"))
-
-  if (!changed) return reply.done()
-
-  c.executionCtx.waitUntil(room.publish())
-  return reply.patch(<TodoList todos={todos} />)
+  await todoRoom(c.env).deleteTodo(c.req.param("id"))
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

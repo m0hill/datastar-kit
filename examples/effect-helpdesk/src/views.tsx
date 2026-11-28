@@ -6,7 +6,7 @@ export const boardFilters = ["all", ...statuses] as const
 export const board = state("board", { status: "all" })
 
 export const ticketDialog = state("ticketDialog", {
-  open: false,
+  _open: false,
   subject: "",
   requester: "",
   priority: "normal"
@@ -97,11 +97,11 @@ export const TicketList = (props: {
 const NewTicketDialog = () => (
   <dialog
     data-effect={client([ticketDialog], ({ $, el }) => {
-      if ($.ticketDialog.open && !el.open) el.showModal()
-      if (!$.ticketDialog.open && el.open) el.close()
+      if ($.ticketDialog._open && !el.open) el.showModal()
+      if (!$.ticketDialog._open && el.open) el.close()
     })}
     data-on:close={client([ticketDialog], ({ $ }) => {
-      $.ticketDialog.open = false
+      $.ticketDialog._open = false
     })}
   >
     <form data-on:submit={mod(post("/tickets"), { prevent: true })}>
@@ -128,7 +128,7 @@ const NewTicketDialog = () => (
         <button
           type="button"
           data-on:click={client([ticketDialog], ({ $ }) => {
-            $.ticketDialog.open = false
+            $.ticketDialog._open = false
           })}
         >
           Cancel
@@ -164,7 +164,7 @@ export const HelpdeskPage = () => (
           type="button"
           class="primary"
           data-on:click={client([ticketDialog], ({ $ }) => {
-            $.ticketDialog.open = true
+            $.ticketDialog._open = true
           })}
         >
           New ticket

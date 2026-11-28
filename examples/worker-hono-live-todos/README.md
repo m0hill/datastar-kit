@@ -9,7 +9,7 @@ Use this mental model for production Cloudflare apps with Datastar Kit:
 - **D1 / your database** is the source of truth.
 - **The Worker** owns HTTP routes, auth, validation, database writes/reads, and rendering Datastar patches.
 - **A Durable Object room** tells open live streams that the todos changed. It sends no HTML.
-- **Datastar** applies the immediate action patch and live stream patches in the browser.
+- **Datastar** applies the live stream's patches in the browser.
 
 The Durable Object is intentionally not the database here. This example models the production shape where durable app state stays in a database and Durable Objects coordinate live streams.
 
@@ -26,8 +26,8 @@ env.LIVE_ROOMS.getByName(`user:${userId}:notifications`)
 This example has one shared room:
 
 ```ts
-const TODOS_ROOM = "todos"
-liveRoom(env, TODOS_ROOM)
+const TODO_ROOM = "todos"
+const liveRoom = (env: CloudflareBindings) => env.LIVE_ROOMS.getByName(TODO_ROOM)
 ```
 
 Choose room names by realtime/security boundaries: everyone listening to a room must be allowed to see the todos it announces changes to.
@@ -43,10 +43,10 @@ On page load:
 On mutation:
 
 1. The Worker validates Datastar signals and writes D1.
-2. The Worker reads the latest D1 snapshot.
-3. The Worker returns an immediate Datastar patch to the tab that made the request.
-4. The Worker also queues `room.publish()` with `ctx.waitUntil(...)`.
-5. The room tells every open `/live` stream, and each one reads D1 and sends its tab the latest list.
+2. The Worker calls `room.publish()`, and replies with no list: only `newTodo.reset()` to clear the form, or `204` for a toggle or delete.
+3. The room tells every open `/live` stream, including the one in the tab that made the change, and each one reads D1 and sends its tab the latest list.
+
+The live stream is the only thing that redraws the list after the first render, so every tab, the one that made the change included, shows the same result of the same code.
 
 ## Why the room sends changes, not HTML
 

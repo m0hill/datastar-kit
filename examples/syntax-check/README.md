@@ -1,17 +1,17 @@
 # Datastar syntax check
 
-This is a non-runnable syntax playground for reviewing the proposed explicit modifier wrapper API.
+A syntax playground with no server: one TSX file that uses many Datastar attributes, so their types and rendered output can be checked in one place.
 
-It intentionally uses many Datastar attributes in one TSX file so the syntax can be judged before migrating the real examples.
+It puts three states on one page, `signup`, `search`, and the browser-only `_ui`, and reads them through refs, `errors`, signal filters, and `client(...)` functions.
 
 ```tsx
 import { client, get, mod, post } from "datastar-kit"
 
 data-on:submit={mod(post("/signup"), { prevent: true })}
 data-on:input={mod(get("/search"), { debounce: "200ms" })}
-data-signals={form}
+data-signals={[signup, search, ui]}
 data-ignore={mod({ self: true })}
-data-text={client([form], ({ $ }) => `Search: ${$.form.search}`)}
+data-text={client([search], ({ $ }) => `Search: ${$.search.query}`)}
 ```
 
 Use one-argument `mod({ ... })` only for presence attributes with no explicit value, such as `data-ignore__self`. Use `mod(value, { ... })` for value-bearing attributes.

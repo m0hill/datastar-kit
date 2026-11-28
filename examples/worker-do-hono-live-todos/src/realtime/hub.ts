@@ -8,11 +8,6 @@ export interface Todo {
   updatedAt: number
 }
 
-interface TodoMutationResult {
-  changed: boolean
-  todos: Todo[]
-}
-
 interface TodoRow extends Record<string, SqlStorageValue> {
   id: string
   title: string
@@ -45,7 +40,7 @@ export class TodoRoom extends DurableObject<CloudflareBindings> {
     return this.#readTodos()
   }
 
-  createTodo(title: string): Todo[] {
+  createTodo(title: string): void {
     const now = Date.now()
 
     this.ctx.storage.sql.exec(
@@ -58,12 +53,11 @@ export class TodoRoom extends DurableObject<CloudflareBindings> {
       now,
       now
     )
-
-    return this.#readTodos()
+    this.#publish()
   }
 
-  toggleTodo(id: string): TodoMutationResult {
-    const result = this.ctx.storage.sql.exec(
+  toggleTodo(id: string): void {
+    this.ctx.storage.sql.exec(
       `
         UPDATE todos
         SET completed = CASE completed WHEN 0 THEN 1 ELSE 0 END,
@@ -73,20 +67,12 @@ export class TodoRoom extends DurableObject<CloudflareBindings> {
       Date.now(),
       id
     )
-
-    return {
-      changed: result.rowsWritten > 0,
-      todos: this.#readTodos()
-    }
+    this.#publish()
   }
 
-  deleteTodo(id: string): TodoMutationResult {
-    const result = this.ctx.storage.sql.exec("DELETE FROM todos WHERE id = ?", id)
-
-    return {
-      changed: result.rowsWritten > 0,
-      todos: this.#readTodos()
-    }
+  deleteTodo(id: string): void {
+    this.ctx.storage.sql.exec("DELETE FROM todos WHERE id = ?", id)
+    this.#publish()
   }
 
   /**
@@ -109,10 +95,9 @@ export class TodoRoom extends DurableObject<CloudflareBindings> {
     })
   }
 
-  /** Tells every open stream to render again, and returns how many streams it told. */
-  publish(): number {
+  /** Tells every open stream to render again. */
+  #publish(): void {
     for (const listener of this.#listeners) listener.enqueue(CHANGE)
-    return this.#listeners.size
   }
 
   #readTodos(): Todo[] {

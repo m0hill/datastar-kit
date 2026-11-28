@@ -30,9 +30,8 @@ export class LiveRoom extends DurableObject<CloudflareBindings> {
     })
   }
 
-  /** Tells every open stream to render again, and returns how many streams it told. */
-  publish(): number {
+  /** Tells every open stream to render again. */
+  publish(): void {
     for (const listener of this.#listeners) listener.enqueue(CHANGE)
-    return this.#listeners.size
   }
 }
