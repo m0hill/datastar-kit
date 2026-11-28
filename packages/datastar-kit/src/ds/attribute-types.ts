@@ -366,15 +366,24 @@ export interface DatastarAttributes<
     | undefined
   /** Runs an expression when the element intersects the viewport. @see https://data-star.dev/reference/attributes#data-on-intersect */
   "data-on-intersect"?:
-    | DatastarModifiable<DatastarEffectExpression, DatastarIntersectModifierKey>
+    | DatastarModifiable<
+        DatastarEffectExpression | ClientSite<undefined, RefElement, unknown>,
+        DatastarIntersectModifierKey
+      >
     | undefined
   /** Runs an expression on a timed interval. @see https://data-star.dev/reference/attributes#data-on-interval */
   "data-on-interval"?:
-    | DatastarModifiable<DatastarEffectExpression, DatastarIntervalModifierKey>
+    | DatastarModifiable<
+        DatastarEffectExpression | ClientSite<undefined, RefElement, unknown>,
+        DatastarIntervalModifierKey
+      >
     | undefined
   /** Runs an expression when signals are patched. @see https://data-star.dev/reference/attributes#data-on-signal-patch */
   "data-on-signal-patch"?:
-    | DatastarModifiable<DatastarEffectExpression, DatastarSignalPatchModifierKey>
+    | DatastarModifiable<
+        DatastarEffectExpression | ClientSite<undefined, RefElement, unknown>,
+        DatastarSignalPatchModifierKey
+      >
     | undefined
   /** Filters which signal patches trigger `data-on-signal-patch`. @see https://data-star.dev/reference/attributes#data-on-signal-patch-filter */
   "data-on-signal-patch-filter"?: DatastarSignalFilterInput | string | null | undefined

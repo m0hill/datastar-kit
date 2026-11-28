@@ -13,7 +13,7 @@
 import type { CommandTarget } from "../command.js"
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase, type Expr } from "./expression.js"
-import type { AnyState, State } from "./state.js"
+import type { AnyState, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
   ? Writable<Item>[]
@@ -34,8 +34,8 @@ export type ClientSignals = AnyState | ElementRef
 type ElementRef = Expr<Element> & { readonly name: string }
 
 /**
- * The `$` a function sees: each listed state's fields under the state's name, writable, and each
- * listed ref's element under its name.
+ * The `$` a function sees: each listed state's fields under the state's name, writable, with its
+ * validation messages under `_errors`, and each listed ref's element under its name.
  */
 export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[number]] extends [
   never
@@ -44,7 +44,7 @@ export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[num
   : UnionToIntersection<
       States[number] extends infer S
         ? S extends State<infer T extends SignalState, infer Name extends string>
-          ? { [Key in Name]: Writable<T> }
+          ? { [Key in Name]: Writable<T> & { _errors: Record<keyof StateErrorRefs<T>, string> } }
           : S extends Expr<infer E> & { readonly name: infer Name extends string }
             ? { readonly [Key in Name]: E }
             : never

@@ -117,3 +117,16 @@ export const refs = (
     />
   </main>
 )
+
+export const lifecycle = (
+  <section
+    data-on-interval={client([form], ({ $ }) => {
+      $.form.count += 1
+    })}
+    data-on-intersect={client([form], ({ el }) => probe(el).exact<HTMLElement>())}
+    data-on-signal-patch={client([form], ({ $ }) => {
+      probe($.form._errors).exact<Record<"title" | "count" | "_form", string>>()
+      $.form._errors.title = ""
+    })}
+  />
+)
