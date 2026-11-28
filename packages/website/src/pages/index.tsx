@@ -126,7 +126,6 @@ const Hero = () => (
           type="button"
           class="group mt-6 flex w-full max-w-sm cursor-pointer items-center justify-between gap-4 border border-border-strong bg-paper px-4 py-3 text-left font-mono text-sm text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent"
           data-on:click={client(
-            [],
             ({ el }, { command }) => {
               void navigator.clipboard.writeText(command)
               el.classList.add("copied")

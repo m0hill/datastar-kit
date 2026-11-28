@@ -29,9 +29,7 @@ export const ComposerDemo = () => (
       <button
         type="button"
         class="btn-secondary px-3 py-1.5 text-xs"
-        data-on:click={client([composerState], ({ $ }) => {
-          $.composer.note = ""
-        })}
+        data-on:click={composerState.refs.note.set("")}
       >
         Clear
       </button>

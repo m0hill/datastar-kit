@@ -49,9 +49,7 @@ const newIssue = state("newIssue", {
   priority: "medium"
 })
 
-const closeIssueDialog = client([newIssue], ({ $ }) => {
-  $.newIssue._open = false
-})
+const closeIssueDialog = newIssue.refs._open.set(false)
 
 export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },

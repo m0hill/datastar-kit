@@ -34,13 +34,14 @@ The root package exports typed signal state, browser functions, and fetch action
 
 ### Browser functions
 
-| API                         | Use                                                                                                                                                                         |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client(states, fn, args?)` | Browser code as a TypeScript function. The attribute types `evt`, `el`, and the result; `$` holds the listed states and refs, writable. Server values go in `args` as JSON. |
-| `unsafeExpression(code)`    | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                    |
-| `ClientFunctionError`       | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                           |
-| `UnplacedSignalError`       | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                       |
-| `ExpressionTextError`       | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                       |
+| API                              | Use                                                                                                                                                                         |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client(states?, fn, args?)`     | Browser code as a TypeScript function. The attribute types `evt`, `el`, and the result; `$` holds the listed states and refs, writable. Server values go in `args` as JSON. |
+| `ref.set(value)`, `ref.toggle()` | An action that sets one signal, or flips a boolean one: `data-on:click={menu.refs.open.toggle()}`.                                                                          |
+| `unsafeExpression(code)`         | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                    |
+| `ClientFunctionError`            | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                           |
+| `UnplacedSignalError`            | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                       |
+| `ExpressionTextError`            | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                       |
 
 ### Actions
 

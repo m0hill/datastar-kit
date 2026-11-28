@@ -63,9 +63,7 @@ example.get("/", () =>
             type="file"
             multiple
             data-bind={upload.refs.files}
-            data-on:change={client([upload], ({ $ }) => {
-              $.upload._errors.files = ""
-            })}
+            data-on:change={upload.errors.files.set("")}
           />
         </label>
         <small

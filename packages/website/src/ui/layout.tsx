@@ -79,7 +79,7 @@ export const SiteHeader = (props: {
             type="button"
             aria-label="Toggle color theme"
             class="grid h-4 w-4 cursor-pointer place-items-center text-fg-secondary transition-colors hover:text-accent"
-            data-on:click={client([], () => {
+            data-on:click={client(() => {
               const dark = document.documentElement.classList.toggle("dark")
               try {
                 localStorage.setItem("theme", dark ? "dark" : "light")

@@ -73,9 +73,7 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           max="100"
           value={config.mutationRate}
           data-bind={settings.refs.mutationRate}
-          data-on:focus={client([settings], ({ $ }) => {
-            $.settings._editing = true
-          })}
+          data-on:focus={settings.refs._editing.set(true)}
           data-on:blur={client([settings], async ({ $, put }) => {
             // Datastar reads the signals after this function returns, so keep editing until the
             // request is sent; otherwise the effect puts the server's value back first.
@@ -92,9 +90,7 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           max="144"
           value={config.fps}
           data-bind={settings.refs.fps}
-          data-on:focus={client([settings], ({ $ }) => {
-            $.settings._editing = true
-          })}
+          data-on:focus={settings.refs._editing.set(true)}
           data-on:blur={client([settings], async ({ $, put }) => {
             // Datastar reads the signals after this function returns, so keep editing until the
             // request is sent; otherwise the effect puts the server's value back first.

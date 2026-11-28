@@ -100,9 +100,7 @@ const NewTicketDialog = () => (
       if ($.ticketDialog._open && !el.open) el.showModal()
       if (!$.ticketDialog._open && el.open) el.close()
     })}
-    data-on:close={client([ticketDialog], ({ $ }) => {
-      $.ticketDialog._open = false
-    })}
+    data-on:close={ticketDialog.refs._open.set(false)}
   >
     <form data-on:submit={mod(post("/tickets"), { prevent: true })}>
       <h2>New ticket</h2>
@@ -127,9 +125,7 @@ const NewTicketDialog = () => (
       <div class="actions">
         <button
           type="button"
-          data-on:click={client([ticketDialog], ({ $ }) => {
-            $.ticketDialog._open = false
-          })}
+          data-on:click={ticketDialog.refs._open.set(false)}
         >
           Cancel
         </button>
@@ -163,9 +159,7 @@ export const HelpdeskPage = () => (
         <button
           type="button"
           class="primary"
-          data-on:click={client([ticketDialog], ({ $ }) => {
-            $.ticketDialog._open = true
-          })}
+          data-on:click={ticketDialog.refs._open.set(true)}
         >
           New ticket
         </button>

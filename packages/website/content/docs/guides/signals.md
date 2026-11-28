@@ -141,7 +141,14 @@ A `client(...)` function that lists the ref gets the element as `$.searchInput`.
 
 ## Browser code
 
-An attribute takes a state ref when it only reads or binds one signal. For anything more, write the browser code as a TypeScript function with `client(states, fn, args?)`:
+An attribute takes a state ref when it only reads or binds one signal. To set or flip one signal, use the ref's `set(value)` or `toggle()`:
+
+```tsx
+<button data-on:click={menu.refs.open.toggle()}>Menu</button>
+<button data-on:click={form.refs.title.set("")}>Clear</button>
+```
+
+For anything more, write the browser code as a TypeScript function with `client(states?, fn, args?)`:
 
 ```tsx
 import { client, state } from "datastar-kit"
@@ -157,6 +164,8 @@ const counter = state("counter", { count: 0 })
   +
 </button>
 ```
+
+Leave out the states when the function uses no signals: `data-init={client(({ el }) => el.focus())}`.
 
 The attribute types the function. `data-on:<event>` gives `evt` that event, every attribute gives `el` the element it sits on, and `data-show`, `data-text`, `data-attr:*`, and `data-class:*` check what it returns. `$` holds the states (and refs) you list, writable.
 

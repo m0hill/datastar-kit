@@ -73,9 +73,7 @@ app.get("/modal", () =>
         data-on:click={client([modal], ({ $, el, evt }) => {
           if (evt.target === el) $._modal.open = false
         })}
-        data-on:close={client([modal], ({ $ }) => {
-          $._modal.open = false
-        })}
+        data-on:close={modal.refs.open.set(false)}
       >
         <section class="modal">
           <h2 id="confirm-modal-title">Confirm the action</h2>
@@ -87,9 +85,7 @@ app.get("/modal", () =>
             <button
               type="button"
               class="secondary"
-              data-on:click={client([modal], ({ $ }) => {
-                $._modal.open = false
-              })}
+              data-on:click={modal.refs.open.set(false)}
             >
               Cancel
             </button>

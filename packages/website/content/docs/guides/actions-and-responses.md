@@ -183,9 +183,7 @@ declare module "datastar-kit/jsx-runtime" {
 const dialog = state("dialog", { open: false })
 
 <button
-  data-on:click={client([dialog], ({ $ }) => {
-    $.dialog.open = true
-  })}
+  data-on:click={dialog.refs.open.set(true)}
 >
   Open
 </button>

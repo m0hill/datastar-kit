@@ -36,7 +36,7 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
           id="edit-todo"
           type="text"
           data-bind={draft.refs.text}
-          data-init={client([], ({ el }) => el.focus())}
+          data-init={client(({ el }) => el.focus())}
           data-on:blur={put("/examples/todomvc/cancel")}
           data-on:keydown={client(
             [draft],
@@ -60,7 +60,6 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
       role="button"
       tabindex="0"
       data-on:dblclick={client(
-        [],
         ({ el, evt, get }, { url }) => {
           if (evt.target === el) void get(url)
         },
@@ -71,7 +70,6 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
         id={`todo-checkbox-${index}`}
         type="checkbox"
         data-init={client(
-          [],
           ({ el }, { checked }) => {
             el.checked = checked
           },
@@ -121,7 +119,6 @@ const TodoMvc = () => {
           type="checkbox"
           aria-label="Toggle all todos"
           data-init={client(
-            [],
             ({ el }, { checked }) => {
               el.checked = checked
             },

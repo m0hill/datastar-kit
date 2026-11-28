@@ -23,7 +23,7 @@ export const DatastarSyntaxCheck = () => (
     id="syntax-check"
     data-signals={[signup, search, ui]}
     data-on-signal-patch={mod(
-      client([], ({ evt }) => console.log("patch", evt)),
+      client(({ evt }) => console.log("patch", evt)),
       { debounce: "250ms" }
     )}
     data-on-signal-patch-filter={{
@@ -85,7 +85,7 @@ export const DatastarSyntaxCheck = () => (
           ({ $ }) => $._ui.saving || !$._ui.widgetReady || !$.signup.email.includes("@")
         )}
         data-on:click={mod(
-          client([], () => console.log("submit clicked")),
+          client(() => console.log("submit clicked")),
           {
             prevent: true,
             stop: true,
@@ -115,12 +115,7 @@ export const DatastarSyntaxCheck = () => (
     </section>
 
     <my-widget
-      data-on:widget-loaded={mod(
-        client([ui], ({ $ }) => {
-          $._ui.widgetReady = true
-        }),
-        { case: "camel" }
-      )}
+      data-on:widget-loaded={mod(ui.refs.widgetReady.set(true), { case: "camel" })}
       data-attr:user-email={signup.refs.email}
     ></my-widget>
 

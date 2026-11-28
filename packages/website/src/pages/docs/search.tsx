@@ -95,12 +95,7 @@ const SearchResultsShell = (): JSX.Element => (
 export const DocSearch = (): JSX.Element => (
   <div
     class="relative w-full md:w-64"
-    data-on:click={mod(
-      client([searchState], ({ $ }) => {
-        $.search.q = ""
-      }),
-      { outside: true }
-    )}
+    data-on:click={mod(searchState.refs.q.set(""), { outside: true })}
   >
     <input
       type="search"
@@ -110,7 +105,7 @@ export const DocSearch = (): JSX.Element => (
       data-bind={searchState.refs.q}
       data-on:input={mod(get("/docs/search"), { debounce: "150ms" })}
       data-on:keydown={mod(
-        client([], ({ evt, el }) => {
+        client(({ evt, el }) => {
           if (evt.key === "/" && document.activeElement !== el) {
             evt.preventDefault()
             el.focus()

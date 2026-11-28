@@ -46,13 +46,6 @@ async function* subscribe(signal: AbortSignal) {
   }
 }
 
-// Browser code is a TypeScript function. It runs in the browser, so server values come in through
-// the args object, and the attribute types `evt` and `el`. Stored in a variable, it fits any
-// attribute.
-const toggleHelp = client([ui], ({ $ }) => {
-  $._ui.help = !$._ui.help
-})
-
 const Field = (props: { label: string; value: Signal<string>; error: Signal<string> }) => (
   <label>
     {props.label}
@@ -61,6 +54,8 @@ const Field = (props: { label: string; value: Signal<string>; error: Signal<stri
   </label>
 )
 
+// Browser code is a TypeScript function. It runs in the browser, so server values come in through
+// the args object, and the attribute types `evt` and `el`.
 const NoteList = (props: { items: Note[] }) => (
   <ul id="notes">
     {props.items.map((item) => (
@@ -69,7 +64,6 @@ const NoteList = (props: { items: Note[] }) => (
         <button
           type="button"
           data-on:click={client(
-            [],
             ({ del }, { url }) => {
               if (confirm("Delete this note?")) void del(url)
             },
@@ -116,9 +110,10 @@ const Page = () => (
       data-on:input={mod(get("/notes"), { debounce: "200ms" })}
     />
     <NoteList items={notes} />
+    {/* Setting or flipping one signal needs no function. */}
     <button
       type="button"
-      data-on:click={toggleHelp}
+      data-on:click={ui.refs.help.toggle()}
     >
       Help
     </button>

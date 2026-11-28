@@ -83,7 +83,7 @@ values, never strings. Build fetch actions with
 - \`unsafeExpression("...")\` passes raw Datastar source. Use it only for what a
   typed value or \`client(...)\` cannot express.
 
-## Browser code: \`client(states, fn, args?)\`
+## Browser code: \`client(states?, fn, args?)\`
 
 When an attribute needs logic, write it as a TypeScript function. It runs in the
 browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
@@ -98,8 +98,11 @@ browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
 />
 \`\`\`
 
+- To set or flip one signal, skip the function: \`menu.refs.open.toggle()\`,
+  \`form.refs.title.set("")\`. Use \`client\` when there is real logic.
 - \`$\` holds the listed states, writable: \`$.search.q\`. List every state the
-  function reads or writes.
+  function reads or writes, and leave the list out when it uses none:
+  \`client(({ el }) => el.focus())\`.
 - The function cannot use server variables: the browser does not have them. Pass
   server values in \`args\`, which travel as JSON. The lint rule
   \`no-server-capture\` reports a captured variable.

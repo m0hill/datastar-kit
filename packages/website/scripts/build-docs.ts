@@ -148,7 +148,7 @@ const highlightFence = (highlighter: Highlighter, code: string, lang: string): s
           class: "code-copy",
           "aria-label": "Copy code",
           // Copies the code of the block the button sits in.
-          "data-on:click": client([], ({ el }) => {
+          "data-on:click": client(({ el }) => {
             void navigator.clipboard.writeText(
               el.closest("figure")?.querySelector("pre")?.innerText ?? ""
             )

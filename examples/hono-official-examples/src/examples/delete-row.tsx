@@ -44,7 +44,6 @@ const DeleteRowTable = () => (
                 <button
                   class="error"
                   data-on:click={client(
-                    [],
                     ({ del }, { url }) => {
                       if (confirm("Are you sure?")) void del(url)
                     },
