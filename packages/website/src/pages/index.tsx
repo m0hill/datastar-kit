@@ -1,4 +1,4 @@
-import { event, get, js, post, reply, unsafeHtml } from "datastar-kit"
+import { client, event, get, post, reply, unsafeHtml } from "datastar-kit"
 import { Hono } from "hono"
 import { DATASTAR_URL, GITHUB_URL, SITE_URL } from "../constants"
 import { markdownResponse, prefersMarkdown, varyOnAccept } from "../agent/markdown"
@@ -125,7 +125,15 @@ const Hero = () => (
         <button
           type="button"
           class="group mt-6 flex w-full max-w-sm cursor-pointer items-center justify-between gap-4 border border-border-strong bg-paper px-4 py-3 text-left font-mono text-sm text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent"
-          data-on:click={js`const btn = evt.currentTarget; navigator.clipboard.writeText(${"npm i datastar-kit"}); btn.classList.add('copied'); setTimeout(() => btn.classList.remove('copied'), 1200)`}
+          data-on:click={client(
+            [],
+            ({ el }, { command }) => {
+              void navigator.clipboard.writeText(command)
+              el.classList.add("copied")
+              setTimeout(() => el.classList.remove("copied"), 1200)
+            },
+            { command: "npm i datastar-kit" }
+          )}
           aria-label="Copy npm install command"
         >
           <span>

@@ -1,4 +1,12 @@
-import { dataAttrs, js, signal, type Expr, type HtmlChild } from "datastar-kit"
+import {
+  client,
+  dataAttrs,
+  ref,
+  state,
+  unsafeExpression,
+  type Expr,
+  type HtmlChild
+} from "datastar-kit"
 
 declare module "datastar-kit/jsx-runtime" {
   interface CustomJsxAttributes {
@@ -11,8 +19,9 @@ declare module "datastar-kit/jsx-runtime" {
   }
 }
 
-const visible = signal<boolean>("visible")
-const widget = signal<HTMLElement>("widget")
+const panel = state("panel", { visible: false })
+const visible = panel.refs.visible
+const widget = ref("widget", "section")
 const todo = { id: 1 }
 const RichComponent = (_props: { readonly payload: { readonly id: number } }) => <div />
 
@@ -22,7 +31,11 @@ export const positiveFixture = (
     <li data-id={todo.id} />
     <div children={<span>Child</span>} />
     <button data-focus-when={visible} />
-    <button data-on:click={js`${visible} = false`} />
+    <button
+      data-on:click={client([panel], ({ $ }) => {
+        $.panel.visible = false
+      })}
+    />
     <div
       {...dataAttrs({ "data-state": "ready" })}
       hx-get="/fragment"
@@ -37,7 +50,7 @@ export const positiveFixture = (
     >
       Child
     </typed-widget>
-    <button data-on:click__delay="$count++" />
+    <button data-on:click__delay={unsafeExpression("$count++")} />
     <RichComponent payload={{ id: 1 }} />
     <unregistered-widget
       anything="loose"

@@ -1,4 +1,4 @@
-import type { HtmlChild } from "datastar-kit"
+import { client, type HtmlChild } from "datastar-kit"
 import { DATASTAR_URL, GITHUB_URL } from "../constants"
 import { Icons } from "./icons"
 
@@ -79,7 +79,14 @@ export const SiteHeader = (props: {
             type="button"
             aria-label="Toggle color theme"
             class="grid h-4 w-4 cursor-pointer place-items-center text-fg-secondary transition-colors hover:text-accent"
-            data-on:click="const d = document.documentElement.classList.toggle('dark'); try { localStorage.setItem('theme', d ? 'dark' : 'light') } catch (e) {}"
+            data-on:click={client([], () => {
+              const dark = document.documentElement.classList.toggle("dark")
+              try {
+                localStorage.setItem("theme", dark ? "dark" : "light")
+              } catch {
+                // Storage can be blocked; the theme still applies for this page.
+              }
+            })}
           >
             <Icons.moon
               aria-hidden="true"

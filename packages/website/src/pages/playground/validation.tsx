@@ -1,4 +1,4 @@
-import { event, js, mod, post, read, reply, state, type Expr } from "datastar-kit"
+import { event, mod, post, read, reply, state, type Expr } from "datastar-kit"
 import type { Context } from "hono"
 import { z } from "zod"
 import type { Env } from "../../server"
@@ -28,7 +28,7 @@ const FieldError = (props: { signal: Expr<string> }) => (
   <p
     class="mt-1.5 text-xs text-danger"
     data-text={props.signal}
-    data-show={js`${props.signal} !== ''`}
+    data-show={props.signal}
   />
 )
 

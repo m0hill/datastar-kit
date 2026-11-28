@@ -6,7 +6,7 @@ import MarkdownIt from "markdown-it"
 import anchor from "markdown-it-anchor"
 import { createHighlighter, type Highlighter } from "shiki"
 import type Token from "markdown-it/lib/token.mjs"
-import { h, renderToString, unsafeHtml } from "datastar-kit"
+import { client, h, renderToString, unsafeHtml } from "datastar-kit"
 import { SITE_URL } from "../src/constants"
 
 const websiteRoot = path.resolve(import.meta.dirname, "..")
@@ -102,12 +102,6 @@ const rewriteMarkdownLinks = (source: string, currentDir: string): string =>
     return `${open}${rewritten.startsWith("/") ? `${SITE_URL}${rewritten}` : rewritten}`
   })
 
-const COPY_EXPRESSION =
-  "const btn = evt.currentTarget;" +
-  " navigator.clipboard.writeText(btn.closest('figure').querySelector('pre').innerText);" +
-  " btn.classList.add('copied');" +
-  " setTimeout(() => btn.classList.remove('copied'), 1200)"
-
 const icon = (className: string, ...paths: readonly ReturnType<typeof h>[]): ReturnType<typeof h> =>
   h(
     "svg",
@@ -154,7 +148,15 @@ const highlightFence = (highlighter: Highlighter, code: string, lang: string): s
           type: "button",
           class: "code-copy",
           "aria-label": "Copy code",
-          "data-on:click": COPY_EXPRESSION
+          // Copies the code of the block the button sits in. Through h(), client(...) cannot infer the
+          // element from its placement, so the event and element are stated.
+          "data-on:click": client<[], PointerEvent, HTMLButtonElement, void>([], ({ el }) => {
+            void navigator.clipboard.writeText(
+              el.closest("figure")?.querySelector("pre")?.innerText ?? ""
+            )
+            el.classList.add("copied")
+            setTimeout(() => el.classList.remove("copied"), 1200)
+          })
         },
         copyIcon,
         checkIcon

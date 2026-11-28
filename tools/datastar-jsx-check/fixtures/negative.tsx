@@ -1,6 +1,7 @@
-import { js, signal } from "datastar-kit"
+import { state, unsafeExpression } from "datastar-kit"
 
-const count = signal<number>("count")
+const counter = state("counter", { count: 0, wrongRef: false })
+const count = counter.refs.count
 const customObject = { id: 1 }
 const payload = customObject
 const variableProps = { "custom-object": customObject }
@@ -20,19 +21,19 @@ export const negativeFixture = (
       aria-labl="misspelled"
       data-shwo={count}
     />
-    <my-widget data-ref={signal<boolean>("wrongRef")} />
+    <my-widget data-ref={counter.refs.wrongRef} />
     <div
       // @ts-expect-error intentional id value error
       id={42}
       data-shwo={count}
     />
     <div custom-object={{ id: 1 }} />
-    <div custom-expression={js`$count`} />
+    <div custom-expression={unsafeExpression("$count")} />
     <my-widget payload={{ id: 1 }} />
     <svg payload={{ id: 1 }} />
     <div {...variableProps} />
     <my-widget {...{ payload }} />
-    <div {...{ [computedName]: js`$count` }} />
+    <div {...{ [computedName]: unsafeExpression("$count") }} />
     <div {...{ [dynamicName]: customObject }} />
     <div {...{ ...variableProps }} />
     <div custom-attr="value" />
