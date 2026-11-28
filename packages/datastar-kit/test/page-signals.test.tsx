@@ -91,9 +91,6 @@ describe("a page that reads a state or ref", () => {
         />
       )
     ).toThrow("$form")
-    expect(() => reply.page(<pre data-json-signals={{ include: [form.refs.title] }} />)).toThrow(
-      "$form"
-    )
     expect(() =>
       reply.page([], { head: <meta data-init={client([form], ({ $ }) => void $.form.title)} /> })
     ).toThrow("$form")

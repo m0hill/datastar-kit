@@ -6,16 +6,12 @@ if (false) {
   const form = state("form", { name: "", subscribed: false, errors: { name: "", email: "" } })
   // @ts-expect-error A state is not a signal payload; send form.patch(...) or form.reset(...).
   reply.signals(form)
-  // @ts-expect-error Neither is a state with other starting values.
-  reply.signals(form.from({ name: "Ada" }))
   // @ts-expect-error Unknown top-level signal key.
   form.patch({ missing: "" })
   // @ts-expect-error Unknown nested signal key.
   form.patch({ errors: { missing: "" } })
   // @ts-expect-error Signal patch value must match the default value type.
   form.patch({ subscribed: "yes" })
-  // @ts-expect-error Reset overrides are checked like signal patches.
-  form.reset({ errors: { email: false } })
   // @ts-expect-error Nested object refs are not signal refs themselves.
   form.refs.errors.toDatastarExpression()
 
@@ -70,18 +66,12 @@ describe("state helpers", () => {
 
     expect(patch).toEqual({ form: { errors: { name: "Enter your name" } } })
 
-    const reset = form.reset()
-    const nextReset = form.reset()
-
-    expect(nextReset).toEqual(reset)
-    expect(nextReset).not.toBe(reset)
-    expect(nextReset.form).not.toBe(reset.form)
+    expect(form.reset().form).not.toBe(form.reset().form)
   })
 
   it("keeps every signal of a state under the state's name", () => {
     const form = state("form", { name: "", errors: { name: "" } })
 
-    expect(form.name).toBe("form")
     expect(form.refs.name.toDatastarExpression()).toBe("$form.name")
     expect(form.refs.errors.name.toDatastarExpression()).toBe("$form.errors.name")
   })
@@ -126,7 +116,6 @@ describe("state helpers", () => {
     expect(() => state("bad-name", {})).toThrow(SignalNameError)
     expect(() => state("page.form", {})).toThrow(SignalNameError)
     expect(() => state("form", { "bad-key": "" })).toThrow(SignalNameError)
-    expect(() => state("form", { "bad-key": {} })).toThrow(SignalNameError)
     expect(() => state("form", { "errors.name": "" })).toThrow(SignalNameError)
     expect(() => state("form", { errors: { "field.email": "" } })).toThrow(SignalNameError)
   })

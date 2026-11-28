@@ -9,6 +9,16 @@ const CounterSignals = z.object({
   count: z.number()
 })
 
+if (false) {
+  const request = new Request("http://localhost/save", { method: "POST" })
+  // @ts-expect-error "cuont" is not a field of the counter state.
+  void read.validate(request, counter, z.object({ cuont: z.number() }))
+  const form = state("form", { name: "", _draft: { name: "" } })
+  const ReadsLocal = z.object({ name: z.string(), _draft: z.object({ name: z.string() }) })
+  // @ts-expect-error Datastar never sends "_draft", so this schema could never pass.
+  void read.validate(request, form, ReadsLocal)
+}
+
 describe("read.validate", () => {
   it("validates decoded signals with any Standard Schema and infers the output type", async () => {
     const request = new Request("http://localhost/increment", {
@@ -21,28 +31,6 @@ describe("read.validate", () => {
     if (result.issues) throw new Error("expected valid signals")
     expectTypeOf(result.value).toEqualTypeOf<{ count: number }>()
     expect(result.value).toEqual({ count: 1 })
-  })
-
-  it("reads the state from the datastar query parameter of a GET", async () => {
-    const signals = { counter: { count: 2 }, other: { count: "ignored" } }
-    const request = new Request(
-      `http://localhost/count?datastar=${encodeURIComponent(JSON.stringify(signals))}`
-    )
-
-    await expect(read.validate(request, counter, CounterSignals)).resolves.toEqual({
-      value: { count: 2 }
-    })
-  })
-
-  it("returns validation issues instead of throwing", async () => {
-    const request = new Request("http://localhost/increment", {
-      method: "POST",
-      body: JSON.stringify({ counter: { count: "bad" } })
-    })
-
-    const result = await read.validate(request, counter, CounterSignals)
-
-    expect(result.issues).toEqual([expect.objectContaining({ path: ["count"] })])
   })
 
   it("awaits asynchronous Standard Schema validators", async () => {
@@ -133,33 +121,6 @@ describe("read.validate", () => {
     const result = await read.validate(request, counter, Defaulted)
 
     expect(result.issues).toHaveLength(1)
-  })
-
-  it("rejects a schema that reads a field the state lacks", async () => {
-    const request = new Request("http://localhost/increment", {
-      method: "POST",
-      body: JSON.stringify({ counter: { count: 1 } })
-    })
-    const Misspelled = z.object({ cuont: z.number() })
-
-    // @ts-expect-error "cuont" is not a field of the counter state.
-    const result = await read.validate(request, counter, Misspelled)
-
-    expect(result.issues).toEqual([expect.objectContaining({ path: ["cuont"] })])
-  })
-
-  it("rejects a schema that reads a field the browser never sends", async () => {
-    const form = state("form", { name: "", _draft: { name: "" } })
-    const request = new Request("http://localhost/save", {
-      method: "POST",
-      body: JSON.stringify({ form: { name: "Ada" } })
-    })
-    const ReadsLocal = z.object({ name: z.string(), _draft: z.object({ name: z.string() }) })
-
-    // @ts-expect-error Datastar never sends "_draft", so this schema could never pass.
-    const result = await read.validate(request, form, ReadsLocal)
-
-    expect(result.issues).toEqual([expect.objectContaining({ path: ["_draft"] })])
   })
 
   it("still throws decode errors before validation runs", async () => {

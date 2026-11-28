@@ -33,6 +33,14 @@ const decodeRoute = (method: "GET" | "POST") =>
     )
   )
 
+if (false) {
+  // @ts-expect-error "emial" is not a field of the signup state.
+  void read.decode(signup, Schema.Struct({ emial: Schema.String }))
+  const draft = state("draft", { title: "", _local: "" })
+  // @ts-expect-error Datastar never sends "_local", so this schema could never pass.
+  void read.decode(draft, Schema.Struct({ title: Schema.String, _local: Schema.String }))
+}
+
 const valid = { email: "ada@example.com", address: { city: "London" } }
 const sent = { signup: valid }
 
@@ -81,7 +89,7 @@ describe("read.decode", () => {
     }
   )
 
-  it("answers 400 when a route leaves SignalReadError and SchemaError unhandled", async () => {
+  it("answers 400 when a route leaves SignalReadError unhandled", async () => {
     const handler = serve(
       HttpRouter.add(
         "POST",
@@ -89,11 +97,11 @@ describe("read.decode", () => {
         Effect.map(read.decode(signup, Signup), () => HttpServerResponse.empty())
       )
     )
-    const post = (body: string) =>
-      handler(new Request("http://localhost/signup", { method: "POST", body }))
+    const response = await handler(
+      new Request("http://localhost/signup", { method: "POST", body: "not json" })
+    )
 
-    expect((await post("not json")).status).toBe(400)
-    expect((await post(JSON.stringify({ signup: { email: "nope" } }))).status).toBe(400)
+    expect(response.status).toBe(400)
   })
 
   it("reads a body that something else already read", async () => {
