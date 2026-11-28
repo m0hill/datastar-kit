@@ -54,9 +54,8 @@ const Comment = ({ id, name }: { id: number; name: string }) => (
 )
 
 const Footer = () => <div id="footer">Hope you like it.</div>
-// The request indicator, local to the browser: fields starting with _ are never sent.
-const loadRequest = state("progressiveLoad", { _loading: false })
-const progressiveLoad = loadRequest.refs._loading
+
+const request = state("_request", { loading: false })
 
 export const example = new Hono()
 
@@ -70,21 +69,21 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={loadRequest}
+        data-signals={request}
       >
         <div class="actions">
           <button
             id="load-button"
             class="info"
-            data-indicator={progressiveLoad}
-            data-attr:disabled={progressiveLoad}
+            data-indicator={request.refs.loading}
+            data-attr:disabled={request.refs.loading}
             data-on:click={get("/examples/progressive_load/updates")}
           >
             Load
           </button>
           <span
             class="muted"
-            data-show={progressiveLoad}
+            data-show={request.refs.loading}
           >
             Loading sections...
           </span>

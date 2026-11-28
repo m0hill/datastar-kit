@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const eventState = state("event", { _eventDetails: "Waiting for event..." })
+const lastEvent = state("_lastEvent", { details: "Waiting for event..." })
 
 export const example = new Hono()
 
@@ -18,14 +18,11 @@ example.get("/", () =>
         <p
           id="custom-event-target"
           class="event-output"
-          data-signals={eventState}
-          data-on:myevent={client([eventState], ({ $, evt }) => {
-            $.event._eventDetails = String(evt.detail)
+          data-signals={lastEvent}
+          data-on:myevent={client([lastEvent], ({ $, evt }) => {
+            $._lastEvent.details = String(evt.detail)
           })}
-          data-text={client(
-            [eventState],
-            ({ $ }) => `Last Event Details: ${$.event._eventDetails}`
-          )}
+          data-text={client([lastEvent], ({ $ }) => `Last Event Details: ${$._lastEvent.details}`)}
         ></p>
       </div>
     </ExampleLayout>,

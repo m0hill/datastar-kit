@@ -4,8 +4,8 @@ import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const schema = z.object({
-  mutationRate: z.coerce.number().min(0).max(100).optional(),
-  fps: z.coerce.number().min(1).max(144).optional()
+  mutationRate: z.number().min(0).max(100),
+  fps: z.number().min(1).max(144)
 })
 
 interface Database {
@@ -24,10 +24,11 @@ let config = { mutationRate: 20, fps: 60 }
 // The inputs edit `mutationRate` and `fps`, which a blur sends. The stream keeps the server's
 // values in `_mutationRate` and `_fps`, which stay in the browser, and they show in the inputs
 // unless one is being edited.
-const dbmonState = state("dbmon", {
-  ...config,
-  _mutationRate: config.mutationRate,
-  _fps: config.fps,
+const settings = state("settings", {
+  mutationRate: 0,
+  fps: 0,
+  _mutationRate: 0,
+  _fps: 0,
   _editing: false
 })
 
@@ -49,12 +50,15 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
   <div
     id="demo"
     data-init={get("/examples/dbmon/updates")}
-    data-signals={dbmonState}
-    data-effect={client([dbmonState], ({ $ }) => {
-      const { _mutationRate, _fps } = $.dbmon
-      if ($.dbmon._editing) return
-      $.dbmon.mutationRate = _mutationRate
-      $.dbmon.fps = _fps
+    data-signals={settings.from({
+      ...config,
+      _mutationRate: config.mutationRate,
+      _fps: config.fps
+    })}
+    data-effect={client([settings], ({ $ }) => {
+      if ($.settings._editing) return
+      $.settings.mutationRate = $.settings._mutationRate
+      $.settings.fps = $.settings._fps
     })}
   >
     <p>
@@ -68,13 +72,13 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="0"
           max="100"
           value={config.mutationRate}
-          data-bind={dbmonState.refs.mutationRate}
-          data-on:focus={client([dbmonState], ({ $ }) => {
-            $.dbmon._editing = true
+          data-bind={settings.refs.mutationRate}
+          data-on:focus={client([settings], ({ $ }) => {
+            $.settings._editing = true
           })}
-          data-on:blur={client([dbmonState], ({ $, put }) => {
+          data-on:blur={client([settings], ({ $, put }) => {
             void put("/examples/dbmon/inputs")
-            $.dbmon._editing = false
+            $.settings._editing = false
           })}
         />
       </label>
@@ -85,13 +89,13 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="1"
           max="144"
           value={config.fps}
-          data-bind={dbmonState.refs.fps}
-          data-on:focus={client([dbmonState], ({ $ }) => {
-            $.dbmon._editing = true
+          data-bind={settings.refs.fps}
+          data-on:focus={client([settings], ({ $ }) => {
+            $.settings._editing = true
           })}
-          data-on:blur={client([dbmonState], ({ $, put }) => {
+          data-on:blur={client([settings], ({ $, put }) => {
             void put("/examples/dbmon/inputs")
-            $.dbmon._editing = false
+            $.settings._editing = false
           })}
         />
       </label>
@@ -144,15 +148,10 @@ example.get("/", () =>
 )
 
 example.put("/inputs", async (c) => {
-  const result = await read.validate(c.req.raw, dbmonState, schema)
+  const result = await read.validate(c.req.raw, settings, schema)
+  if (result.issues) return new Response("Invalid settings", { status: 400 })
 
-  if (result.issues === undefined) {
-    config = {
-      mutationRate: result.value.mutationRate ?? config.mutationRate,
-      fps: result.value.fps ?? config.fps
-    }
-  }
-
+  config = result.value
   return reply.done()
 })
 
@@ -171,7 +170,7 @@ example.get("/updates", (c) =>
         renderTime = (performance.now() - start) * 1000
 
         yield event.signals(
-          dbmonState.patch({ _mutationRate: config.mutationRate, _fps: config.fps })
+          settings.patch({ _mutationRate: config.mutationRate, _fps: config.fps })
         )
         yield patch
         await new Promise((resolve) => setTimeout(resolve, 1000 / config.fps))

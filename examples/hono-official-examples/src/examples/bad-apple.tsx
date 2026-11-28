@@ -14,21 +14,21 @@ const frames = readFile(framesPath)
   .then(gunzipAsync)
   .then((buffer) => buffer.toString("utf8").split("\f"))
 
-const playbackState = state("playback", {
-  _percentage: 0,
-  _contents: "bad apple frames go here"
+const playback = state("_playback", {
+  percentage: 0,
+  contents: "bad apple frames go here"
 })
 
 const BadApplePanel = () => (
   <div class="bad-apple">
     <label
-      data-signals={playbackState}
+      data-signals={playback}
       data-init={get("/examples/bad_apple/updates")}
     >
       <span
         data-text={client(
-          [playbackState],
-          ({ $ }) => `Percentage: ${$.playback._percentage.toFixed(2)}%`
+          [playback],
+          ({ $ }) => `Percentage: ${$._playback.percentage.toFixed(2)}%`
         )}
       ></span>
       <input
@@ -38,13 +38,13 @@ const BadApplePanel = () => (
         step="0.01"
         disabled
         style="cursor: default"
-        data-attr:value={playbackState.refs._percentage}
+        data-attr:value={playback.refs.percentage}
       />
     </label>
     <pre
       style="line-height: 100%"
       aria-live="polite"
-      data-text={playbackState.refs._contents}
+      data-text={playback.refs.contents}
     ></pre>
   </div>
 )
@@ -72,12 +72,10 @@ example.get("/updates", async (c) => {
   const loadedFrames = await frames
 
   async function* stream() {
-    for (let index = 0; index < loadedFrames.length && !c.req.raw.signal.aborted; index += 1) {
+    for (const [index, contents] of loadedFrames.entries()) {
+      if (c.req.raw.signal.aborted) return
       yield event.signals(
-        playbackState.patch({
-          _percentage: (index / loadedFrames.length) * 100,
-          _contents: loadedFrames[index] ?? ""
-        })
+        playback.patch({ percentage: (index / loadedFrames.length) * 100, contents })
       )
       await new Promise((resolve) => setTimeout(resolve, frameDelayMs))
     }

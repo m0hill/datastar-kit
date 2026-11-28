@@ -3,15 +3,10 @@ import { client, event, reply, read, state, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({ selections: z.array(z.boolean()).default([]) })
-
-const bulkUpdateState = state<{ _fetching: boolean; selections: boolean[] }, "bulkUpdate">(
-  "bulkUpdate",
-  {
-    _fetching: false,
-    selections: []
-  }
-)
+const contacts = state<{ selected: boolean[]; _fetching: boolean }, "contacts">("contacts", {
+  selected: [],
+  _fetching: false
+})
 
 type BulkStatus = "Active" | "Inactive"
 
@@ -21,24 +16,18 @@ interface BulkRow {
   status: BulkStatus
 }
 
-const initialRows: BulkRow[] = [
+let rows: BulkRow[] = [
   { name: "Joe Smith", email: "joe@smith.org", status: "Active" },
   { name: "Angie MacDowell", email: "angie@macdowell.org", status: "Inactive" },
   { name: "Fuqua Tarkenton", email: "fuqua@tarkenton.org", status: "Inactive" },
   { name: "Kim Yee", email: "kim@yee.org", status: "Active" }
 ]
 
-let rows: BulkRow[] = initialRows.map((row) => ({
-  name: row.name,
-  email: row.email,
-  status: row.status
-}))
-
 const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) => (
   <div
     id="demo"
     class="stack"
-    data-signals={bulkUpdateState}
+    data-signals={contacts}
   >
     <table id="bulk-update">
       <thead>
@@ -47,13 +36,13 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
             <input
               type="checkbox"
               aria-label="Select all rows"
-              data-on:change={client([bulkUpdateState], ({ $, el }) => {
-                $.bulkUpdate.selections = $.bulkUpdate.selections.map(() => el.checked)
+              data-on:change={client([contacts], ({ $, el }) => {
+                $.contacts.selected = $.contacts.selected.map(() => el.checked)
               })}
-              data-effect={client([bulkUpdateState], ({ $, el }) => {
-                el.checked = $.bulkUpdate.selections.every(Boolean)
+              data-effect={client([contacts], ({ $, el }) => {
+                el.checked = $.contacts.selected.every(Boolean)
               })}
-              data-attr:disabled={bulkUpdateState.refs._fetching}
+              data-attr:disabled={contacts.refs._fetching}
             />
           </th>
           <th>Name</th>
@@ -68,8 +57,8 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
               <input
                 type="checkbox"
                 aria-label={`Select ${row.name}`}
-                data-bind={bulkUpdateState.refs.selections}
-                data-attr:disabled={bulkUpdateState.refs._fetching}
+                data-bind={contacts.refs.selected}
+                data-attr:disabled={contacts.refs._fetching}
               />
             </td>
             <td>{row.name}</td>
@@ -94,16 +83,16 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
     <div role="group">
       <button
         class="success"
-        data-indicator={bulkUpdateState.refs._fetching}
-        data-attr:disabled={bulkUpdateState.refs._fetching}
+        data-indicator={contacts.refs._fetching}
+        data-attr:disabled={contacts.refs._fetching}
         data-on:click={put("/examples/bulk_update/activate")}
       >
         Activate
       </button>
       <button
         class="error"
-        data-indicator={bulkUpdateState.refs._fetching}
-        data-attr:disabled={bulkUpdateState.refs._fetching}
+        data-indicator={contacts.refs._fetching}
+        data-attr:disabled={contacts.refs._fetching}
         data-on:click={put("/examples/bulk_update/deactivate")}
       >
         Deactivate
@@ -113,27 +102,24 @@ const BulkTable = ({ highlightedRows }: { highlightedRows?: Set<number> } = {}) 
 )
 
 const updateSelectedRows = async (request: Request, status: BulkStatus): Promise<Response> => {
-  const parsed = await read.validate(request, bulkUpdateState, schema)
-  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-  const { selections } = parsed.value
-  const selectedRows = new Set<number>()
+  const result = await read.validate(
+    request,
+    contacts,
+    z.object({ selected: z.array(z.boolean()) })
+  )
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
+  const { selected } = result.value
+  const updated = new Set<number>()
 
   rows = rows.map((row, index) => {
-    if (selections[index] !== true) return row
-
-    selectedRows.add(index)
-    return {
-      name: row.name,
-      email: row.email,
-      status
-    }
+    if (selected[index] !== true) return row
+    updated.add(index)
+    return { ...row, status }
   })
 
   return reply.stream([
-    event.signals(
-      bulkUpdateState.patch({ selections: Array.from({ length: rows.length }, () => false) })
-    ),
-    event.patch(<BulkTable highlightedRows={selectedRows} />)
+    event.signals(contacts.patch({ selected: rows.map(() => false) })),
+    event.patch(<BulkTable highlightedRows={updated} />)
   ])
 }
 

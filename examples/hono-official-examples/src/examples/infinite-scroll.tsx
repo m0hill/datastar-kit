@@ -12,12 +12,12 @@ const agents = Array.from({ length: 100 }, (_, index) => ({
 const pageSize = 10
 const maxInitialRows = agents.length - pageSize
 
-const schema = z.object({
-  offset: z.number().int().min(0).max(agents.length).default(0),
-  limit: z.number().int().min(1).max(50).default(pageSize)
+const Scroll = z.object({
+  offset: z.number().int().min(0),
+  limit: z.number().int().min(1).max(50)
 })
 
-const scrollState = state("scroll", { offset: 0, limit: pageSize })
+const scroll = state("scroll", { offset: 0, limit: pageSize })
 
 const agentRows = (start: number, end: number) =>
   agents.slice(start, end).map((agent) => (
@@ -71,8 +71,9 @@ example.get("/", () =>
       <div
         id="demo"
         class="stack"
-        data-signals={scrollState}
-        data-init={client([scrollState], ({ $, get }) => {
+        data-signals={scroll}
+        data-init={client([scroll], ({ $, get }) => {
+          // Enough ~44px rows to fill the screen, so the loader starts below the fold.
           $.scroll.limit = Math.ceil(window.innerHeight / 44) + 4
           void get("/examples/infinite_scroll/initial")
         })}
@@ -104,22 +105,21 @@ example.get("/", () =>
 )
 
 example.get("/initial", async (c) => {
-  const parsed = await read.validate(c.req.raw, scrollState, schema)
-  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-  const { limit } = parsed.value
-  const initialRows = Math.min(Math.max(limit, pageSize), maxInitialRows)
+  const result = await read.validate(c.req.raw, scroll, Scroll)
+  if (result.issues) return new Response(null, { status: 400 })
+  const initialRows = Math.min(Math.max(result.value.limit, pageSize), maxInitialRows)
 
   return reply.stream([
-    event.signals(scrollState.patch({ offset: initialRows, limit: pageSize })),
+    event.signals(scroll.patch({ offset: initialRows, limit: pageSize })),
     event.patch(agentRows(0, initialRows), { selector: "#agents", mode: "inner" }),
     event.patch(<Loader />)
   ])
 })
 
 example.get("/more", async (c) => {
-  const parsed = await read.validate(c.req.raw, scrollState, schema)
-  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-  const { offset, limit } = parsed.value
+  const result = await read.validate(c.req.raw, scroll, Scroll)
+  if (result.issues) return new Response(null, { status: 400 })
+  const { offset, limit } = result.value
 
   if (offset >= agents.length) {
     return reply.patch(<EnoughScrolling />)
@@ -128,7 +128,7 @@ example.get("/more", async (c) => {
   const nextOffset = Math.min(offset + limit, agents.length)
 
   return reply.stream([
-    event.signals(scrollState.patch({ offset: nextOffset, limit })),
+    event.signals(scroll.patch({ offset: nextOffset })),
     event.patch(agentRows(offset, nextOffset), { selector: "#agents", mode: "append" }),
     event.patch(<Loader />)
   ])

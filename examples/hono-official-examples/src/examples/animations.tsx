@@ -3,8 +3,6 @@ import { event, reply, read, state, del, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({ shouldRestore: z.boolean().default(false) })
-
 const throbStates = [
   { fg: "#174ea6", bg: "#fff4cc", label: "blue on yellow" },
   { fg: "#8a2c0d", bg: "#ffe0b5", label: "brown on orange" },
@@ -25,22 +23,20 @@ const Throb = ({ index }: { index: number }) => {
   )
 }
 
-const animationState = state("animation", { shouldRestore: false })
+const viewTransition = state("viewTransition", { restored: false })
 
-// Request indicators, local to the browser: fields starting with _ are never sent.
-const requests = state("animationRequests", {
-  _vtFetching: false,
-  _fadeOutFetching: false,
-  _fadeInFetching: false
+const requests = state("_requests", {
+  viewTransition: false,
+  fadeOut: false,
+  fadeIn: false
 })
 
 const ViewTransitionButton = ({ restored }: { restored: boolean }) => (
   <button
     id="view-transition"
     class={restored ? "success" : "info"}
-    data-signals={animationState}
-    data-indicator={requests.refs._vtFetching}
-    data-attr:disabled={requests.refs._vtFetching}
+    data-indicator={requests.refs.viewTransition}
+    data-attr:disabled={requests.refs.viewTransition}
     data-on:click={get("/examples/animations/view_transition")}
   >
     {restored ? "Restored. Swap again." : "Swap It!"}
@@ -53,8 +49,8 @@ const FadeOutButton = ({ fading = false }: { fading?: boolean }) => (
     class="warning"
     style={fading ? "transition: opacity 1s ease-out; opacity: 0" : undefined}
     disabled={fading}
-    data-indicator={requests.refs._fadeOutFetching}
-    data-attr:disabled={requests.refs._fadeOutFetching}
+    data-indicator={requests.refs.fadeOut}
+    data-attr:disabled={requests.refs.fadeOut}
     data-on:click={del("/examples/animations")}
   >
     Fade out then delete on click
@@ -67,8 +63,8 @@ const FadeInButton = ({ invisible = false }: { invisible?: boolean }) => (
     class="success"
     style={invisible ? "opacity: 0" : "transition: opacity 1s ease-out"}
     disabled={invisible}
-    data-indicator={requests.refs._fadeInFetching}
-    data-attr:disabled={requests.refs._fadeInFetching}
+    data-indicator={requests.refs.fadeIn}
+    data-attr:disabled={requests.refs.fadeIn}
     data-on:click={get("/examples/animations/fade_me_in")}
   >
     Fade me in on click
@@ -87,7 +83,7 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={requests}
+        data-signals={[viewTransition, requests]}
       >
         <section class="subdemo">
           <h2>Color Throb</h2>
@@ -131,14 +127,13 @@ example.get("/throb", (c) =>
 )
 
 example.get("/view_transition", async (c) => {
-  const parsed = await read.validate(c.req.raw, animationState, schema)
-  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-  const { shouldRestore } = parsed.value
+  const result = await read.validate(c.req.raw, viewTransition, z.object({ restored: z.boolean() }))
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
+  const restored = !result.value.restored
 
-  // data-signals never overwrites a value the browser has, so the new value is sent as a patch.
   return reply.stream([
-    event.signals(animationState.patch({ shouldRestore: !shouldRestore })),
-    event.patch(<ViewTransitionButton restored={!shouldRestore} />, { useViewTransition: true })
+    event.signals(viewTransition.patch({ restored })),
+    event.patch(<ViewTransitionButton restored={restored} />, { useViewTransition: true })
   ])
 })
 

@@ -2,14 +2,10 @@ import { Hono } from "hono"
 import { client, reply, state, type SignalValue } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const patchState = state<
-  { counter: number; message: string; allChanges: SignalValue[]; counterChanges: SignalValue[] },
-  "patch"
->("patch", {
-  counter: 0,
-  message: "Hello World",
-  allChanges: [],
-  counterChanges: []
+const values = state("_values", { counter: 0, message: "Hello World" })
+const changes = state<{ all: SignalValue[]; counter: SignalValue[] }, "_changes">("_changes", {
+  all: [],
+  counter: []
 })
 
 export const example = new Hono()
@@ -24,28 +20,28 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={patchState}
+        data-signals={[values, changes]}
       >
         <div class="actions">
           <button
-            data-on:click={client([patchState], ({ $ }) => {
-              $.patch.message = `Updated: ${performance.now().toFixed(2)}`
+            data-on:click={client([values], ({ $ }) => {
+              $._values.message = `Updated: ${performance.now().toFixed(2)}`
             })}
           >
             Update Message
           </button>
           <button
-            data-on:click={client([patchState], ({ $ }) => {
-              $.patch.counter += 1
+            data-on:click={client([values], ({ $ }) => {
+              $._values.counter += 1
             })}
           >
             Increment Counter
           </button>
           <button
             class="error"
-            data-on:click={client([patchState], ({ $ }) => {
-              $.patch.allChanges = []
-              $.patch.counterChanges = []
+            data-on:click={client([changes], ({ $ }) => {
+              $._changes.all = []
+              $._changes.counter = []
             })}
           >
             Clear All Changes
@@ -55,41 +51,39 @@ example.get("/", () =>
           <section class="subdemo">
             <h2>Current Values</h2>
             <p>
-              Counter: <span data-text={patchState.refs.counter}></span>
+              Counter: <span data-text={values.refs.counter}></span>
             </p>
             <p>
-              Message: <span data-text={patchState.refs.message}></span>
+              Message: <span data-text={values.refs.message}></span>
             </p>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={client([patchState], ({ $, evt }) => {
-              $.patch.counterChanges.push(evt)
+            data-on-signal-patch={client([changes], ({ $, evt }) => {
+              $._changes.counter.push(evt)
             })}
-            data-on-signal-patch-filter={{ include: patchState.refs.counter }}
+            data-on-signal-patch-filter={{ include: values.refs.counter }}
           >
             <h2>Counter Changes Only</h2>
             <pre
               class="signal-log"
-              data-text={client([patchState], ({ $ }) =>
-                JSON.stringify({ counterChanges: $.patch.counterChanges })
+              data-text={client([changes], ({ $ }) =>
+                JSON.stringify({ counterChanges: $._changes.counter })
               )}
             ></pre>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={client([patchState], ({ $, evt }) => {
-              $.patch.allChanges.push(evt)
+            data-on-signal-patch={client([changes], ({ $, evt }) => {
+              $._changes.all.push(evt)
             })}
-            data-on-signal-patch-filter={{
-              exclude: [patchState.refs.allChanges, patchState.refs.counterChanges]
-            }}
+            data-on-signal-patch-filter={{ exclude: changes }}
           >
             <h2>All Signal Changes</h2>
             <pre
               class="signal-log"
-              data-text={client([patchState], ({ $ }) =>
-                JSON.stringify({ allChanges: $.patch.allChanges })
+              data-text={client([changes], ({ $ }) =>
+                JSON.stringify({ allChanges: $._changes.all })
               )}
             ></pre>
           </section>

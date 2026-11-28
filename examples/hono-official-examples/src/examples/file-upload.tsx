@@ -1,44 +1,27 @@
 import { Hono } from "hono"
-import { client, event, reply, read, state } from "datastar-kit"
+import { client, event, post, reply, read, state } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const maxFileBytes = 1024 * 1024
 
-const base64ByteLength = (contents: string): number => {
-  const padding = contents.endsWith("==") ? 2 : contents.endsWith("=") ? 1 : 0
-  return Math.floor((contents.length * 3) / 4) - padding
-}
-
-const isBase64 = (contents: string): boolean =>
-  /^[A-Za-z0-9+/]+={0,2}$/.test(contents) && contents.length % 4 === 0
+// Datastar binds a file input as a list of { name, mime, contents }, contents base64 encoded.
+const byteLength = (base64: string): number =>
+  Math.floor((base64.length * 3) / 4) - (base64.match(/=*$/)?.[0].length ?? 0)
 
 const UploadedFile = z.object({
-  name: z.string().min(1, "File name is required."),
+  name: z.string(),
   mime: z.string(),
   contents: z
     .string()
-    .refine(isBase64, "File contents must be base64 encoded.")
-    .refine(
-      (contents) => base64ByteLength(contents) < maxFileBytes,
-      "Each file must be less than 1 MiB."
-    )
-})
-
-const schema = z.object({
-  files: z.array(UploadedFile).min(1, "Choose at least one file.")
+    .refine((contents) => byteLength(contents) < maxFileBytes, "Each file must be less than 1 MiB.")
 })
 
 type UploadedFile = z.infer<typeof UploadedFile>
 
-const uploadState = state<
-  {
-    files: readonly UploadedFile[]
-  },
-  "upload"
->("upload", {
-  files: []
-})
+const Upload = z.object({ files: z.array(UploadedFile) })
+
+const upload = state<{ files: UploadedFile[] }, "upload">("upload", { files: [] })
 
 const UploadResult = ({ files = [] }: { files?: readonly UploadedFile[] }) => (
   <div
@@ -51,8 +34,8 @@ const UploadResult = ({ files = [] }: { files?: readonly UploadedFile[] }) => (
       <ul>
         {files.map((file) => (
           <li>
-            <strong>{file.name}</strong> ({file.mime || "unknown type"},{" "}
-            {base64ByteLength(file.contents)} bytes)
+            <strong>{file.name}</strong> ({file.mime || "unknown type"}, {byteLength(file.contents)}{" "}
+            bytes)
           </li>
         ))}
       </ul>
@@ -72,15 +55,15 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={uploadState}
+        data-signals={upload}
       >
         <label>
           <span>Pick anything less than 1 MiB</span>
           <input
             type="file"
             multiple
-            data-bind={uploadState.refs.files}
-            data-on:change={client([uploadState], ({ $ }) => {
+            data-bind={upload.refs.files}
+            data-on:change={client([upload], ({ $ }) => {
               $.upload._errors.files = ""
             })}
           />
@@ -88,15 +71,13 @@ example.get("/", () =>
         <small
           class="field-error"
           style="display: none"
-          data-show={uploadState.errors.files}
-          data-text={uploadState.errors.files}
+          data-show={upload.errors.files}
+          data-text={upload.errors.files}
         ></small>
         <button
           class="warning"
-          data-attr:disabled={client([uploadState], ({ $ }) => $.upload.files.length === 0)}
-          data-on:click={client([uploadState], ({ $, post }) => {
-            if ($.upload.files.length > 0) void post("/examples/file_upload")
-          })}
+          data-attr:disabled={client([upload], ({ $ }) => $.upload.files.length === 0)}
+          data-on:click={post("/examples/file_upload")}
         >
           Submit
         </button>
@@ -111,14 +92,13 @@ example.get("/", () =>
 )
 
 example.post("/", async (c) => {
-  const result = await read.validate(c.req.raw, uploadState, schema)
+  const result = await read.validate(c.req.raw, upload, Upload)
+  if (result.issues) return reply.signals(upload.invalid(result.issues))
 
-  if (result.issues) {
-    return reply.signals(uploadState.invalid(result.issues))
-  }
-
+  // Not reset(): a file input ignores its signal, so clearing the signal would leave the chosen
+  // files on screen with nothing to send.
   return reply.stream([
-    event.signals(uploadState.invalid([])),
+    event.signals(upload.invalid([])),
     event.patch(<UploadResult files={result.value.files} />)
   ])
 })

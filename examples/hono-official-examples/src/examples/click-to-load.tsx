@@ -5,13 +5,7 @@ import { ExampleLayout, pageHead } from "../layout.js"
 
 const pageSize = 10
 
-const schema = z.object({
-  offset: z.number().default(0),
-  limit: z.number().default(pageSize)
-})
-
-// `_fetching` stays in the browser: fields starting with _ are never sent.
-const loadState = state("load", { offset: 0, limit: pageSize, _fetching: false })
+const pagination = state("pagination", { offset: 0, limit: pageSize, _fetching: false })
 
 const agents = Array.from({ length: 50 }, (_, index) => ({
   name: `Agent Smith ${index}`,
@@ -61,7 +55,7 @@ example.get("/", () =>
     >
       <div
         id="demo"
-        data-signals={loadState}
+        data-signals={pagination}
       >
         <table>
           <thead>
@@ -80,10 +74,10 @@ example.get("/", () =>
         </table>
         <button
           class="info wide"
-          data-indicator={loadState.refs._fetching}
-          data-attr:aria-disabled={client([loadState], ({ $ }) => String($.load._fetching))}
-          data-on:click={client([loadState], ({ $, get }) => {
-            if (!$.load._fetching) void get("/examples/click_to_load/more")
+          data-indicator={pagination.refs._fetching}
+          data-attr:aria-disabled={client([pagination], ({ $ }) => String($.pagination._fetching))}
+          data-on:click={client([pagination], ({ $, get }) => {
+            if (!$.pagination._fetching) void get("/examples/click_to_load/more")
           })}
         >
           Load More
@@ -98,17 +92,19 @@ example.get("/", () =>
 )
 
 example.get("/more", async (c) => {
-  const parsed = await read.validate(c.req.raw, loadState, schema)
-  if (parsed.issues) return new Response("Invalid signals", { status: 400 })
-  const { offset, limit } = parsed.value
+  const result = await read.validate(
+    c.req.raw,
+    pagination,
+    z.object({ offset: z.number(), limit: z.number() })
+  )
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
+  const { offset, limit } = result.value
+
+  if (offset >= agents.length) return reply.patch(<EnoughClicking />)
+
   const nextOffset = offset + limit
-
-  if (offset >= agents.length) {
-    return reply.patch(<EnoughClicking />)
-  }
-
   return reply.stream([
-    event.signals(loadState.patch({ offset: nextOffset, limit })),
+    event.signals(pagination.patch({ offset: nextOffset })),
     event.patch(
       <AgentRows
         offset={nextOffset}
