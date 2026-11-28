@@ -19,7 +19,7 @@ const signup = state("signup", {
 
 Every signal of a state lives under its name. This one owns `$signup.name` and `$signup.email`, plus one validation message per field under `$signup._errors`, and nothing else. Two states can both have an `email` field, and resetting one never touches the other.
 
-There are five things you do with a state, and one way to do each:
+There are six things you do with a state, and one way to do each:
 
 | Step             | Write                                                                                          |
 | ---------------- | ---------------------------------------------------------------------------------------------- |

@@ -5,7 +5,7 @@ Datastar Kit exposes a small root API plus explicit subpaths for low-level proto
 Most application code imports response namespaces and Datastar authoring helpers from the root package:
 
 ```tsx
-import { event, get, js, mod, post, read, reply, state } from "datastar-kit"
+import { client, event, get, mod, post, read, reply, state } from "datastar-kit"
 ```
 
 TSX consumers should also set:
@@ -169,10 +169,11 @@ wrappers remain limited to built-in Datastar attributes with modifier metadata.
 
 ## Explicit subpaths
 
-| Subpath                        | Use                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| `datastar-kit/testing`         | `readEvents()` decodes Datastar SSE responses into events for test assertions. |
-| `datastar-kit/jsx-runtime`     | TypeScript automatic JSX runtime entrypoint.                                   |
-| `datastar-kit/jsx-dev-runtime` | TypeScript automatic JSX development runtime entrypoint.                       |
+| Subpath                        | Use                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `datastar-kit/testing`         | `readEvents()` decodes Datastar SSE responses into events for test assertions.     |
+| `datastar-kit/jsx-runtime`     | TypeScript automatic JSX runtime entrypoint.                                       |
+| `datastar-kit/jsx-dev-runtime` | TypeScript automatic JSX development runtime entrypoint.                           |
+| `datastar-kit/lint`            | Attribute-name rules for `@datastar-kit/oxlint-plugin`. App code does not need it. |
 
 Related guides: [Actions and responses](../guides/actions-and-responses.md), [Signals](../guides/signals.md), [HTML and JSX](../guides/html-and-jsx.md).
