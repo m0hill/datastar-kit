@@ -128,6 +128,10 @@ if (false) {
   h.input({ type: "text", "data-bind": form.refs.agree })
   // @ts-expect-error Void elements take no children.
   h.input({ children: "x" })
+  // @ts-expect-error Void elements take no children, positional ones included.
+  h.input({}, "x")
+  // @ts-expect-error Void elements take no children, positional ones included.
+  h("input", {}, "x")
   // @ts-expect-error Components require their props.
   h(Greeting)
   // @ts-expect-error Component props are type-checked.

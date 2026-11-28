@@ -110,9 +110,16 @@ const withChildren = (
 export type ElementTagFunctions = {
   readonly [Tag in keyof HtmlElements]: (
     props?: IntrinsicElementProps[Tag] | null,
-    ...children: readonly HtmlChild[]
+    ...children: TagChildren<Tag>
   ) => HtmlNode
 }
+
+// Void elements, such as <input>, have no closing tag, so they take no children.
+type TagChildren<Tag> = Tag extends keyof HtmlElements
+  ? HtmlElements[Tag] extends { readonly children?: never }
+    ? []
+    : HtmlChild[]
+  : HtmlChild[]
 
 /** A function component that `h()` can call. */
 type ElementComponent = (props: never) => HtmlChild
@@ -120,7 +127,7 @@ type ElementComponent = (props: never) => HtmlChild
 // The arguments after the tag or component. One signature computes them from the first argument,
 // so a wrong prop reports the prop itself rather than "No overload matches this call".
 type ElementArgs<Tag> = Tag extends keyof IntrinsicElementProps
-  ? [props?: IntrinsicElementProps[Tag] | null, ...children: HtmlChild[]]
+  ? [props?: IntrinsicElementProps[Tag] | null, ...children: TagChildren<Tag>]
   : Tag extends (props: infer Props) => HtmlChild
     ? {} extends ComponentInput<Props>
       ? [props?: ComponentInput<Props> | null, ...children: HtmlChild[]]
