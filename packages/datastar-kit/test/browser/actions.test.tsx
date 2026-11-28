@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  action,
-  get,
-  js,
-  peek,
-  post,
-  queryUrl,
-  setAll,
-  signal,
-  state,
-  toggleAll,
-  type DatastarFunction
-} from "../../src/ds/index.js"
+import { action, get, post, state } from "../../src/ds/index.js"
+import { js, signal } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
 import { action as registerAction } from "datastar-runtime"
@@ -29,42 +18,6 @@ const inspectedJson = (field: string): unknown => InspectedJson.parse(inspected(
 // Real Datastar running action expressions built by the `ds` helpers. The /fixtures/inspect route
 // reports what reached the server.
 describe("Datastar actions built by ds helpers", () => {
-  it("sends reactive query parameters before the fragment and keeps literal path text", async () => {
-    const q = signal<string, "q">("q")
-    const page = signal<number, "page">("page")
-
-    await mount(
-      <main data-signals={{ q: "a&b c", page: 2 }}>
-        <button
-          id="search"
-          type="button"
-          data-on:click={get(queryUrl("/fixtures/inspect?sort=name#results", { q, page }))}
-        />
-        <button
-          id="open-query"
-          type="button"
-          data-on:click={get(queryUrl("/fixtures/inspect?", { page }))}
-        />
-        <button
-          id="literal"
-          type="button"
-          data-on:click={get(queryUrl("/fixtures/inspect/`tick`/${section}", { q }))}
-        />
-      </main>
-    )
-
-    query("#search").click()
-    await expect.poll(() => inspected("path")).toBe("/fixtures/inspect")
-    expect(inspectedJson("query")).toEqual({ sort: "name", q: "a&b c", page: "2" })
-
-    query("#open-query").click()
-    await expect.poll(() => inspectedJson("query")).toEqual({ page: "2" })
-
-    query("#literal").click()
-    await expect.poll(() => inspected("path")).toBe("/fixtures/inspect/`tick`/${section}")
-    expect(inspectedJson("query")).toEqual({ q: "a&b c" })
-  })
-
   it("sends headers and filtered signals, or an explicit payload", async () => {
     const count = signal<number, "count">("count")
 
@@ -132,93 +85,6 @@ describe("Datastar actions built by ds helpers", () => {
     query("#submit").click()
     await expect.poll(() => inspected("body")).toBe("name=Ada+Lovelace")
     expect(inspected("contentType")).toContain("application/x-www-form-urlencoded")
-  })
-
-  it("sets and toggles filtered signals", async () => {
-    await mount(
-      <main data-signals={{ flagA: false, flagB: true, other: false }}>
-        <button
-          id="set"
-          type="button"
-          data-on:click={setAll(true, { include: /^flag/ })}
-        />
-        <button
-          id="toggle"
-          type="button"
-          data-on:click={toggleAll({ include: /^flag/ })}
-        />
-      </main>
-    )
-
-    query("#toggle").click()
-    expect([signalValue("flagA"), signalValue("flagB"), signalValue("other")]).toEqual([
-      true,
-      false,
-      false
-    ])
-
-    query("#set").click()
-    expect([signalValue("flagA"), signalValue("flagB"), signalValue("other")]).toEqual([
-      true,
-      true,
-      false
-    ])
-  })
-
-  it("sets and toggles the signals of a state or a ref, and nothing that only shares a prefix", async () => {
-    const flags = state("flags", { a: false, b: true })
-    const flagsOther = state("flagsOther", { a: false })
-
-    await mount(
-      <main data-signals={[flags, flagsOther]}>
-        <button
-          id="toggle-state"
-          type="button"
-          data-on:click={toggleAll({ include: flags })}
-        />
-        <button
-          id="set-ref"
-          type="button"
-          data-on:click={setAll(false, { include: [flags.refs.a] })}
-        />
-      </main>
-    )
-    const values = () => [
-      signalValue("flags.a"),
-      signalValue("flags.b"),
-      signalValue("flagsOther.a")
-    ]
-
-    query("#toggle-state").click()
-    expect(values()).toEqual([true, false, false])
-
-    query("#set-ref").click()
-    expect(values()).toEqual([false, false, false])
-  })
-
-  it("reads signals without subscribing through peek", async () => {
-    const source = signal<number, "source">("source")
-    const peeked = signal<number, "peeked">("peeked")
-    const tracked = signal<number, "tracked">("tracked")
-
-    await mount(
-      <main data-signals={{ source: 1, peeked: 0, tracked: 0 }}>
-        <div
-          data-effect={js<void>`${peeked} = ${peek(js<DatastarFunction<number>>`() => ${source}`)}`}
-        />
-        <div data-effect={js<void>`${tracked} = ${source}`} />
-        <button
-          id="increment"
-          type="button"
-          data-on:click={js<void>`${source}++`}
-        />
-      </main>
-    )
-
-    query("#increment").click()
-
-    expect(signalValue("tracked")).toBe(2)
-    expect(signalValue("peeked")).toBe(1)
   })
 
   it("calls app-registered actions with serialized arguments", async () => {

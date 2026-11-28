@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { preserve, signal, state } from "../src/ds/index.js"
+import { preserve, state } from "../src/ds/index.js"
+import { signal } from "./expr.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 

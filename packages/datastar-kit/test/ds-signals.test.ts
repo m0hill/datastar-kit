@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { get, js, local, queryUrl, signal, SignalNameError, state } from "../src/ds/index.js"
+import { get, SignalNameError, state, unsafeExpression } from "../src/ds/index.js"
+import { js, signal } from "./expr.js"
 import type { Expr, Signal } from "../src/ds/index.js"
 
 if (false) {
   const count = signal<number>("count")
-  const numericExpression = js<number>("$count")
+  const numericExpression = unsafeExpression<number>("$count")
   const countRef = state("counter", { count: 0 }).refs.count
 
   // @ts-expect-error A numeric signal is not a boolean signal.
@@ -13,10 +14,8 @@ if (false) {
   const booleanExpression: Expr<boolean> = count
   // @ts-expect-error A numeric expression is not a boolean expression.
   const booleanRawExpression: Expr<boolean> = numericExpression
-  // @ts-expect-error Fetch action URLs require string expressions.
+  // @ts-expect-error Fetch action URLs are strings; build a dynamic URL inside client(...).
   get(count)
-  // @ts-expect-error Query parameters require string, number, or boolean expressions.
-  queryUrl("/search", { q: signal<{ id: number }>("object") })
   // @ts-expect-error Numeric state refs are not string signals.
   const stringRef: Signal<string> = countRef
 
@@ -41,11 +40,6 @@ describe("Datastar signal refs", () => {
     expect(() => signal<unknown, "1count">("1count")).toThrow(SignalNameError)
     expect(() => signal<unknown, "form..email">("form..email")).toThrow(SignalNameError)
     expect(() => signal<unknown, "">("")).toThrow(SignalNameError)
-  })
-
-  it("creates underscore-prefixed local signal refs without double-prefixing", () => {
-    expect(local<boolean>("saving").toDatastarExpression()).toBe("$_saving")
-    expect(local<boolean, "_saving">("_saving").toDatastarExpression()).toBe("$_saving")
   })
 
   it("throws early for invalid nested paths", () => {

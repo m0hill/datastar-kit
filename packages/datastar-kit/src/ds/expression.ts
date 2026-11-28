@@ -20,13 +20,6 @@ export interface Expr<out T = unknown> {
  */
 export type ExprInput<T> = Expr<T> | T
 
-/**
- * A callable value represented inside a Datastar expression.
- *
- * @typeParam T Return value produced by the function.
- */
-export type DatastarFunction<T = unknown> = (...args: ReadonlyArray<unknown>) => T
-
 export abstract class ExprBase<T = unknown> implements Expr<T> {
   declare readonly [expressionValue]: T
 
@@ -103,70 +96,3 @@ export const toJs = (value: ExprInput<unknown>): string => {
  * @param code Datastar expression source, used as written.
  */
 export const unsafeExpression = <T = never>(code: string): Expr<T> => raw<T>(code)
-
-/**
- * Wraps raw Datastar expression source.
- *
- * @typeParam T JavaScript value produced when Datastar evaluates the expression.
- * @param code Datastar expression source.
- * @returns A typed Datastar expression.
- */
-export function js<T = unknown>(code: string): Expr<T>
-
-/**
- * Builds Datastar expression source from a template with safely serialized interpolations.
- *
- * @typeParam T JavaScript value produced when Datastar evaluates the expression.
- * @param parts Template literal string parts.
- * @param values Values interpolated as Datastar expression source or JavaScript literals.
- * @returns A typed Datastar expression.
- */
-export function js<T = unknown>(
-  parts: TemplateStringsArray,
-  ...values: ReadonlyArray<ExprInput<unknown>>
-): Expr<T>
-
-export function js<T = unknown>(
-  codeOrParts: string | TemplateStringsArray,
-  ...values: ReadonlyArray<ExprInput<unknown>>
-): Expr<T> {
-  if (typeof codeOrParts === "string") {
-    return raw<T>(codeOrParts)
-  }
-
-  let code = codeOrParts[0] ?? ""
-  for (const [index, value] of values.entries()) {
-    code += `${toJs(value)}${codeOrParts[index + 1] ?? ""}`
-  }
-  return raw<T>(code)
-}
-
-/**
- * Error thrown when `regex(...)` receives a pattern or flags pair that cannot create a `RegExp`.
- */
-export class RegexExpressionError extends Error {
-  constructor(
-    readonly pattern: string,
-    readonly flags: string,
-    options: { readonly cause?: unknown } = {}
-  ) {
-    super(`Invalid regular expression: ${JSON.stringify(pattern)}`, options)
-  }
-}
-
-/**
- * Creates a regular-expression literal for Datastar expression options.
- *
- * @param pattern Regular expression pattern.
- * @param flags Regular expression flags.
- * @returns A Datastar expression that evaluates to a `RegExp`.
- */
-export const regex = (pattern: string, flags = ""): Expr<RegExp> => {
-  try {
-    RegExp(pattern, flags)
-  } catch (cause) {
-    throw new RegexExpressionError(pattern, flags, { cause })
-  }
-
-  return raw(`new RegExp(${JSON.stringify(pattern)}, ${JSON.stringify(flags)})`)
-}

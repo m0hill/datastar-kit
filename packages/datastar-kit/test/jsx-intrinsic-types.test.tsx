@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { dataAttrs } from "../src/data-attributes.js"
 import {
-  computed,
   get,
-  js,
   mod,
-  signal,
+  unsafeExpression,
   type DatastarAttributes,
   type DatastarAttributeValue,
   type DatastarSignalFilterInput,
@@ -13,6 +11,7 @@ import {
   type Expr,
   type SignalTarget
 } from "../src/ds/index.js"
+import { computed, js, signal } from "./expr.js"
 import { renderToString } from "../src/html.js"
 import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
 
@@ -197,6 +196,7 @@ typecheckOnly(() => {
       data-bind={mixedId}
     />,
     <select data-bind={mixedId} />,
+    // @ts-expect-error A string is not a signal name any more; pass a state ref.
     <input data-bind="uncheckedInput" />,
     <input data-bind={mod(object, { prop: "customValue", event: "change" })} />,
     <typed-widget
@@ -275,6 +275,7 @@ typecheckOnly(() => {
       multiple
       data-bind={selections}
     />,
+    // @ts-expect-error A string is not a signal name any more; pass a state ref.
     <select
       multiple
       data-bind="uncheckedSelection"
@@ -298,7 +299,7 @@ typecheckOnly(() => {
 // accepts only effect expressions at effect and lifecycle sites
 typecheckOnly(() => {
   const count = signal<number>("count")
-  const effect = js<void>("$count++")
+  const effect = unsafeExpression<void>("$count++")
   const nodes = [
     <button data-on:click={effect} />,
     <div data-effect={effect} />,
@@ -306,6 +307,7 @@ typecheckOnly(() => {
     <div data-on-intersect={effect} />,
     <div data-on-interval={effect} />,
     <div data-on-signal-patch={effect} />,
+    // @ts-expect-error Strings are not code any more; use client(...).
     <button data-on:click="$count++" />,
     // @ts-expect-error Effect sites reject readable expressions with no declared side effect.
     <div data-effect={count} />,
@@ -372,7 +374,9 @@ typecheckOnly(() => {
   }
   const nodes = [
     <div data-attr={{ "data-payload": payload }} />,
-    <div data-style={{ opacity, display: "'block'" }} />,
+    <div data-style={{ opacity, display: js<string>`'block'` }} />,
+    // @ts-expect-error A style value string would run as code.
+    <div data-style={{ display: "'block'" }} />,
     <div data-style={styles} />,
     // @ts-expect-error Text interpolation cannot render symbols.
     <output data-text={symbolicText} />,
@@ -403,7 +407,7 @@ typecheckOnly(() => {
   }
   const nodes = [
     <div data-signals={{ count, nested: { ready: true } }} />,
-    <div data-signals={js<Readonly<Record<string, number>>>("{count: 1}")} />,
+    <div data-signals={unsafeExpression<Readonly<Record<string, number>>>("{count: 1}")} />,
     <div data-signals:count={count} />,
     // @ts-expect-error Signal maps reject effect expressions as values.
     <div data-signals={{ count: effect }} />,
@@ -421,7 +425,8 @@ typecheckOnly(() => {
   const effect = get("/refresh")
   const nodes = [
     <div data-computed:double={js<number>`${count} * 2`} />,
-    <div data-computed={{ double: js`() => ${count} * 2` }} />,
+    <div data-computed={{ double: js<() => number>`() => ${count} * 2` }} />,
+    // @ts-expect-error Strings are not code any more.
     <div data-computed="{double: () => $count * 2}" />,
     // @ts-expect-error Whole data-computed expressions must produce a computed map.
     <div data-computed={effect} />,
@@ -436,15 +441,17 @@ typecheckOnly(() => {
 
 // restricts signal filters to static filter sources
 typecheckOnly(() => {
-  const filter: DatastarSignalFilterInput = { include: "^public\\." }
+  const filter: DatastarSignalFilterInput = { include: /^public\./ }
   const filterSource = "{include: /^public\\./}"
-  const expressionFilter = js<DatastarSignalFilterInput>(filterSource)
+  const expressionFilter = unsafeExpression<DatastarSignalFilterInput>(filterSource)
   const reactiveFilter = signal<DatastarSignalFilterInput>("filter")
   const effect = get("/refresh")
   const nodes = [
     <pre data-json-signals={filter} />,
+    // @ts-expect-error A filter is an object, not source text.
     <div data-on-signal-patch-filter={filterSource} />,
     <div data-persist={filter} />,
+    // @ts-expect-error A filter is an object, not source text.
     <div data-query-string={filterSource} />,
     // @ts-expect-error Static filters reject general expressions, even with a filter result type.
     <pre data-json-signals={expressionFilter} />,
@@ -490,14 +497,15 @@ typecheckOnly(() => {
     "data-custom": mod("$count", { prevent: true })
   }
   const classMap: DatastarJsx.IntrinsicElements["div"] = {
-    "data-class": js<Readonly<Record<string, boolean>>>("{active: $active}")
+    "data-class": unsafeExpression<Readonly<Record<string, boolean>>>("{active: $active}")
   }
   const invalidClassMap: DatastarJsx.IntrinsicElements["div"] = {
     // @ts-expect-error class map expressions must produce booleans
     "data-class": js<Readonly<Record<string, number>>>("{active: $count}")
   }
   const attrMap: DatastarJsx.IntrinsicElements["div"] = {
-    "data-attr": js<Readonly<Record<string, { readonly id: number }>>>("{payload: $payload}")
+    "data-attr":
+      unsafeExpression<Readonly<Record<string, { readonly id: number }>>>("{payload: $payload}")
   }
   const invalidAttrMap: DatastarJsx.IntrinsicElements["div"] = {
     // @ts-expect-error attribute map expressions must produce JSON values

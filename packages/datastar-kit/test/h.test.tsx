@@ -3,15 +3,14 @@ import {
   dataAttrs,
   Fragment,
   h,
-  js,
   mod,
   post,
   renderToString,
-  signal,
   state,
   type HtmlChild,
   type HtmlNode
 } from "../src/index.js"
+import { js, signal } from "./expr.js"
 
 const form = state("form", { email: "", agree: false })
 const count = signal<number, "count">("count")

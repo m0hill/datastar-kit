@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  del,
-  get,
-  js,
-  patch,
-  post,
-  put,
-  query as queryAction,
-  signal,
-  state
-} from "../../src/ds/index.js"
+import { del, get, patch, post, put, query as queryAction, state } from "../../src/ds/index.js"
+import { js, signal } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
 
 declare global {

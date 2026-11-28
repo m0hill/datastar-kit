@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { dataAttrs } from "../src/data-attributes.js"
-import { signal } from "../src/ds/index.js"
+import { signal } from "./expr.js"
 import { renderToString } from "../src/html.js"
 
 if (false) {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { get, js, post } from "../../src/ds/index.js"
+import { get, post } from "../../src/ds/index.js"
+import { js } from "../expr.js"
 import { datastarAtLeast, mount, query } from "./datastar.js"
 
 declare global {

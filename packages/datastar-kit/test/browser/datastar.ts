@@ -1,3 +1,4 @@
+import { unsafeExpression } from "../../src/ds/expression.js"
 import { h } from "../../src/element.js"
 import { renderToString, type HtmlChild } from "../../src/html.js"
 import { getPath } from "datastar-runtime"
@@ -16,7 +17,7 @@ export const signalValue = (path: string): unknown => getPath(path)
 export const mount = async (node: HtmlChild): Promise<void> => {
   document.body.innerHTML = renderToString([
     node,
-    h("span", { id: "mounted", "data-init": "el.dataset.ready = 'true'" })
+    h("span", { id: "mounted", "data-init": unsafeExpression<void>("el.dataset.ready = 'true'") })
   ])
   await new Promise<void>((resolve) => queueMicrotask(resolve))
   if (query("#mounted").dataset.ready !== "true") {

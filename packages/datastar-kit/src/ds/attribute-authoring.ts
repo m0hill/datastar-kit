@@ -22,15 +22,48 @@ export type NormalizedDatastarAttribute = {
   readonly value: unknown
 }
 
+/**
+ * Error thrown while building an element whose Datastar attribute holds a plain string where
+ * Datastar runs code or reads a signal name. The message names the typed value to use instead.
+ */
+export class DatastarAttributeError extends Error {
+  constructor(
+    readonly attribute: string,
+    message: string
+  ) {
+    super(`${attribute}: ${message}`)
+  }
+}
+
+const typedFix = (resolved: ResolvedDatastarAttribute): string => {
+  if (takesSignalName(resolved)) return "Pass a state ref, such as {form.refs.email}."
+  if (takesSignalFilter(resolved))
+    return "Pass true, a state, or a filter such as { include: [form] }."
+  return "Pass a state ref, a client(...) function, or a command. Only source nothing typed can express belongs in unsafeExpression(...)."
+}
+
+// Strings are code or signal names wherever Datastar evaluates the value; elsewhere, such as
+// data-preserve-attr or data-ignore, they are plain text.
+const takesCode = (resolved: ResolvedDatastarAttribute): boolean =>
+  isExpressionForm(resolved) || takesSignalName(resolved) || takesSignalFilter(resolved)
+
 const isSignalFilter = (value: unknown): value is SignalFilter =>
   typeof value === "object" && value !== null && !isExpr(value) && !Array.isArray(value)
 
 // Objects (expressions, arrays, plain objects) always serialize; primitives only where the
 // attribute takes expression source. Custom `data-*` attributes resolve to undefined.
 const normalizeDatastarValue = (
+  name: string,
   resolved: ResolvedDatastarAttribute | undefined,
   authored: unknown
 ): unknown => {
+  if (resolved !== undefined && typeof authored === "string" && takesCode(resolved)) {
+    throw new DatastarAttributeError(
+      name,
+      `Datastar would run this string as unchecked code. ${typedFix(resolved)}`
+    )
+  }
+
   if (authored instanceof Signal && resolved !== undefined && takesSignalName(resolved)) {
     return authored.name
   }
@@ -58,6 +91,7 @@ const normalizeDatastarValue = (
  * @param name - Normalized HTML attribute name supplied by the JSX runtime.
  * @param value - Authored JSX attribute value.
  * @returns The rendered attribute name and its normalized value.
+ * @throws {@link DatastarAttributeError} When a string stands where Datastar runs code.
  * @throws {TypeError} When a modifier wrapper targets an unsupported attribute or modifier.
  */
 export const normalizeDatastarAttribute = (
@@ -86,9 +120,9 @@ export const normalizeDatastarAttribute = (
     const suffixes = renderDatastarModifierSuffixes(target, name, value.modifiers)
     return {
       name: suffixes.length === 0 ? name : `${name}__${suffixes.join("__")}`,
-      value: normalizeDatastarValue(resolved, value.value)
+      value: normalizeDatastarValue(name, resolved, value.value)
     }
   }
 
-  return { name, value: normalizeDatastarValue(resolved, value) }
+  return { name, value: normalizeDatastarValue(name, resolved, value) }
 }

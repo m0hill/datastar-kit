@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { js, local, mod, regex, signal, state } from "../../src/ds/index.js"
+import { mod, state } from "../../src/ds/index.js"
+import { js, local, signal } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 // Real Datastar applying attributes rendered by the JSX runtime. Each test uses its own signal
@@ -201,7 +202,7 @@ describe("Datastar attributes rendered by JSX", () => {
         <div data-ignore>
           <output
             id="ignored-child"
-            data-text="$shown"
+            data-text={js`$shown`}
           >
             raw
           </output>
@@ -209,12 +210,12 @@ describe("Datastar attributes rendered by JSX", () => {
         <output
           id="ignored-self"
           data-ignore={mod({ self: true })}
-          data-text="$shown"
+          data-text={js`$shown`}
         >
           raw
           <span
             id="processed-child"
-            data-text="$shown"
+            data-text={js`$shown`}
           />
         </output>
       </main>
@@ -230,7 +231,7 @@ describe("Datastar attributes rendered by JSX", () => {
       <main data-signals={{ counter: 1, counterTemp: 2, other: 3, _private: 4 }}>
         <pre
           id="filtered"
-          data-json-signals={mod({ include: /^counter/, exclude: regex("Temp$") }, { terse: true })}
+          data-json-signals={mod({ include: /^counter/, exclude: /Temp$/ }, { terse: true })}
         />
       </main>
     )
@@ -274,7 +275,7 @@ describe("Datastar attributes rendered by JSX", () => {
         <button
           id="unwatched"
           type="button"
-          data-on:click="$unwatched++"
+          data-on:click={js<void>`$unwatched++`}
         />
       </main>
     )

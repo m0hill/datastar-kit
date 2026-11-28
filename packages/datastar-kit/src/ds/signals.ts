@@ -80,62 +80,6 @@ export class Signal<T, Name extends string = string>
 }
 
 /**
- * Creates a typed Datastar signal reference.
- *
- * @throws {@link SignalNameError} When the signal name is invalid.
- */
-export const signal = <T = unknown, Name extends string = string>(name: Name): Signal<T, Name> =>
-  new Signal(name)
-
-/**
- * Creates an underscore-prefixed Datastar signal reference.
- *
- * @remarks
- * Datastar does not include underscore-prefixed signals in backend requests by default. This helper
- * is named `local` for UI-local signal state; it is unrelated to browser `localStorage`.
- *
- * @throws {@link SignalNameError} When the signal name is invalid.
- * @see https://data-star.dev/reference/attributes#data-signals
- */
-export const local = <T = unknown, Name extends string = string>(
-  name: Name
-): Signal<T, Name extends `_${string}` ? Name : `_${Name}`> =>
-  signal<T, Name extends `_${string}` ? Name : `_${Name}`>(
-    // SAFETY: names that already start with "_" pass through and others gain the prefix, which is
-    // exactly the conditional type; TypeScript cannot evaluate it for a generic Name.
-    (name.startsWith("_") ? name : `_${name}`) as Name extends `_${string}` ? Name : `_${Name}`
-  )
-
-/**
- * A typed reference to a signal defined with `data-computed`. It reads like any signal, but it is
- * not a {@link SignalTarget}: Datastar ignores writes to a computed signal, so attributes that
- * write, such as `data-bind`, reject it.
- *
- * @typeParam T Value the computed expression produces.
- * @typeParam Name Signal path represented by this reference.
- */
-export type Computed<T, Name extends string = string> = Expr<T> & { readonly name: Name }
-
-/**
- * Creates a read-only reference to a computed signal, which `data-computed:<name>` defines.
- *
- * @example
- * ```tsx
- * const total = computed<number>("total")
- *
- * <div data-computed:total={js`${price} * ${qty}`}>
- *   <output data-text={total} />
- * </div>
- * ```
- *
- * @throws {@link SignalNameError} When the signal name is invalid.
- * @see https://data-star.dev/reference/attributes#data-computed
- */
-export const computed = <T = unknown, Name extends string = string>(
-  name: Name
-): Computed<T, Name> => signal<T, Name>(name)
-
-/**
  * A typed reference to a signal holding an element, which `data-ref={ref}` sets.
  *
  * @typeParam E Element the signal holds.

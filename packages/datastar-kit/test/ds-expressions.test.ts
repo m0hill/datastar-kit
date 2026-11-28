@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { action, ActionNameError, js, regex, RegexExpressionError } from "../src/ds/index.js"
+import { action, ActionNameError } from "../src/ds/index.js"
+import { js } from "./expr.js"
 
 describe("expression builders", () => {
-  it("rejects regular expressions that cannot be constructed", () => {
-    expect(() => regex("[")).toThrow(RegexExpressionError)
-    expect(() => regex("a", "zz")).toThrow(RegexExpressionError)
-  })
-
   it("rejects custom action names Datastar cannot call", () => {
     expect(() => action("bad-action")).toThrow(ActionNameError)
     expect(() => action("1st")).toThrow(ActionNameError)

@@ -1,17 +1,4 @@
-export {
-  ActionNameError,
-  action,
-  del,
-  get,
-  patch,
-  peek,
-  post,
-  put,
-  query,
-  queryUrl,
-  setAll,
-  toggleAll
-} from "./actions.js"
+export { ActionNameError, action, del, get, patch, post, put, query } from "./actions.js"
 export type { FetchActionOptions } from "./actions.js"
 
 export type {
@@ -37,8 +24,9 @@ export type {
 export type { SignalFilter, SignalFilterPaths, SignalPath } from "./signal-filter.js"
 
 export { preserve } from "./attributes.js"
+export { DatastarAttributeError } from "./attribute-authoring.js"
 
-export { js, regex, RegexExpressionError, unsafeExpression } from "./expression.js"
+export { unsafeExpression } from "./expression.js"
 export { client, ClientFunctionError } from "./client.js"
 export type {
   AnyClientFn,
@@ -50,7 +38,7 @@ export type {
   ClientSignals,
   SignalsOf
 } from "./client.js"
-export type { DatastarFunction, Expr, ExprInput } from "./expression.js"
+export type { Expr, ExprInput } from "./expression.js"
 
 export { mod } from "./modifiers.js"
 export type {
@@ -61,8 +49,8 @@ export type {
   TimingModifierOptions
 } from "./modifiers.js"
 
-export { computed, local, ref, Signal, SignalNameError, signal } from "./signals.js"
-export type { Computed, Ref, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
+export { ref, Signal, SignalNameError } from "./signals.js"
+export type { Ref, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 
 export { state } from "./state.js"
 export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./state.js"

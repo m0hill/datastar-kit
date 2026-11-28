@@ -1,15 +1,15 @@
-import { regex, type Expr } from "./expression.js"
+import { raw, toJs, type Expr } from "./expression.js"
 import { Signal } from "./signals.js"
 import { isState, type AnyState } from "./state.js"
 
-/** A signal ref, computed ref, or `state(...)`: something a signal filter selects by its path. */
+/** A signal ref or `state(...)`: something a signal filter selects by its path. */
 export type SignalPath = (Expr & { readonly name: string }) | AnyState
 
 /**
  * What a signal filter selects. Prefer refs and states, such as `[form.refs.email, dialog]`:
  * each selects its own path and every path below it, and follows the state when it is renamed.
  */
-export type SignalFilterPaths = SignalPath | readonly SignalPath[] | Expr<RegExp> | RegExp | string
+export type SignalFilterPaths = SignalPath | readonly SignalPath[] | RegExp
 
 /**
  * Datastar signal filter used by fetch actions, `@setAll()`, `@toggleAll()`, and filter-valued
@@ -23,7 +23,7 @@ export type SignalFilter = {
   readonly exclude?: SignalFilterPaths | undefined
 }
 
-// Computed refs are Signals at runtime, so these two cases cover every SignalPath.
+// Refs are Signals at runtime, so these two cases cover every SignalPath.
 const isSignalPath = (value: unknown): value is SignalPath =>
   value instanceof Signal || isState(value)
 
@@ -36,7 +36,8 @@ const isSignalPathList = (value: unknown): value is readonly SignalPath[] =>
 export const pathsSource = (paths: readonly SignalPath[]): string =>
   `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`
 
-const pathsPattern = (paths: readonly SignalPath[]) => regex(pathsSource(paths))
+const pathsPattern = (paths: readonly SignalPath[]): Expr<RegExp> =>
+  raw(toJs(new RegExp(pathsSource(paths))))
 
 const resolvePaths = (paths: SignalFilterPaths | undefined) => {
   if (isSignalPath(paths)) return pathsPattern([paths])

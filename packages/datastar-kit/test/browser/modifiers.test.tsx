@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { js, mod, signal } from "../../src/ds/index.js"
+import { mod } from "../../src/ds/index.js"
+import { js, signal } from "../expr.js"
 import { mount, query, signalValue } from "./datastar.js"
 
 const count = signal<number, "count">("count")

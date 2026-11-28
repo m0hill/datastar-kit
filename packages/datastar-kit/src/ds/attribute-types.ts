@@ -24,17 +24,11 @@ export type DatastarReadableValue =
   | undefined
 
 /**
- * Readable expression accepted by value-rendering attributes such as `data-text`.
- *
- * Raw strings and literal primitives remain explicit authoring escape hatches. Typed effect helpers
- * that produce `void` are rejected.
+ * Readable expression accepted by value-rendering attributes such as `data-text`: a state ref, a
+ * `client(...)` value function, or a literal number, boolean, or null. Typed effect helpers that
+ * produce `void` are rejected.
  */
-export type DatastarReadableExpression =
-  | Expr<DatastarReadableValue>
-  | string
-  | number
-  | boolean
-  | null
+export type DatastarReadableExpression = Expr<DatastarReadableValue> | number | boolean | null
 
 /**
  * Expression evaluated for JavaScript truthiness by visibility and class attributes.
@@ -45,18 +39,16 @@ export type DatastarReadableExpression =
 export type DatastarTruthyExpression = DatastarReadableExpression
 
 /**
- * Side-effecting expression accepted by Datastar event and lifecycle attributes.
- *
- * Typed helpers must produce `void`. A raw string remains an explicit escape hatch for hand-written
- * Datastar expression source.
+ * Side-effecting expression accepted by Datastar event and lifecycle attributes, such as a fetch
+ * action or a bound command. Typed helpers must produce `void`.
  */
-export type DatastarEffectExpression = Expr<void> | string
+export type DatastarEffectExpression = Expr<void>
 
 /** JavaScript value that Datastar can interpolate into text content. */
 export type DatastarTextValue = string | number | boolean | bigint | object | null | undefined
 
 /** Readable expression used to set text content without unsafe symbol interpolation. */
-export type DatastarTextExpression = Expr<DatastarTextValue> | string | number | boolean | null
+export type DatastarTextExpression = Expr<DatastarTextValue> | number | boolean | null
 
 /** JavaScript value that Datastar can serialize into a dynamic HTML attribute. */
 export type DatastarDynamicAttributeValue = string | number | boolean | object | null | undefined
@@ -64,7 +56,6 @@ export type DatastarDynamicAttributeValue = string | number | boolean | object |
 /** Readable expression used to set a dynamic HTML attribute value. */
 export type DatastarAttributeExpression =
   | Expr<DatastarDynamicAttributeValue>
-  | string
   | number
   | boolean
   | null
@@ -73,7 +64,7 @@ export type DatastarAttributeExpression =
 export type DatastarStyleValue = string | number | boolean | null | undefined
 
 /** Readable expression used to set one inline CSS property. */
-export type DatastarStyleExpression = Expr<DatastarStyleValue> | string | number | boolean | null
+export type DatastarStyleExpression = Expr<DatastarStyleValue> | number | boolean | null
 
 /**
  * An attribute value optionally wrapped with `mod(value, modifiers)`, restricted to the modifier
@@ -116,12 +107,10 @@ type DatastarComputedInputMap = {
 }
 
 /**
- * Callable expression map accepted by the object form of `data-computed`.
- *
- * A raw string may describe the entire object expression. Structured authoring requires every leaf
- * to evaluate to a function because Datastar wraps those functions as computed signals.
+ * Callable expression map accepted by the object form of `data-computed`. Every leaf must
+ * evaluate to a function, because Datastar wraps those functions as computed signals.
  */
-export type DatastarComputedInput = string | Expr<DatastarComputedResult> | DatastarComputedInputMap
+export type DatastarComputedInput = Expr<DatastarComputedResult> | DatastarComputedInputMap
 
 /**
  * A readable and writable typed signal reference accepted by two-way binding attributes.
@@ -149,22 +138,20 @@ export interface DatastarFile {
 }
 
 type DatastarPropBindModifiedValue = DatastarModifiedValue<
-  DatastarSignalReference | string,
+  DatastarSignalReference,
   DatastarBindModifierKey,
   DatastarModifierOptions & { readonly prop: string }
 >
 
 /**
  * Native `data-bind` value constrained to references compatible with the element's standard bind
- * adapter. Raw signal names remain unchecked, while an explicit `prop` modifier opts into custom
- * property semantics.
+ * adapter. An explicit `prop` modifier opts into custom property semantics.
  *
  * @typeParam Reference Signal reference accepted by the native element adapter.
  */
 export type DatastarBindAttribute<Reference extends DatastarSignalReference> =
   | Reference
-  | string
-  | DatastarModifiedValue<Reference | string, DatastarBindModifierKey>
+  | DatastarModifiedValue<Reference, DatastarBindModifierKey>
   | DatastarPropBindModifiedValue
   | null
   | undefined
@@ -330,7 +317,6 @@ export interface DatastarAttributes<
   "data-attr"?:
     | Readonly<Record<string, DatastarAttributeExpression>>
     | Expr<Readonly<Record<string, SignalValue | undefined>>>
-    | string
     | undefined
   /** Two-way binds an element value to a signal. @see https://data-star.dev/reference/attributes#data-bind */
   "data-bind"?: DatastarBindAttribute<DatastarSignalReference>
@@ -338,9 +324,12 @@ export interface DatastarAttributes<
   "data-class"?:
     | Readonly<Record<string, DatastarTruthyExpression>>
     | Expr<Readonly<Record<string, boolean>>>
-    | string
     | undefined
-  /** Creates read-only computed signals. @see https://data-star.dev/reference/attributes#data-computed */
+  /**
+   * Creates read-only computed signals. No typed ref reads them, so only `unsafeExpression(...)`
+   * fits; derive a value where it is read with a `client(...)` function instead.
+   * @see https://data-star.dev/reference/attributes#data-computed
+   */
   "data-computed"?: DatastarComputedInput | undefined
   /** Runs an expression whenever its signal dependencies change. @see https://data-star.dev/reference/attributes#data-effect */
   "data-effect"?: DatastarEffectExpression | ClientSite<undefined, RefElement, unknown> | undefined
@@ -349,7 +338,7 @@ export interface DatastarAttributes<
   /** Preserves this element when morphing. @see https://data-star.dev/reference/attributes#data-ignore-morph */
   "data-ignore-morph"?: DatastarPresenceValue | undefined
   /** Tracks in-flight fetch requests in a boolean signal. @see https://data-star.dev/reference/attributes#data-indicator */
-  "data-indicator"?: SignalTarget<boolean> | string | null | undefined
+  "data-indicator"?: SignalTarget<boolean> | null | undefined
   /** Runs an expression when the element is initialized. @see https://data-star.dev/reference/attributes#data-init */
   "data-init"?:
     | DatastarModifiable<
@@ -359,10 +348,7 @@ export interface DatastarAttributes<
     | undefined
   /** Renders matching signals as JSON text content. @see https://data-star.dev/reference/attributes#data-json-signals */
   "data-json-signals"?:
-    | DatastarModifiable<
-        boolean | null | DatastarSignalFilterInput | string,
-        DatastarJsonSignalsModifierKey
-      >
+    | DatastarModifiable<boolean | null | DatastarSignalFilterInput, DatastarJsonSignalsModifierKey>
     | undefined
   /** Runs an expression when the element intersects the viewport. @see https://data-star.dev/reference/attributes#data-on-intersect */
   "data-on-intersect"?:
@@ -386,15 +372,15 @@ export interface DatastarAttributes<
       >
     | undefined
   /** Filters which signal patches trigger `data-on-signal-patch`. @see https://data-star.dev/reference/attributes#data-on-signal-patch-filter */
-  "data-on-signal-patch-filter"?: DatastarSignalFilterInput | string | null | undefined
+  "data-on-signal-patch-filter"?: DatastarSignalFilterInput | null | undefined
   /** Persists matching signals in web storage. @see https://data-star.dev/reference/attributes#data-persist */
-  "data-persist"?: boolean | null | DatastarSignalFilterInput | string | undefined
+  "data-persist"?: boolean | null | DatastarSignalFilterInput | undefined
   /** Preserves listed attribute values when morphing. @see https://data-star.dev/reference/attributes#data-preserve-attr */
   "data-preserve-attr"?: string | null | undefined
   /** Syncs matching signals with the URL query string. @see https://data-star.dev/reference/attributes#data-query-string */
-  "data-query-string"?: boolean | null | DatastarSignalFilterInput | string | undefined
+  "data-query-string"?: boolean | null | DatastarSignalFilterInput | undefined
   /** Stores a reference to this element in a signal. @see https://data-star.dev/reference/attributes#data-ref */
-  "data-ref"?: SignalTarget<RefElement> | string | null | undefined
+  "data-ref"?: SignalTarget<RefElement> | null | undefined
   /** Scopes signals to this element's descendants. @see https://data-star.dev/reference/attributes#data-scope-children */
   "data-scope-children"?: DatastarPresenceValue | undefined
   /** Scrolls the element into view. @see https://data-star.dev/reference/attributes#data-scroll-into-view */
@@ -412,16 +398,12 @@ export interface DatastarAttributes<
   "data-signals"?:
     | AnyState
     | readonly AnyState[]
-    | DatastarModifiable<
-        SignalStateInput | Expr<SignalStateInput> | string,
-        DatastarSignalsModifierKey
-      >
+    | DatastarModifiable<SignalStateInput | Expr<SignalStateInput>, DatastarSignalsModifierKey>
     | undefined
   /** Sets inline styles from an object of style properties to expressions. @see https://data-star.dev/reference/attributes#data-style */
   "data-style"?:
     | Readonly<Record<string, DatastarStyleExpression>>
     | Expr<Readonly<Record<string, DatastarStyleValue>>>
-    | string
     | undefined
   /** Sets text content from an interpolatable expression. @see https://data-star.dev/reference/attributes#data-text */
   "data-text"?:
@@ -445,9 +427,9 @@ export interface DatastarAttributes<
         DatastarCaseModifierKey
       >
     | undefined
-  /** Creates a read-only computed signal named by the attribute key. */
+  /** Creates a read-only computed signal named by the attribute key; see `data-computed`. */
   [name: `data-computed:${string}`]:
-    | DatastarModifiable<DatastarReadableExpression, DatastarComputedModifierKey>
+    | DatastarModifiable<Expr<DatastarReadableValue>, DatastarComputedModifierKey>
     | undefined
   /** Tracks in-flight fetch requests in the signal named by the attribute key. */
   [name: `data-indicator:${string}`]:
