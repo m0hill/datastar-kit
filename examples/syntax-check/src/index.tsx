@@ -43,10 +43,6 @@ export const DatastarSyntaxCheck = () => (
   <main
     id="syntax-check"
     data-signals={[form, ui]}
-    data-signals:items={[
-      { id: "ordinary-array", label: "This array is a signal value, not modifiers" },
-      { id: "second-object", label: "The second array item can be an object safely" }
-    ]}
     data-on-signal-patch={mod(
       client([], ({ evt }) => console.log("patch", evt)),
       { debounce: "250ms" }
