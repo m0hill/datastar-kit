@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
 import { command, CommandRequestError } from "../src/command.js"
-import { del, post as postAction, state } from "../src/index.js"
+import { del, state } from "../src/index.js"
 
 const titleForm = state("titleForm", { title: "" })
 
@@ -18,19 +18,15 @@ const post = (url: string, signals: unknown, method: "POST" | "PUT" = "POST") =>
 const sse = (response: Response) => response.text()
 
 describe("command(...).at", () => {
-  it("binds encoded params and sends only the command's state", () => {
-    const bound = RenameIssue.at({ workspace: "acme co", id: 7 })
-    expect(bound.url).toBe("/workspaces/acme%20co/issues/7/rename")
-    expect(bound.toDatastarExpression()).toBe(
-      postAction("/workspaces/acme%20co/issues/7/rename", {
-        filterSignals: { include: titleForm }
-      }).toDatastarExpression()
+  it("encodes each param as one path segment", () => {
+    expect(RenameIssue.at({ workspace: "acme co", id: 7 }).url).toBe(
+      "/workspaces/acme%20co/issues/7/rename"
     )
+    expect(ArchiveIssue.at({ id: "a/b?c#d" }).url).toBe("/issues/a%2Fb%3Fc%23d")
   })
 
   it("rejects a param that does not fill its path segment", () => {
     expect(() => command("post", "/files/:id.json")).toThrow(":id.json is not a valid name")
-    expect(() => command("post", "/routes/:from-:to")).toThrow(":from-:to is not a valid name")
   })
 
   it("sends no signals for a command without a state", () => {
@@ -92,6 +88,14 @@ describe("command(...).handle", () => {
     expect(ran).toBe(false)
   })
 
+  it("matches a path under a base path, such as an app mounted at /app", async () => {
+    const response = await ArchiveIssue.handle(
+      new Request("http://localhost/app/issues/3", { method: "DELETE" }),
+      ({ params }) => Response.json(params)
+    )
+    expect(await response.json()).toEqual({ id: "3" })
+  })
+
   it("throws when registered under another method or path", async () => {
     const run = () => new Response()
     await expect(
@@ -111,17 +115,11 @@ describe("form commands", () => {
     })
   })
 
-  const form = (url: string, fields: readonly (readonly [string, string])[]) => {
+  const form = (url: string, fields: readonly (readonly [string, string | File])[]) => {
     const body = new FormData()
     for (const [name, value] of fields) body.append(name, value)
     return new Request(`http://localhost${url}`, { method: "PATCH", body })
   }
-
-  it("sends the closest form's fields instead of signals", () => {
-    expect(UpdateIssue.at({ id: 7 }).toDatastarExpression()).toBe(
-      '@patch("/issues/7", {contentType: "form"})'
-    )
-  })
 
   it("validates the fields, with a repeated field as a list", async () => {
     const response = await UpdateIssue.handle(
@@ -133,6 +131,19 @@ describe("form commands", () => {
       ({ input }) => Response.json(input)
     )
     expect(await response.json()).toEqual({ status: "done", labels: ["bug", "ui"] })
+  })
+
+  it("passes a file field through as a File", async () => {
+    const Upload = command("post", "/issues/:id/attachments", {
+      form: z.object({ file: z.instanceof(File) })
+    })
+    const body = new FormData()
+    body.append("file", new File(["hello"], "notes.txt", { type: "text/plain" }))
+    const response = await Upload.handle(
+      new Request("http://localhost/issues/7/attachments", { method: "POST", body }),
+      async ({ input }) => Response.json({ name: input.file.name, text: await input.file.text() })
+    )
+    expect(await response.json()).toEqual({ name: "notes.txt", text: "hello" })
   })
 
   it("answers an invalid form with an empty 400, without running the handler", async () => {

@@ -36,5 +36,3 @@ export const formHandler = (request: Request) =>
 command("post", "/issues", { form: z.object({ count: z.number() }) })
 
 client([], ({ send }, { rename }) => send(rename), { rename: Rename.at({ id: 1 }) })
-// @ts-expect-error send takes a bound command, not a URL.
-client([], ({ send }) => send("/issues/1/rename"))

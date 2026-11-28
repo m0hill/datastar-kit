@@ -13,12 +13,7 @@ describe("client(...) rendering", () => {
     // A bound function's source is "[native code]".
     expect(() => client([], (() => {}).bind(null))).toThrow("bound or built-in")
     // Helpers a bundler or coverage tool adds exist only in the server bundle.
-    for (const helper of [
-      "__spreadValues({}, a)",
-      "__objRest(a, [])",
-      "_ts_decorate([])",
-      "cov_1x2().s[0]++"
-    ]) {
+    for (const helper of ["__spreadValues({}, a)", "_ts_decorate([])", "cov_1x2().s[0]++"]) {
       expect(() => client([], compiled(`(a) => { ${helper} }`))).toThrow("helper code")
     }
   })

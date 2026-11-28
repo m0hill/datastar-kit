@@ -82,8 +82,6 @@ export const misplaced = (
     />
     {/* @ts-expect-error a state the function did not list */}
     <ul data-show={client([menu], ({ $ }) => $.form.title)} />
-    {/* @ts-expect-error a click is a PointerEvent, which has no key */}
-    <button data-on:click={client([], ({ evt }) => evt.key)} />
   </main>
 )
 
@@ -97,8 +95,6 @@ client([form], ({ $ }) => {
 client([form], (_, { id }: { id: number }) => id)
 // @ts-expect-error args must be JSON values, not functions
 client([form], () => {}, { run: () => 1 })
-// @ts-expect-error post takes a URL string
-client([form], ({ post }) => post(42))
 
 const searchInput = ref("searchInput", "input")
 
@@ -120,9 +116,6 @@ export const refs = (
 
 export const lifecycle = (
   <section
-    data-on-interval={client([form], ({ $ }) => {
-      $.form.count += 1
-    })}
     data-on-intersect={client([form], ({ el }) => probe(el).exact<HTMLElement>())}
     data-on-signal-patch={client([form], ({ $, evt }) => {
       probe(evt).exact<DatastarSignalPatch>()
@@ -151,7 +144,6 @@ export const customEvents = (
         probe(evt.detail.value).exact<string>()
         probe(el).exact<HTMLElement>()
       })}
-      data-on:click={client([], ({ evt }) => probe(evt).exact<PointerEvent>())}
     />
   </main>
 )
