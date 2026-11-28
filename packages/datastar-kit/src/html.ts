@@ -52,7 +52,12 @@ export class HtmlNameError extends Error {
   }
 }
 
-const voidTags = new Set([
+/**
+ * Elements with no closing tag and no children.
+ *
+ * @internal
+ */
+export const voidTagNames = [
   "area",
   "base",
   "br",
@@ -63,11 +68,12 @@ const voidTags = new Set([
   "input",
   "link",
   "meta",
-  "param",
   "source",
   "track",
   "wbr"
-])
+] as const
+
+const voidTags = new Set<string>(voidTagNames)
 
 const isRawHtml = (value: unknown): value is RawHtml =>
   typeof value === "object" && value !== null && "_tag" in value && value._tag === "RawHtml"
