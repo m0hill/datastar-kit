@@ -1,4 +1,4 @@
-import type { HtmlChild, HtmlNode } from "../html.js"
+import { isHtmlNode, type HtmlChild, type HtmlNode } from "../html.js"
 
 /** What Datastar attributes read, and the signals they put on the page. */
 export type SignalUse = {
@@ -25,12 +25,9 @@ export const recordSignalUse = (node: HtmlNode, use: SignalUse): void => {
   usesByNode.set(node, use)
 }
 
-const isNode = (child: HtmlChild): child is HtmlNode =>
-  child instanceof Object && !Array.isArray(child) && "tag" in child
-
 const usesIn = (child: HtmlChild): readonly SignalUse[] => {
   if (Array.isArray(child)) return child.flatMap(usesIn)
-  if (!isNode(child)) return []
+  if (!isHtmlNode(child)) return []
   return [usesByNode.get(child) ?? noSignalUse, ...child.children.flatMap(usesIn)]
 }
 

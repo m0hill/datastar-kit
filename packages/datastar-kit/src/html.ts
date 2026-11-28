@@ -72,7 +72,8 @@ const voidTags = new Set([
 const isRawHtml = (value: unknown): value is RawHtml =>
   typeof value === "object" && value !== null && "_tag" in value && value._tag === "RawHtml"
 
-const isHtmlNode = (value: unknown): value is HtmlNode =>
+/** @internal */
+export const isHtmlNode = (value: unknown): value is HtmlNode =>
   typeof value === "object" &&
   value !== null &&
   "tag" in value &&
