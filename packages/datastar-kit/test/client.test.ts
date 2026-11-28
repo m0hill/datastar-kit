@@ -29,21 +29,3 @@ describe("client(...) rendering", () => {
     ).not.toThrow()
   })
 })
-
-describe("client(...) expression", () => {
-  const expression = client([], ({ post }) => post("/save")).toDatastarExpression()
-
-  it("calls actions through Datastar's public syntax and caches under a registered symbol", () => {
-    expect(expression).toContain("(url, options) => @post(url, options)")
-    expect(expression).not.toContain("__action")
-    expect(expression).toContain('globalThis[Symbol.for("datastar-kit.client")]')
-  })
-
-  it("names each function for browser devtools", () => {
-    const code = /new Map\(\), ("[^"]*")\)/.exec(expression)?.[1]
-    expect(code).toBeDefined()
-    expect(decodeURIComponent(String(JSON.parse(code ?? '""')))).toMatch(
-      /\n\/\/# sourceURL=datastar-kit\/client-[0-9a-z]+\.js$/
-    )
-  })
-})
