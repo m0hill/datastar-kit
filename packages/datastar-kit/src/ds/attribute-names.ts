@@ -38,7 +38,6 @@ const oldSyntaxProblem = (root: string): string | undefined => {
       undefined
     )
   if (prefixed === undefined) return undefined
-  if (resolveDatastarAttribute(root) !== undefined) return undefined
   const key = root.slice(prefixed.name.length + 1)
   const fix = keyedSignalFix(prefixed, key)
   const instead =
