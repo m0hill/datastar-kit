@@ -1,38 +1,27 @@
-// Checks rendered Datastar attribute names for the JSX checker. It lives here, not in the SDK,
-// because only this repository's checker uses it.
+// Checks authored Datastar attribute names for the JSX checker. The rules are the core's own, so a
+// name passes here exactly when it renders.
 import {
   datastarAttributeDefinitions,
-  datastarAttributeRoot,
-  modifierTargetOf,
-  resolveDatastarAttributeRoot
+  datastarAttributeRoot
 } from "../../packages/datastar-kit/src/ds/attribute-metadata.js"
-import {
-  datastarModifierKeys,
-  datastarModifierSuffix,
-  isDatastarModifierCompatible
-} from "../../packages/datastar-kit/src/ds/modifier-rendering.js"
-import type { DatastarModifierKey } from "../../packages/datastar-kit/src/ds/modifiers.js"
+import { classifyDatastarAttributeName } from "../../packages/datastar-kit/src/ds/attribute-names.js"
 
-const datastarModifierKeyForSuffix = (suffix: string): DatastarModifierKey | undefined =>
-  datastarModifierKeys.find((key) => datastarModifierSuffix(key) === suffix)
-
-export type DatastarAttributeNameInspection =
+type DatastarAttributeNameInspection =
   | {
       readonly _tag: "custom"
-      /** Custom attribute name without a key or modifiers. */
+      /** Custom attribute name without a key. */
       readonly baseName: string
       /** Nearby canonical name when the custom name is likely a typo. */
       readonly suggestion: string | undefined
     }
   | {
       readonly _tag: "known"
-      /** Canonical attribute name without a key or modifiers. */
+      /** Canonical attribute name without a key. */
       readonly name: string
     }
   | {
-      /** The name belongs to a canonical attribute but violates its key or modifier policy. */
+      /** Datastar would ignore or misread the name; the message names the fix. */
       readonly _tag: "invalid"
-      readonly category: "key" | "modifier"
       readonly message: string
     }
 
@@ -97,77 +86,13 @@ export const closestName = (name: string, candidates: readonly string[]): string
 const datastarAttributeNames = datastarAttributeDefinitions.map((definition) => definition.name)
 
 /**
- * Inspects a rendered attribute name against canonical Datastar key and modifier policy.
- *
- * Unknown names are classified as custom because primitive custom `data-*` attributes are valid
- * authoring extensions.
+ * Inspects an authored attribute name with the core's rules. Unknown names are custom, because
+ * primitive custom `data-*` attributes are valid authoring extensions.
  */
 export const inspectDatastarAttributeName = (name: string): DatastarAttributeNameInspection => {
-  const root = datastarAttributeRoot(name)
-  const resolved = resolveDatastarAttributeRoot(root)
-  if (resolved === undefined) {
-    const [baseName = root] = root.split(":", 1)
-    return {
-      _tag: "custom",
-      baseName,
-      suggestion: closestName(baseName, datastarAttributeNames)
-    }
-  }
-
-  if (resolved.form === "exact" && resolved.definition.key === "required") {
-    return {
-      _tag: "invalid",
-      category: "key",
-      message: `${JSON.stringify(resolved.definition.name)} requires a key after ':'`
-    }
-  }
-  if (resolved.form === "key" && resolved.definition.key === "forbidden") {
-    return {
-      _tag: "invalid",
-      category: "key",
-      message: `${JSON.stringify(resolved.definition.name)} does not accept a key`
-    }
-  }
-  if (resolved.form === "key" && resolved.key.length === 0) {
-    return {
-      _tag: "invalid",
-      category: "key",
-      message: `${JSON.stringify(resolved.definition.name)} has an empty key`
-    }
-  }
-
-  const [, ...modifiers] = name.split("__")
-  if (modifiers.length === 0) {
-    return { _tag: "known", name: resolved.definition.name }
-  }
-
-  const target = modifierTargetOf(resolved)
-  if (target === undefined) {
-    return {
-      _tag: "invalid",
-      category: "modifier",
-      message: `${JSON.stringify(root)} does not accept modifiers`
-    }
-  }
-
-  for (const modifier of modifiers) {
-    const [suffix = ""] = modifier.split(".")
-    const key = datastarModifierKeyForSuffix(suffix)
-    if (key === undefined) {
-      return {
-        _tag: "invalid",
-        category: "modifier",
-        message: `Unknown Datastar modifier ${JSON.stringify(suffix)}`
-      }
-    }
-    if (!isDatastarModifierCompatible(target, key)) {
-      return {
-        _tag: "invalid",
-        category: "modifier",
-        message: `Modifier ${JSON.stringify(suffix)} is not valid on ${JSON.stringify(root)}`
-      }
-    }
-  }
-
-  return { _tag: "known", name: resolved.definition.name }
+  const named = classifyDatastarAttributeName(name)
+  if (named._tag === "invalid") return { _tag: "invalid", message: named.problem }
+  if (named._tag === "datastar") return { _tag: "known", name: named.resolved.definition.name }
+  const [baseName = name] = datastarAttributeRoot(name).split(":", 1)
+  return { _tag: "custom", baseName, suggestion: closestName(baseName, datastarAttributeNames) }
 }

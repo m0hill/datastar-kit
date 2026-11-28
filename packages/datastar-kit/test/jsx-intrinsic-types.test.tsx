@@ -432,13 +432,13 @@ typecheckOnly(() => {
     // @ts-expect-error data-computed is not supported; derive the value with client(...).
     "data-computed:double": js<number>`${count} * 2`
   }
-  const nodes = [
+  const whole: DatastarAttributes = {
     // @ts-expect-error data-computed is not supported; derive the value with client(...).
-    <div data-computed={{ double: js<() => number>`() => ${count} * 2` }} />
-  ]
+    "data-computed": { double: js<() => number>`() => ${count} * 2` }
+  }
 
   void keyed
-  void nodes
+  void whole
 })
 
 // restricts signal filters to static filter sources

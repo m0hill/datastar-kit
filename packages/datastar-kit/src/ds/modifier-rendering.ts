@@ -44,15 +44,9 @@ const caseModifiers = new Set<string>(datastarCaseModifiers)
 const isDatastarModifierKey = (key: string): key is DatastarModifierKey =>
   Object.hasOwn(compatibleModifierTargets, key)
 
-/** @internal */
-export const datastarModifierKeys =
-  Object.keys(compatibleModifierTargets).filter(isDatastarModifierKey)
+const datastarModifierSuffix = (key: DatastarModifierKey): string => key.toLowerCase()
 
-/** @internal */
-export const datastarModifierSuffix = (key: DatastarModifierKey): string => key.toLowerCase()
-
-/** @internal Returns whether a modifier key is supported by an attribute modifier target. */
-export const isDatastarModifierCompatible = (
+const isDatastarModifierCompatible = (
   target: DatastarModifierTarget,
   key: DatastarModifierKey
 ): boolean => {

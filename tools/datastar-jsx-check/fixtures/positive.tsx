@@ -1,6 +1,7 @@
 import {
   client,
   dataAttrs,
+  mod,
   ref,
   state,
   unsafeExpression,
@@ -50,7 +51,7 @@ export const positiveFixture = (
     >
       Child
     </typed-widget>
-    <button data-on:click__delay={unsafeExpression("$count++")} />
+    <button data-on:click={mod(unsafeExpression("$count++"), { delay: true })} />
     <RichComponent payload={{ id: 1 }} />
     <unregistered-widget
       anything="loose"

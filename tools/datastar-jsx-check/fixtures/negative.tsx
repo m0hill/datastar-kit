@@ -17,6 +17,7 @@ export const negativeFixture = (
     <div data-show:foo={count} />
     <button data-on:click__wat={count} />
     <button data-on:click__ifmissing={count} />
+    <button data-on-click={count} />
     <my-widget
       aria-labl="misspelled"
       data-shwo={count}

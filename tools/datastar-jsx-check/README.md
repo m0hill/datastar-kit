@@ -78,25 +78,21 @@ declare module "datastar-kit/jsx-runtime" {
 }
 ```
 
-### `invalid-datastar-key`
+### `invalid-datastar-attribute`
 
-The attribute's `:key` part does not match what Datastar expects: a missing key, a key on an
-attribute that takes none, or an empty key.
-
-```tsx
-<button data-on={post("/save")} />       // before: data-on needs an event
-<button data-on:click={post("/save")} /> // after
-
-<div data-show:panel={open} />           // before: data-show takes no key
-<div data-show={open} />                 // after
-```
-
-### `invalid-datastar-modifier`
-
-A handwritten `__modifier` suffix is unknown, or the attribute does not accept it.
+Datastar would ignore or misread the name. The checker uses the same rules as rendering, which
+throws `DatastarAttributeError` for these names, and the message names the fix: a missing or
+forbidden `:key`, old syntax such as `data-on-click`, a `__modifier` suffix, an uppercase key, or a
+keyed form that creates a signal with no typed ref.
 
 ```tsx
-<form data-on:submit__prevnt={post("/save")} />                 // before
+<button data-on={post("/save")} />                              // before: data-on needs an event
+<button data-on:click={post("/save")} />                        // after
+
+<button data-on-click={post("/save")} />                        // before: old syntax
+<button data-on:click={post("/save")} />                        // after
+
+<form data-on:submit__prevent={post("/save")} />                // before: suffix in the name
 <form data-on:submit={mod(post("/save"), { prevent: true })} /> // after
 ```
 

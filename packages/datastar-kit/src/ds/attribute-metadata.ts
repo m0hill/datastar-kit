@@ -131,9 +131,7 @@ const appliesToForm = (
 export const datastarAttributeRoot = (name: string): string => name.split("__", 1)[0] ?? name
 
 /** Resolves a modifier-free attribute name against the canonical Datastar attributes. */
-export const resolveDatastarAttributeRoot = (
-  root: string
-): ResolvedDatastarAttribute | undefined => {
+const resolveDatastarAttributeRoot = (root: string): ResolvedDatastarAttribute | undefined => {
   const separator = root.indexOf(":")
   const name = separator === -1 ? root : root.slice(0, separator)
   const definition: DatastarAttributeDefinition | undefined = datastarAttributeDefinitions.find(

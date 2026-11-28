@@ -12,10 +12,8 @@ export const diagnosticFixes = {
     "Correct the name to an ARIA attribute from the WAI-ARIA specification.",
   "unknown-datastar-attribute":
     "Correct the name, or register a Datastar plugin attribute in CustomJsxAttributes.",
-  "invalid-datastar-key":
-    "Add the `:key` the attribute requires, or remove a key it does not accept.",
-  "invalid-datastar-modifier":
-    "Remove the suffix, or pass modifiers with mod(value, modifiers), which type-checks them per attribute.",
+  "invalid-datastar-attribute":
+    "Datastar would ignore or misread the name. Apply the fix the message names.",
   "unsupported-rich-attribute":
     "Pass a string, number, or boolean, or move the value to a data-* attribute.",
   "unregistered-rich-data-attribute":
@@ -144,8 +142,8 @@ const checkAttribute = (
       return diagnostic(
         sourceFile,
         attribute.nameNode,
-        inspection.category === "key" ? "invalid-datastar-key" : "invalid-datastar-modifier",
-        inspection.message
+        "invalid-datastar-attribute",
+        `${name}: ${inspection.message}`
       )
     }
     if (inspection._tag === "known") {

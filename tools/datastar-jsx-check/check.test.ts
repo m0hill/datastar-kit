@@ -21,7 +21,7 @@ describe("Datastar JSX checker", () => {
     expect(diagnostics.some((diagnostic) => diagnostic.file.endsWith("positive.tsx"))).toBe(false)
   })
 
-  it("reports unknown names, invalid keys and modifiers, and unregistered rich values", () => {
+  it("reports unknown names, names Datastar would misread, and unregistered rich values", () => {
     const diagnostics = checkProgram(fixtureProgram()).filter((diagnostic) =>
       diagnostic.file.endsWith("negative.tsx")
     )
@@ -30,10 +30,11 @@ describe("Datastar JSX checker", () => {
       "unknown-aria-attribute",
       "unknown-datastar-attribute",
       "unregistered-rich-data-attribute",
-      "invalid-datastar-key",
-      "invalid-datastar-key",
-      "invalid-datastar-modifier",
-      "invalid-datastar-modifier",
+      "invalid-datastar-attribute",
+      "invalid-datastar-attribute",
+      "invalid-datastar-attribute",
+      "invalid-datastar-attribute",
+      "invalid-datastar-attribute",
       "unknown-aria-attribute",
       "unknown-datastar-attribute",
       "unregistered-custom-element-ref",
@@ -51,9 +52,9 @@ describe("Datastar JSX checker", () => {
     ])
     expect(diagnostics[0]?.suggestion).toBe("aria-label")
     expect(diagnostics[1]?.suggestion).toBe("data-show")
-    expect(diagnostics[7]?.suggestion).toBe("aria-label")
-    expect(diagnostics[8]?.suggestion).toBe("data-show")
-    expect(diagnostics[10]?.suggestion).toBe("data-show")
+    expect(diagnostics[8]?.suggestion).toBe("aria-label")
+    expect(diagnostics[9]?.suggestion).toBe("data-show")
+    expect(diagnostics[11]?.suggestion).toBe("data-show")
     expect(
       diagnostics
         .filter((diagnostic) => diagnostic.code === "unsupported-rich-attribute")
