@@ -56,8 +56,8 @@ export type {
   TimingModifierOptions
 } from "./ds/modifiers.js"
 
-export { ref, Signal, SignalNameError } from "./ds/signals.js"
-export type { Ref, SignalStateInput, SignalTarget, SignalValueInput } from "./ds/signals.js"
+export { ref, SignalNameError } from "./ds/signals.js"
+export type { Ref, Signal, SignalStateInput, SignalTarget, SignalValueInput } from "./ds/signals.js"
 
 export { state } from "./ds/state.js"
 export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./ds/state.js"
