@@ -112,8 +112,8 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
   return source
 }
 
-const action = (name: string): string =>
-  `(url, options) => __action(${JSON.stringify(name)}, evt, url, options)`
+// Datastar's public action syntax, which it rewrites to its own internal call.
+const action = (name: string): string => `(url, options) => @${name}(url, options)`
 
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
 // expressions at every semicolon. Text inside a string literal is left alone, so the function and
@@ -121,9 +121,21 @@ const action = (name: string): string =>
 // builds each function once, in global scope, so it can only reach what it is given.
 const encode = (text: string): string => JSON.stringify(encodeURIComponent(text))
 
+// A short stable name per function, so browser devtools list it as its own script.
+const sourceName = (source: string): string => {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < source.length; index += 1) {
+    hash = Math.imul(hash ^ source.charCodeAt(index), 0x01000193)
+  }
+  return `datastar-kit/client-${(hash >>> 0).toString(36)}.js`
+}
+
+// Keyed by a registered symbol, which no element id or global name can shadow.
+const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
+
 const call = (source: string, args: ClientArgs | undefined): string =>
-  `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(globalThis.__datastarKitFns ??= new Map(), ${encode(
-    source
+  `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
+    `${source}\n//# sourceURL=${sourceName(source)}`
   )})({ $, el, evt, get: ${action("get")}, post: ${action("post")}, put: ${action(
     "put"
   )}, patch: ${action("patch")}, delete: ${action("delete")} }, JSON.parse(decodeURIComponent(${encode(
