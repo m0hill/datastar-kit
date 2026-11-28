@@ -16,7 +16,8 @@ import { issuePriorityValues, issueStatusValues } from "../db/schema.js"
 import { invalidations } from "../realtime/hub.js"
 import { issuePriorities, issueStatuses } from "./workspace.js"
 
-const issueIdParam = z.coerce.number().int().positive()
+// Only a positive number matches, so any other id falls through to the app's 404.
+const issuePath = "/issues/:id{[1-9][0-9]*}"
 
 const issuePropertiesSchema = z.object({
   status: z.enum(issueStatusValues).optional(),
@@ -190,8 +191,8 @@ const IssueCommentsList = (props: { comments: IssueComments }) => (
 )
 
 export const registerIssuePage = (app: App) => {
-  app.get("/issues/:id", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
+  app.get(issuePath, async (c) => {
+    const issueId = Number(c.req.param("id"))
     const detail = await loadIssue(issueId)
     if (detail === null) {
       throw new HTTPException(404)
@@ -203,8 +204,8 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.get("/issues/:id/live", (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
+  app.get(`${issuePath}/live`, (c) => {
+    const issueId = Number(c.req.param("id"))
     const render = async () => [event.patch(<IssuePageContent detail={await loadIssue(issueId)} />)]
 
     return reply.live((signal) => invalidations.subscribe(signal), render, {
@@ -212,10 +213,10 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.patch("/issues/:id", async (c) => {
+  app.patch(issuePath, async (c) => {
     const form = issuePropertiesSchema.safeParse(await c.req.parseBody())
     if (!form.success) return new Response(null, { status: 400 })
-    const issueId = issueIdParam.parse(c.req.param("id"))
+    const issueId = Number(c.req.param("id"))
     await updateIssue(issueId, form.data)
     invalidations.publish()
     const issue = await loadIssueRecord(issueId)
@@ -225,11 +226,11 @@ export const registerIssuePage = (app: App) => {
     return reply.patch(<IssueProperties issue={issue} />)
   })
 
-  app.post("/issues/:id/comments", async (c) => {
+  app.post(`${issuePath}/comments`, async (c) => {
     const result = await read.validate(c.req.raw, issueState, commentSchema)
     if (result.issues) return reply.signals(issueState.invalid(result.issues))
     const input = result.value
-    const issueId = issueIdParam.parse(c.req.param("id"))
+    const issueId = Number(c.req.param("id"))
     await createComment(c.get("user"), issueId, input.commentBody)
     invalidations.publish()
     return reply.stream([
