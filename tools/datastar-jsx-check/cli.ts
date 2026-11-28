@@ -4,10 +4,18 @@ import ts from "typescript"
 import { checkProgram, diagnosticFixes, type DatastarJsxDiagnostic } from "./check.js"
 import { loadProject } from "./load-project.js"
 
-const defaultProjectPaths = ["packages", "examples"]
-  .flatMap((folder) => readdirSync(folder).map((name) => path.join(folder, name, "tsconfig.json")))
-  .filter((projectPath) => existsSync(projectPath))
-  .toSorted()
+// Every package and example in this repo, found from this file so the CLI runs from any directory.
+const repoProjectPaths = (): string[] => {
+  const root = path.resolve(import.meta.dirname, "../..")
+  return ["packages", "examples"]
+    .flatMap((folder) =>
+      readdirSync(path.join(root, folder)).map((name) =>
+        path.join(root, folder, name, "tsconfig.json")
+      )
+    )
+    .filter((projectPath) => existsSync(projectPath))
+    .toSorted()
+}
 
 const formatDiagnostic = (diagnostic: DatastarJsxDiagnostic): string => {
   const source = ts.sys.readFile(diagnostic.file)
@@ -60,4 +68,4 @@ const run = (projectPaths: readonly string[]): number => {
 }
 
 const args = process.argv.slice(2)
-process.exitCode = run(args.length === 0 ? defaultProjectPaths : args)
+process.exitCode = run(args.length === 0 ? repoProjectPaths() : args)
