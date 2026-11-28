@@ -32,8 +32,11 @@ const isSignalPathList = (value: unknown): value is readonly SignalPath[] =>
 
 // Signal names hold only letters, digits, underscores, and dots, so the dot is all that needs
 // escaping.
-const pathsPattern = (paths: readonly SignalPath[]) =>
-  regex(`^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`)
+/** Source of the regular expression that matches these paths and every path below them. */
+export const pathsSource = (paths: readonly SignalPath[]): string =>
+  `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`
+
+const pathsPattern = (paths: readonly SignalPath[]) => regex(pathsSource(paths))
 
 const resolvePaths = (paths: SignalFilterPaths | undefined) => {
   if (isSignalPath(paths)) return pathsPattern([paths])

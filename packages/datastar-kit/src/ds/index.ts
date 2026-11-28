@@ -43,6 +43,7 @@ export { client, ClientFunctionError } from "./client.js"
 export type {
   AnyClientFn,
   ClientArgs,
+  ClientArgsIn,
   ClientContext,
   ClientFetchOptions,
   ClientFn,

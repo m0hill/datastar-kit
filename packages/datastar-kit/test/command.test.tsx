@@ -1,0 +1,90 @@
+import { describe, expect, expectTypeOf, it } from "vitest"
+import { z } from "zod"
+import { command, CommandRequestError } from "../src/command.js"
+import { client, state } from "../src/ds/index.js"
+import { renderToString } from "../src/html.js"
+
+const titleForm = state("titleForm", { title: "" })
+
+const RenameIssue = command("post", "/workspaces/:workspace/issues/:id/rename", {
+  state: titleForm,
+  input: z.object({ title: z.string().trim().min(1, "Name the issue") })
+})
+
+const ArchiveIssue = command("delete", "/issues/:id")
+
+const post = (url: string, signals: unknown, method: "POST" | "PUT" = "POST") =>
+  new Request(`http://localhost${url}`, { method, body: JSON.stringify(signals) })
+
+const sse = (response: Response) => response.text()
+
+describe("command(...).at", () => {
+  it("binds encoded params and sends only the command's state", () => {
+    const bound = RenameIssue.at({ workspace: "acme co", id: 7 })
+    expect(bound.url).toBe("/workspaces/acme%20co/issues/7/rename")
+    expect(bound.toDatastarExpression()).toBe(
+      String.raw`@post("/workspaces/acme%20co/issues/7/rename", {filterSignals: {include: new RegExp("^(?:titleForm)(?:\\.|$)")}})`
+    )
+  })
+
+  it("sends no signals for a command without a state", () => {
+    expect(ArchiveIssue.at({ id: 3 }).toDatastarExpression()).toBe(
+      '@delete("/issues/3", {filterSignals: {include: new RegExp("(?!)")}})'
+    )
+  })
+
+  it("travels to a client(...) function as its plain target", () => {
+    const html = renderToString(
+      <button
+        type="button"
+        data-on:click={client([], ({ send }, { archive }) => send(archive), {
+          archive: ArchiveIssue.at({ id: 3 })
+        })}
+      />
+    )
+    const args = /JSON\.parse\(decodeURIComponent\(&quot;([^&]*)&quot;\)\)/.exec(html)?.[1] ?? ""
+    expect(JSON.parse(decodeURIComponent(args))).toEqual({
+      archive: { method: "delete", url: "/issues/3", include: "(?!)" }
+    })
+  })
+})
+
+describe("command(...).handle", () => {
+  it("passes decoded params and validated input to the handler", async () => {
+    const response = await RenameIssue.handle(
+      post("/workspaces/acme%20co/issues/7/rename", { titleForm: { title: "  Fix login " } }),
+      ({ params, input }) => {
+        expectTypeOf(params).toEqualTypeOf<{ readonly workspace: string; readonly id: string }>()
+        expectTypeOf(input).toEqualTypeOf<{ title: string }>()
+        return Response.json({ params, input })
+      }
+    )
+    expect(await response.json()).toEqual({
+      params: { workspace: "acme co", id: "7" },
+      input: { title: "Fix login" }
+    })
+  })
+
+  it("replies with the state's validation messages without running the handler", async () => {
+    let ran = false
+    const response = await RenameIssue.handle(
+      post("/workspaces/a/issues/7/rename", { titleForm: { title: " " } }),
+      () => {
+        ran = true
+        return new Response()
+      }
+    )
+    expect(ran).toBe(false)
+    expect(await sse(response)).toContain('"_errors":{"title":"Name the issue"')
+  })
+
+  it("throws when registered under another method or path", async () => {
+    const run = () => new Response()
+    await expect(
+      RenameIssue.handle(post("/workspaces/a/issues/7/rename", {}, "PUT"), run)
+    ).rejects.toThrow(CommandRequestError)
+    await expect(RenameIssue.handle(post("/issues/7/rename", {}), run)).rejects.toThrow(
+      "is not the command POST /workspaces/:workspace/issues/:id/rename"
+    )
+  })
+})

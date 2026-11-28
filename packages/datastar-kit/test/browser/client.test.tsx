@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { z } from "zod"
+import { command } from "../../src/command.js"
 import { client, mod, state } from "../../src/ds/index.js"
 import { mount, query, signalValue, text, typeInto } from "./datastar.js"
 
@@ -149,5 +151,47 @@ describe("client(...)", () => {
     expect(dialog.open).toBe(false)
     query("#open").click()
     await expect.poll(() => dialog.open).toBe(true)
+  })
+})
+
+const note = state("note", { body: "Ship it" })
+const SaveNote = command("put", "/fixtures/inspect/notes/:id", {
+  state: note,
+  input: z.object({ body: z.string() })
+})
+
+// A bound command sends only its own state, from an attribute or from a client(...) function.
+describe("command(...)", () => {
+  it("runs from an attribute and through send", async () => {
+    await mount(
+      <main data-signals={[note, form]}>
+        <button
+          id="direct"
+          type="button"
+          data-on:click={SaveNote.at({ id: "a b" })}
+        />
+        <button
+          id="sent"
+          type="button"
+          data-on:click={client(
+            [note],
+            ({ $, send }, { save }) => {
+              $.note.body = "Sent"
+              void send(save)
+            },
+            { save: SaveNote.at({ id: 9 }) }
+          )}
+        />
+      </main>
+    )
+
+    query("#direct").click()
+    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/a b")
+    expect(signalValue("inspected.method")).toBe("PUT")
+    expect(signalValue("inspected.body")).toBe('{"note":{"body":"Ship it"}}')
+
+    query("#sent").click()
+    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/9")
+    expect(signalValue("inspected.body")).toBe('{"note":{"body":"Sent"}}')
   })
 })

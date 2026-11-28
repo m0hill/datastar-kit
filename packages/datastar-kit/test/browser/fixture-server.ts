@@ -34,6 +34,7 @@ const inspect: Route = async (request) => {
 
   return reply.signals({
     inspected: {
+      method: request.method,
       path: decodeURIComponent(url.pathname),
       query: JSON.stringify(Object.fromEntries(url.searchParams)),
       header: request.headers.get("x-test"),

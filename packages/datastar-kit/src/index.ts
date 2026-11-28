@@ -3,6 +3,17 @@ export { dataAttrs } from "./data-attributes.js"
 export type { DataAttributes } from "./data-attributes.js"
 /** Datastar action, signal, expression, and modifier helpers. */
 export * from "./ds/index.js"
+
+export { command, CommandRequestError } from "./command.js"
+export type {
+  BoundCommand,
+  Command,
+  CommandContext,
+  CommandMethod,
+  CommandParams,
+  CommandTarget,
+  PathParamNames
+} from "./command.js"
 /** SSE event chunk helpers for `reply.stream()`. */
 export * as event from "./event.js"
 /** Request-boundary helpers: decode, validate, and group validation issues. */

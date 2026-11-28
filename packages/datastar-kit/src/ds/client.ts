@@ -10,6 +10,7 @@
  * The one rule: the function runs in the browser, so it cannot use variables from the server code
  * around it. Pass server values in through `args`, which are serialized as JSON.
  */
+import type { CommandTarget } from "../command.js"
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase } from "./expression.js"
 import type { AnyState, State } from "./state.js"
@@ -62,10 +63,23 @@ export interface ClientContext<Signals, E, El extends Element> {
   readonly put: FetchAction
   readonly patch: FetchAction
   readonly delete: FetchAction
+  /**
+   * Runs a command bound on the server with `.at(params)` and passed in `args`. It sends the
+   * command's state to the command's URL with the command's method.
+   */
+  readonly send: (target: CommandTarget) => Promise<void>
 }
 
-/** Values a function may receive from the server: anything JSON can carry. */
-export type ClientArgs = Readonly<Record<string, SignalValue>>
+/**
+ * Values a function may receive from the server: anything JSON can carry, and bound commands for
+ * `send`.
+ */
+export type ClientArgs = Readonly<Record<string, SignalValue | CommandTarget>>
+
+/** The args as the browser function sees them: a bound command arrives as its plain target. */
+export type ClientArgsIn<Args extends ClientArgs> = {
+  readonly [Key in keyof Args]: Args[Key] extends CommandTarget ? CommandTarget : Args[Key]
+}
 
 declare const clientBase: unique symbol
 declare const clientSite: unique symbol
@@ -115,6 +129,9 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
 // Datastar's public action syntax, which it rewrites to its own internal call.
 const action = (name: string): string => `(url, options) => @${name}(url, options)`
 
+// Written as one expression, with no semicolon, for the same reason as below.
+const send = `(target, options = { filterSignals: { include: new RegExp(target.include) } }) => target.method === "put" ? @put(target.url, options) : target.method === "patch" ? @patch(target.url, options) : target.method === "delete" ? @delete(target.url, options) : @post(target.url, options)`
+
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
 // expressions at every semicolon. Text inside a string literal is left alone, so the function and
 // its args travel as URI-encoded strings, which hold no quote, backslash or semicolon. The browser
@@ -138,7 +155,7 @@ const call = (source: string, args: ClientArgs | undefined): string =>
     `${source}\n//# sourceURL=${sourceName(source)}`
   )})({ $, el, evt, get: ${action("get")}, post: ${action("post")}, put: ${action(
     "put"
-  )}, patch: ${action("patch")}, delete: ${action("delete")} }, JSON.parse(decodeURIComponent(${encode(
+  )}, patch: ${action("patch")}, delete: ${action("delete")}, send: ${send} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})
   )})))`
 
@@ -179,7 +196,8 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  * @param states The states whose signals the function reads or writes, as `$.<name>`.
  * @param fn An arrow function or function expression. It runs in the browser, so it may only use
  *   its parameters and browser globals.
- * @param args Server values for the function, serialized as JSON.
+ * @param args Server values for the function, serialized as JSON. A bound command arrives as its
+ *   target, for `send`.
  * @throws {@link ClientFunctionError} When `fn` is not a function expression, or a bundler added
  *   helper code to it that the browser does not have.
  */
@@ -191,7 +209,7 @@ export const client = <
   Args extends ClientArgs = Record<never, never>
 >(
   states: States,
-  fn: (context: ClientContext<SignalsOf<States>, E, El>, args: Args) => R,
+  fn: (context: ClientContext<SignalsOf<States>, E, El>, args: ClientArgsIn<Args>) => R,
   ...args: keyof Args extends never ? [args?: Args] : [args: Args]
 ): ClientFn<E, El, R> => {
   void states
