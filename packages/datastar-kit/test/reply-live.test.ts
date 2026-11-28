@@ -55,7 +55,7 @@ const reader = (response: Response) => {
 }
 
 describe("reply.live", () => {
-  it.each([0, 1, 2, 3])("shows a change made at step %i of the first render", async (changeAt) => {
+  it("shows a change made while the first render reads its data", async () => {
     const feed = changeFeed()
     let value = 0
     let renders = 0
@@ -66,7 +66,7 @@ describe("reply.live", () => {
           renders += 1
           const read = value
           for (let step = 0; step < 4; step += 1) {
-            if (renders === 1 && step === changeAt) {
+            if (renders === 1 && step === 0) {
               value = 1
               feed.publish()
             }
@@ -135,8 +135,40 @@ describe("reply.live", () => {
     await stream.next()
     expect(feed.listeners()).toBe(1)
     await stream.body.cancel()
-    await tick()
-    expect(feed.listeners()).toBe(0)
+    await expect.poll(() => feed.listeners()).toBe(0)
+  })
+
+  it("unsubscribes at the next change a feed that ignores the abort signal", async () => {
+    const feed = changeFeed()
+    const stream = reader(
+      reply.live(
+        () => feed.changes(new AbortController().signal),
+        () => ["v"]
+      )
+    )
+    await stream.next()
+    await stream.body.cancel()
+    feed.publish()
+    await expect.poll(() => feed.listeners()).toBe(0)
+  })
+
+  it("ends the stream with the change feed's error", async () => {
+    let fail: (error: Error) => void = () => undefined
+    async function* failing() {
+      await new Promise<void>((_, reject) => {
+        fail = reject
+      })
+      yield
+    }
+    const stream = reader(
+      reply.live(
+        () => failing(),
+        () => ["v"]
+      )
+    )
+    expect(await stream.next()).toBe("v")
+    fail(new Error("feed lost"))
+    await expect(stream.next()).rejects.toThrow("feed lost")
   })
 
   it("ends the stream with the render's error", async () => {

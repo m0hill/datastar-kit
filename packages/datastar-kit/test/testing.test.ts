@@ -102,11 +102,12 @@ describe("readEvents", () => {
     ).rejects.toThrow(DatastarEventError)
   })
 
-  it("reads a field line without a colon as a field with an empty value", async () => {
-    const events = await readEvents(
-      reply.stream(["event: datastar-patch-signals\nid\ndata: signals {}\n\n"])
-    )
+  it("reads events split across chunks, even inside a character", async () => {
+    const bytes = new TextEncoder().encode(event.signals({ name: "Zoë" }))
+    const split = bytes.indexOf(0xc3) + 1
 
-    expect(events).toEqual([expect.objectContaining({ id: "" })])
+    const events = await readEvents(reply.stream([bytes.slice(0, split), bytes.slice(split)]))
+
+    expect(events).toEqual([expect.objectContaining({ signals: { name: "Zoë" } })])
   })
 })
