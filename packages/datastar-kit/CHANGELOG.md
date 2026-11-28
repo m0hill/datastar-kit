@@ -16,6 +16,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 
 - Signal filters take signal refs and states in `include` and `exclude`: `filterSignals: { include: [form.refs.email] }` or `{ include: form }`. Each selects its own path and every path below it, so a filter follows its state when the state is renamed. This works in fetch actions, `setAll`, `toggleAll`, `data-json-signals`, `data-on-signal-patch-filter`, `data-persist`, and `data-query-string`. Regular expressions still work, for patterns no list of refs can express.
 - A state exposes its `name`. `AnyState` is the type `data-signals` and the request readers accept.
+- The package ships its TypeScript source and declaration maps. Its source maps now resolve, and editors jump from a type to its real source.
 
 ## 0.8.0 - 2026-11-21
 
