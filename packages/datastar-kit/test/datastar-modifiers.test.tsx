@@ -22,13 +22,13 @@ describe("Datastar modifier validation", () => {
 
   it("rejects modifier wrappers on attributes without modifiers", () => {
     expect(() => renderModified("data-show", mod("$open", { once: true }))).toThrow(
-      'Datastar attribute "data-show" does not accept modifiers'
+      "data-show: it does not accept modifiers, so pass the value without mod(...). Modifiers work on data-bind, data-class:<key>,"
     )
     expect(() => renderModified("data-on", mod("$open", { prevent: true }))).toThrow(
       "data-on: data-on needs a key, such as data-on:click."
     )
     expect(() => renderModified("data-tooltip", mod("$open", { once: true }))).toThrow(
-      'Datastar attribute "data-tooltip" does not accept modifiers'
+      "data-tooltip: it does not accept modifiers"
     )
   })
 

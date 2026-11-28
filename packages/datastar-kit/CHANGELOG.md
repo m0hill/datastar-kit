@@ -21,6 +21,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 - **Breaking:** `data-signals` takes only states. Plain objects and `unsafeExpression(...)` create signals with no typed refs, so they are type errors and throw at render time, and so do modifiers, since a state already sets values only where the browser has none. The `ifMissing` modifier is removed for the same reason.
 - **Breaking:** `reply.page(...)` throws `UnplacedSignalError` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`. Before, Datastar read `undefined` in the browser. Fragments sent with `reply.patch(...)` are not checked.
 - **Breaking:** turning an expression into a string, such as `` `Hello ${form.refs.name}` `` or an expression as a child, throws `ExpressionTextError`, because the page would show the expression's source. Serializing `NaN`, `Infinity`, a `Date`, or another class instance throws instead of rendering `null` or `{}`.
+- `SignalNameError` and `ActionNameError` say why a name fails and suggest one that works, such as `Use "firstName" instead.` for `state("first-name", ...)`. `mod(...)` on an attribute without modifiers throws `DatastarAttributeError`, not `TypeError`, and lists the attributes that take modifiers.
 
 ### Added
 

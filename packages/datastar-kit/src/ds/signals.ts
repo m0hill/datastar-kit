@@ -34,11 +34,29 @@ export type SignalValueInput =
 export type SignalStateInput = Readonly<Record<string, SignalValueInput>>
 
 /**
- * Error thrown when a signal name cannot be represented by Datastar Kit helpers.
+ * The camelCase name an agent most likely meant, such as "firstName" for "first-name", or
+ * `undefined` when joining the words would not give a valid name.
+ */
+export const camelCaseName = (name: string): string | undefined => {
+  const joined = name.replace(/[^A-Za-z0-9_]+([A-Za-z0-9])?/g, (_, next: string | undefined) =>
+    next === undefined ? "" : next.toUpperCase()
+  )
+  return /^_?[A-Za-z][A-Za-z0-9_]*$/.test(joined) ? joined : undefined
+}
+
+/**
+ * Error thrown when a signal name cannot be represented by Datastar Kit helpers. The message says
+ * why and suggests a name that works.
  */
 export class SignalNameError extends Error {
   constructor(readonly signalName: string) {
-    super(`Invalid Datastar signal name: ${JSON.stringify(signalName)}`)
+    const suggestion = camelCaseName(signalName)
+    super(
+      `Invalid signal name ${JSON.stringify(signalName)}: a state, field or ref name is one word of ` +
+        "letters, digits and _, starting with a letter, or with _ and a letter to keep it in the " +
+        "browser. Datastar would rename a dash or split at a dot." +
+        (suggestion === undefined ? "" : ` Use ${JSON.stringify(suggestion)} instead.`)
+    )
   }
 }
 

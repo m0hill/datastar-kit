@@ -1,7 +1,7 @@
 import { raw, toJs, type Expr, type ExprInput } from "./expression.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import { signalRootsOf } from "./signal-roots.js"
-import type { SignalStateInput } from "./signals.js"
+import { camelCaseName, type SignalStateInput } from "./signals.js"
 
 /**
  * Options accepted by Datastar fetch actions such as `@get()` and `@post()`.
@@ -73,7 +73,12 @@ const fetchAction = (
 
 export class ActionNameError extends Error {
   constructor(readonly actionName: string) {
-    super(`Invalid Datastar action name: ${JSON.stringify(actionName)}`)
+    const suggestion = camelCaseName(actionName) ?? "myAction"
+    super(
+      `Invalid action name ${JSON.stringify(actionName)}: Datastar calls an action as @name(...), ` +
+        `so the name must be a JavaScript identifier, such as ${JSON.stringify(suggestion)}. ` +
+        "Use the same name where you register the action with Datastar's action(...)."
+    )
   }
 }
 

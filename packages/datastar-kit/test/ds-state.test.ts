@@ -122,7 +122,8 @@ describe("state helpers", () => {
 
   it("throws early for invalid state names and keys", () => {
     expect(() => state("bad-name", {})).toThrow(SignalNameError)
-    expect(() => state("page.form", {})).toThrow(SignalNameError)
+    expect(() => state("bad-name", {})).toThrow('Use "badName" instead.')
+    expect(() => state("page.form", {})).toThrow('Use "pageForm" instead.')
     expect(() => state("form", { "bad-key": "" })).toThrow(SignalNameError)
     expect(() => state("form", { "errors.name": "" })).toThrow(SignalNameError)
     expect(() => state("form", { errors: { "field.email": "" } })).toThrow(SignalNameError)

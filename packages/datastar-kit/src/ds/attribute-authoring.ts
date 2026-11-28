@@ -1,5 +1,6 @@
 import { classifyDatastarAttributeName } from "./attribute-names.js"
 import {
+  datastarAttributeDefinitions,
   isDatastarAttribute,
   isExpressionForm,
   modifierTargetOf,
@@ -40,6 +41,14 @@ export class DatastarAttributeError extends Error {
     super(`${attribute}: ${message}`)
   }
 }
+
+// The attributes mod(...) works on, for the message when it is used on another.
+const modifierAttributes = `Modifiers work on ${datastarAttributeDefinitions
+  .flatMap((definition) => [
+    ...("exactModifierTarget" in definition ? [definition.name] : []),
+    ...("keyedModifierTarget" in definition ? [`${definition.name}:<key>`] : [])
+  ])
+  .join(", ")}.`
 
 const typedFix = (resolved: ResolvedDatastarAttribute): string => {
   if (takesSignalName(resolved)) return "Pass a state ref, such as {form.refs.email}."
@@ -139,7 +148,10 @@ export const normalizeDatastarAttribute = (
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)
     if (target === undefined) {
-      throw new TypeError(`Datastar attribute ${JSON.stringify(name)} does not accept modifiers`)
+      throw new DatastarAttributeError(
+        name,
+        `it does not accept modifiers, so pass the value without mod(...). ${modifierAttributes}`
+      )
     }
 
     const suffixes = renderDatastarModifierSuffixes(target, name, value.modifiers)
