@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vitest/config"
+import { client } from "../../src/ds/client.js"
+import { unsafeExpression } from "../../src/ds/expression.js"
 import * as event from "../../src/event.js"
 import { h } from "../../src/element.js"
 import * as read from "../../src/read.js"
@@ -55,7 +57,43 @@ const send = async (response: Response, target: ServerResponse): Promise<void> =
 const releaseHeld = new Map<string, () => void>()
 const holdKey = (request: Request): string => new URL(request.url).searchParams.get("key") ?? ""
 
+// A page under a real Content-Security-Policy, in Datastar's CSP mode: `version` picks the vendored
+// Datastar, and `eval=1` adds 'unsafe-eval' to the policy.
+const cspPage: Route = async (request) => {
+  const url = new URL(request.url)
+  const version = url.searchParams.get("version") ?? ""
+  const nonce = crypto.randomUUID()
+  const policy = `script-src 'nonce-${nonce}'${url.searchParams.get("eval") === "1" ? " 'unsafe-eval'" : ""}`
+  return reply.page(
+    [
+      h("button", {
+        id: "expression",
+        type: "button",
+        "data-on:click": unsafeExpression<void>("el.dataset.clicked = 'yes'")
+      }),
+      h("button", {
+        id: "client",
+        type: "button",
+        // h(...) cannot infer the element for client(...) the way JSX does, so it is spelled out.
+        "data-on:click": client<[], PointerEvent, HTMLButtonElement, void>([], ({ el }) => {
+          el.setAttribute("data-clicked", "yes")
+        })
+      })
+    ],
+    {
+      nonce,
+      head: h("script", {
+        type: "module",
+        nonce,
+        src: `/test/browser/vendor/datastar-${version}.js`
+      })
+    },
+    { headers: { "content-security-policy": policy } }
+  )
+}
+
 const routes = new Map<string, Route>([
+  ["/fixtures/csp", cspPage],
   // Echoes the `count` signal Datastar sent, keyed by HTTP method, to check how each method
   // transports signals.
   [

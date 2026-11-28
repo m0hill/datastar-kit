@@ -259,7 +259,7 @@ return reply.page(<ProjectsPage projects={projects} />, {
 
 `title` renders a document `<title>`. `head` accepts one node or an array of nodes.
 
-To run Datastar under a strict Content Security Policy without `unsafe-eval`, pass a per-request `nonce`. It renders as `data-nonce` on `<html>`, which turns on Datastar's [CSP mode](https://data-star.dev/reference/security#csp-mode) (Datastar 1.0.3+). Generate a new random nonce for every full-page response and send it in the `script-src` directive of your `Content-Security-Policy` header. The Datastar `<script>` tag needs the nonce too, unless your policy already allows its origin (for example `'self'` when you host Datastar yourself). Element patches need no nonce:
+To run Datastar's own expressions under a Content Security Policy without `unsafe-eval`, pass a per-request `nonce`. It renders as `data-nonce` on `<html>`, which turns on Datastar's [CSP mode](https://data-star.dev/reference/security#csp-mode) (Datastar 1.0.3+). Generate a new random nonce for every full-page response and send it in the `script-src` directive of your `Content-Security-Policy` header. The Datastar `<script>` tag needs the nonce too, unless your policy already allows its origin (for example `'self'` when you host Datastar yourself). Element patches need no nonce:
 
 ```tsx
 const nonce = crypto.randomUUID()
@@ -284,6 +284,8 @@ return reply.page(
   }
 )
 ```
+
+`client(...)` functions are the exception. The browser builds each one from its source, which a policy without `'unsafe-eval'` blocks, so a page that uses them adds it: `script-src 'nonce-${nonce}' 'unsafe-eval'`. Datastar's CSP mode is about meeting a policy, not about stopping injected markup: Datastar compiles any `data-*` attribute that reaches the page, nonce or not, so escaping your HTML is still what keeps it safe.
 
 ## Layouts
 

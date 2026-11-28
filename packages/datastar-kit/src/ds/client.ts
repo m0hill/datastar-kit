@@ -9,6 +9,9 @@
  *
  * The one rule: the function runs in the browser, so it cannot use variables from the server code
  * around it. Pass server values in through `args`, which are serialized as JSON.
+ *
+ * The browser builds each function from its source with `Function(...)`, so a page that uses one
+ * needs `'unsafe-eval'` in its Content-Security-Policy `script-src`, even in Datastar's CSP mode.
  */
 import type { CommandTarget } from "../command.js"
 import type { SignalState, SignalValue } from "../types.js"
