@@ -74,7 +74,7 @@ const errorsKey = "_errors"
 const formErrorKey = "_form"
 
 /** Fields of a state that the browser sends, and so the fields a validator reports on. */
-type SentKey<T extends SignalState> = Exclude<keyof T & string, BrowserOnly>
+export type SentKey<T extends SignalState> = Exclude<keyof T & string, BrowserOnly>
 
 /**
  * Refs to a state's validation messages: one per field the browser sends, plus `_form` for

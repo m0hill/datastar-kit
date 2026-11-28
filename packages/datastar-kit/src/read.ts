@@ -1,4 +1,4 @@
-import type { AnyState } from "./ds/state.js"
+import type { AnyState, SentKey } from "./ds/state.js"
 import type { StandardSchemaV1 } from "./standard-schema.js"
 import type { SignalState } from "./types.js"
 
@@ -94,19 +94,16 @@ export interface SchemaFieldsNotSent<Fields> {
   readonly fieldsNotSent: Fields
 }
 
-// Datastar leaves signals whose name starts with "_" out of requests.
-type SentFields<T extends SignalState> = Exclude<keyof T, `_${string}`>
-
 /**
  * Accepts a schema only when every top-level field it reads is one the browser sends: a field of
  * the state whose name does not start with `_`. A misspelled or local top-level key is a type
  * error instead of a validation that can never pass.
  */
 export type SchemaFieldCheck<T extends SignalState, Input> = [
-  Exclude<keyof Input, SentFields<T>>
+  Exclude<keyof Input, SentKey<T>>
 ] extends [never]
   ? unknown
-  : SchemaFieldsNotSent<Exclude<keyof Input, SentFields<T>>>
+  : SchemaFieldsNotSent<Exclude<keyof Input, SentKey<T>>>
 
 /**
  * Decodes the signals of one `state(...)` from a request and validates them with any Standard
