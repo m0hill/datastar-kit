@@ -6,7 +6,7 @@ The example demonstrates:
 
 - `Deno.serve(...)` with `@std/http/unstable-route`;
 - server-rendered JSX through Datastar Kit's JSX runtime;
-- one named `state(...)` for the search query and the new item's name, since adding an item reads both;
+- a `search` state and a `newItem` state; adding an item reads both from one request, to tell whether the new item belongs in the filtered list;
 - Datastar signals validated with Zod;
 - search input that patches the stable `#item-list` region;
 - adding a new item with `mode: "append"`.

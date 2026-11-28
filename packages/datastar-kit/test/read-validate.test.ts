@@ -36,6 +36,20 @@ describe("read.validate", () => {
     expect(result.value).toEqual({ count: 1 })
   })
 
+  it("reads two states from one POST request", async () => {
+    const search = state("search", { query: "" })
+    const request = new Request("http://localhost/items", {
+      method: "POST",
+      body: JSON.stringify({ counter: { count: 1 }, search: { query: "ab" } })
+    })
+
+    const first = await read.validate(request, counter, CounterSignals)
+    const second = await read.validate(request, search, z.object({ query: z.string() }))
+
+    expect(first.issues ?? first.value).toEqual({ count: 1 })
+    expect(second.issues ?? second.value).toEqual({ query: "ab" })
+  })
+
   it("awaits asynchronous Standard Schema validators", async () => {
     // Any object with a `~standard` property is a schema, so a hand-written one stands in here.
     const Even: Parameters<typeof read.validate>[2] = {

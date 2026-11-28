@@ -74,10 +74,23 @@ export function parseSignals(source: SignalSource): SignalState {
   return input
 }
 
+// A body can be read once, so each request's body is kept here for the next reader. Every call
+// still parses its own copy, so one reader cannot change what another sees.
+const bodies = new WeakMap<Request, Promise<string>>()
+
+const bodyOf = (request: Request): Promise<string> => {
+  const known = bodies.get(request)
+  if (known !== undefined) return known
+  const body = request.text()
+  bodies.set(request, body)
+  return body
+}
+
 /**
  * Parses every Datastar signal a request sent.
  *
- * To read the signals of one `state(...)`, use {@link validate}.
+ * To read the signals of one `state(...)`, use {@link validate}. Both can be called any number of
+ * times on one request, for example to read two states.
  *
  * @param request Native request received by a Datastar action handler.
  * @returns Parsed Datastar signal state.
@@ -85,7 +98,7 @@ export function parseSignals(source: SignalSource): SignalState {
  * @throws {@link SignalShapeError} When the parsed payload is not a JSON object signal tree.
  */
 export async function signals(request: Request): Promise<SignalState> {
-  const body = sendsSignalsInQuery(request.method) ? "" : await request.text()
+  const body = sendsSignalsInQuery(request.method) ? "" : await bodyOf(request)
   return parseSignals({ method: request.method, url: request.url, body })
 }
 
