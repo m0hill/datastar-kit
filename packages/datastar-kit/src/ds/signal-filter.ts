@@ -12,7 +12,7 @@ export type SignalPath = (Expr & { readonly name: string }) | AnyState
 export type SignalFilterPaths = SignalPath | readonly SignalPath[] | RegExp
 
 /**
- * Datastar signal filter used by fetch actions, `@setAll()`, `@toggleAll()`, and filter-valued
+ * Datastar signal filter used by fetch actions and filter-valued
  * attributes such as `data-json-signals`.
  */
 // A type alias rather than an interface, so it fits JSX attribute value index signatures.

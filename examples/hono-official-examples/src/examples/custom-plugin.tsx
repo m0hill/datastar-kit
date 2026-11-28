@@ -24,7 +24,8 @@ example.get("/", () =>
           <button
             class="warning"
             type="button"
-            // data-alert is this example's own Datastar attribute plugin, so nothing typed covers it.
+            // data-alert is this example's own plugin and takes an expression; no typed builder makes a
+            // string literal one.
             data-alert={unsafeExpression<string>(JSON.stringify("Hello from an attribute"))}
           >
             Alert using an attribute
