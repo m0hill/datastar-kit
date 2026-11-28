@@ -12,7 +12,7 @@ import {
   type Expr,
   type SignalTarget
 } from "../src/index.js"
-import { computed, js, signal } from "./expr.js"
+import { js, signal } from "./expr.js"
 import { renderToString } from "../src/html.js"
 import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
 
@@ -87,28 +87,28 @@ typecheckOnly(() => {
   void nodes
 })
 
-// reads computed signals anywhere and writes them nowhere
+// reads expressions anywhere and writes them nowhere
 typecheckOnly(() => {
-  const label = computed<string>("label")
-  const visible = computed<boolean>("visible")
-  const element = computed<HTMLElement>("element")
+  const label = unsafeExpression<string>("$label")
+  const visible = unsafeExpression<boolean>("$visible")
+  const element = unsafeExpression<HTMLElement>("$element")
 
   const nodes = [
     <output data-text={label} />,
-    // @ts-expect-error Datastar ignores writes to a computed signal.
+    // @ts-expect-error Only a signal can be written; an expression is read-only.
     <input data-bind={label} />,
     // Radios and selects accept refs of any write type, so they need their own check.
-    // @ts-expect-error Datastar ignores writes to a computed signal.
+    // @ts-expect-error Only a signal can be written; an expression is read-only.
     <input
       type="radio"
       value="a"
       data-bind={label}
     />,
-    // @ts-expect-error Datastar ignores writes to a computed signal.
+    // @ts-expect-error Only a signal can be written; an expression is read-only.
     <select data-bind={label} />,
-    // @ts-expect-error Datastar ignores writes to a computed signal.
+    // @ts-expect-error Only a signal can be written; an expression is read-only.
     <button data-indicator={visible} />,
-    // @ts-expect-error Datastar ignores writes to a computed signal.
+    // @ts-expect-error Only a signal can be written; an expression is read-only.
     <div data-ref={element} />
   ]
 

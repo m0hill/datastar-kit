@@ -11,11 +11,6 @@ export const local = <T = unknown, Name extends string = string>(
   name: Name
 ): Signal<T, `_${Name}`> => new Signal<T, `_${Name}`>(`_${name}`)
 
-/** A read-only expression with a name, which no attribute may write to. */
-export const computed = <T = unknown, Name extends string = string>(
-  name: Name
-): Expr<T> & { readonly name: Name } => new Signal<T, Name>(name)
-
 /** Expression source with interpolated values serialized as Datastar expressions. */
 export const js = <T = unknown>(
   parts: TemplateStringsArray,
