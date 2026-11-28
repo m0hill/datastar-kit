@@ -15,3 +15,25 @@ describe("ref(...) names", () => {
     expect(() => ref("form.email", "input")).toThrow(SignalNameError)
   })
 })
+
+if (false) {
+  const form = state("form", { title: "", open: false })
+  const input = ref("box", "input")
+  // @ts-expect-error A title holds a string.
+  form.refs.title.set(1)
+  // @ts-expect-error Only a boolean signal can be toggled.
+  form.refs.title.toggle()
+  // @ts-expect-error data-ref sets an element ref, so it has no set.
+  input.set(null)
+}
+
+describe("set and toggle", () => {
+  it("write one signal as a Datastar assignment", () => {
+    const form = state("form", { title: "", open: false })
+
+    expect(form.refs.title.set('say "hi"').toDatastarExpression()).toBe(
+      '$form.title = "say \\"hi\\""'
+    )
+    expect(form.refs.open.toggle().toDatastarExpression()).toBe("$form.open = !$form.open")
+  })
+})

@@ -1,5 +1,5 @@
 import type { SignalValue } from "../types.js"
-import { ExprBase, type Expr } from "./expression.js"
+import { ExprBase, raw, toJs, type Expr } from "./expression.js"
 
 declare const signalTargetValue: unique symbol
 
@@ -93,6 +93,23 @@ export class Signal<T, Name extends string = string>
 
   toDatastarExpression(): string {
     return `$${this.name}`
+  }
+
+  /**
+   * An action that sets this signal to a value: `data-on:click={dialog.refs.open.set(false)}`.
+   * Use `client(...)` for anything more than one assignment. An element ref is set by `data-ref`,
+   * so it has no `set`.
+   */
+  set(value: T extends Element ? never : T): Expr<void> {
+    return raw(`${this.toDatastarExpression()} = ${toJs(value)}`, this.signalRoots())
+  }
+
+  /** An action that flips this boolean signal: `data-on:click={ui.refs.help.toggle()}`. */
+  toggle(this: Signal<boolean, Name>): Expr<void> {
+    return raw(
+      `${this.toDatastarExpression()} = !${this.toDatastarExpression()}`,
+      this.signalRoots()
+    )
   }
 }
 
