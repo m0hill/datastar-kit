@@ -345,6 +345,9 @@ const liveEvents = (
  * one more render, which shows the latest state: Datastar morphs the whole view, so skipped
  * intermediate states do not matter.
  *
+ * If `changes` ends, the stream sends one last render when a change is still waiting, then closes.
+ * Datastar does not reopen a closed stream unless the action sets `retry: "always"`.
+ *
  * @example
  * ```tsx
  * app.get("/workspace/live", () =>

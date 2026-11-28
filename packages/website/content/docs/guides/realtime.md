@@ -59,6 +59,8 @@ A stream written by hand often renders first and subscribes after. A change made
 
 `reply.live(...)` subscribes before it renders. Changes that arrive during a render mark the view stale once, and one more render shows all of them. Datastar morphs the whole view, so skipping the states in between loses nothing.
 
+If `changes` ends on its own, such as a subscription the server closed, the stream sends one last render when a change is still waiting, then closes. Datastar does not reopen a closed stream by default. To reconnect, and so render and subscribe again, set `retry: "always"` on the action: `data-init={get("/todos/live", { retry: "always" })}`.
+
 ## Multi-tab and multi-user sync, for free
 
 Because every stream renders current state, you get the behaviors people usually reach for a realtime framework to build:

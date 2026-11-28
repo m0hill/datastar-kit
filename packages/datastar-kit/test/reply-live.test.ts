@@ -152,6 +152,21 @@ describe("reply.live", () => {
     await expect.poll(() => feed.listeners()).toBe(0)
   })
 
+  it("closes after rendering the last change when the change feed ends", async () => {
+    async function* oneChange() {
+      yield
+    }
+    const stream = reader(
+      reply.live(
+        () => oneChange(),
+        () => ["v"]
+      )
+    )
+
+    expect([await stream.next(), await stream.next()]).toEqual(["v", "v"])
+    await expect(stream.body.read()).resolves.toEqual({ done: true, value: undefined })
+  })
+
   it("ends the stream with the change feed's error", async () => {
     let fail: (error: Error) => void = () => undefined
     async function* failing() {
