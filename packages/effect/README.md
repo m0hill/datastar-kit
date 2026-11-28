@@ -135,7 +135,6 @@ Services reach routes through `HttpRouter.provideRequest(layer)`, which builds t
 | `read.signals`                     | Read the current request's Datastar signals, without a schema.                                                 |
 | `read.decode(state, schema)`       | Read one state's signals and decode them with an Effect schema, reporting every invalid field.                 |
 | `read.issues(error)`               | A `SchemaError`'s issues, for `state.invalid(...)`: `reply.signals(form.invalid(read.issues(error)))`.         |
-| `read.flattenError(error)`         | Group a `SchemaError`'s messages into `{ form, fields }` by dot path.                                          |
 | `read.SignalReadError`             | The signals were not JSON, or not a JSON object. `cause` is datastar-kit's error. Unhandled, it answers `400`. |
 | `reply.page(body, options?)`       | A full HTML document.                                                                                          |
 | `reply.patch(elements, options?)`  | Patch elements into the page.                                                                                  |

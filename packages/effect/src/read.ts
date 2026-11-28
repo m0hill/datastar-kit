@@ -67,12 +67,9 @@ export const decode = <T extends SignalState, S extends Schema.Constraint>(
 
 const standardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 
-/** Groups a `SchemaError`'s messages by dot path, in the shape of Zod's `flattenError`. */
-export const flattenError = (error: Schema.SchemaError): core.FlattenedIssues =>
-  core.flattenIssues(standardIssues(error.issue).issues)
-
 /**
  * A `SchemaError`'s issues in the Standard Schema shape, for `state.invalid(...)`:
- * `reply.signals(form.invalid(read.issues(error)))`.
+ * `reply.signals(form.invalid(read.issues(error)))`. For every message by full path, pass them to
+ * datastar-kit's `read.flattenIssues(...)`.
  */
 export const issues = (error: Schema.SchemaError) => standardIssues(error.issue).issues

@@ -1,6 +1,6 @@
 import { Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { state } from "datastar-kit"
+import { read as kitRead, state } from "datastar-kit"
 import { describe, expect, it } from "vitest"
 import { read } from "../src/index.js"
 
@@ -24,7 +24,9 @@ const decodeRoute = (method: "GET" | "POST") =>
       Effect.map((value) => HttpServerResponse.jsonUnsafe({ value })),
       Effect.catchTags({
         SchemaError: (error) =>
-          Effect.succeed(HttpServerResponse.jsonUnsafe({ errors: read.flattenError(error) })),
+          Effect.succeed(
+            HttpServerResponse.jsonUnsafe({ errors: kitRead.flattenIssues(read.issues(error)) })
+          ),
         SignalReadError: (error) =>
           Effect.succeed(HttpServerResponse.text(error.cause.message, { status: 400 }))
       })
