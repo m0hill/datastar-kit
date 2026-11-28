@@ -48,9 +48,11 @@ describe("Datastar JSX checker", () => {
       ["unsupported-rich-attribute", undefined],
       ["unsupported-rich-attribute", undefined],
       ["unsupported-rich-attribute", undefined],
-      ["unknown-vendor-attribute", undefined],
+      ["unknown-vendor-attribute", undefined]
     ])
-    const rich = diagnostics.filter((diagnostic) => diagnostic.code === "unsupported-rich-attribute")
+    const rich = diagnostics.filter(
+      (diagnostic) => diagnostic.code === "unsupported-rich-attribute"
+    )
     expect(rich[0]?.message).toBe(
       'Attribute "custom-object" only accepts primitive values; expressions, arrays, and objects require a data-* attribute'
     )
