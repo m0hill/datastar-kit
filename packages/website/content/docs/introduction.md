@@ -56,6 +56,23 @@ For TSX views, configure TypeScript once:
 }
 ```
 
+Add the lint rule for `client(...)` functions. A `client(...)` function runs in the browser, so a
+server variable it uses compiles but fails only when a user triggers it. The rule reports it while
+you type:
+
+```sh
+npm i -D @datastar-kit/oxlint-plugin
+```
+
+In `.oxlintrc.json` (the plugin also works in ESLint; see its README):
+
+```json
+{
+  "jsPlugins": [{ "name": "datastar-kit", "specifier": "@datastar-kit/oxlint-plugin" }],
+  "rules": { "datastar-kit/no-server-capture": "error" }
+}
+```
+
 ## First handler
 
 This is a complete counter in one fetch-compatible handler:

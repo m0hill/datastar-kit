@@ -92,6 +92,23 @@ and render the same HTML. For TSX views, set `jsxImportSource`:
 }
 ```
 
+Add the lint rule for `client(...)` functions. A `client(...)` function runs in the browser, so a
+server variable it uses compiles but fails only when a user triggers it. The rule reports it while
+you type:
+
+```sh
+npm i -D @datastar-kit/oxlint-plugin
+```
+
+In `.oxlintrc.json` (the plugin also works in ESLint; see its README):
+
+```json
+{
+  "jsPlugins": [{ "name": "datastar-kit", "specifier": "@datastar-kit/oxlint-plugin" }],
+  "rules": { "datastar-kit/no-server-capture": "error" }
+}
+```
+
 See [datastar-kit.dev](https://datastar-kit.dev) for the programming model, guides, API reference, and runnable examples.
 
 ## Repository
