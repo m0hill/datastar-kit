@@ -271,8 +271,6 @@ export type LiveRender = readonly SseChunkInput[]
 /** Changes to the resource a live stream shows. Each item means "render again"; its value is unused. */
 export type LiveChanges = (signal: AbortSignal) => AsyncIterable<unknown>
 
-type Waiting = { readonly wake: () => void }
-
 // A hand-written iterator rather than a generator, so a disconnect ends an idle stream at once
 // instead of waiting behind a pending next().
 const liveEvents = (
@@ -285,12 +283,12 @@ const liveEvents = (
   let stale = true
   let ended = false
   let failure: { readonly error: unknown } | undefined
-  let waiting: Waiting | undefined
+  let waiting: (() => void) | undefined
 
   const wake = () => {
     const current = waiting
     waiting = undefined
-    current?.wake()
+    current?.()
   }
   const end = () => {
     ended = true
@@ -313,7 +311,6 @@ const liveEvents = (
     }
   }
   void pump()
-  signal.addEventListener("abort", end, { once: true })
 
   return {
     async next() {
@@ -330,12 +327,13 @@ const liveEvents = (
         }
         // oxlint-disable-next-line no-await-in-loop
         await new Promise<void>((resolve) => {
-          waiting = { wake: resolve }
+          waiting = resolve
         })
       }
     },
     async return() {
       end()
+      // Ends a source that ignores the abort signal at its next change, instead of never.
       await source.return?.()
       return { done: true, value: undefined }
     }
