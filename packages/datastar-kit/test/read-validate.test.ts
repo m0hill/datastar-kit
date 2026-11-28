@@ -17,6 +17,9 @@ if (false) {
   const ReadsLocal = z.object({ name: z.string(), _draft: z.object({ name: z.string() }) })
   // @ts-expect-error Datastar never sends "_draft", so this schema could never pass.
   void read.validate(request, form, ReadsLocal)
+  const menu = state("_menu", { open: false })
+  // @ts-expect-error Datastar never sends the "_menu" state, so this schema could never pass.
+  void read.validate(request, menu, z.object({ open: z.boolean() }))
 }
 
 describe("read.validate", () => {

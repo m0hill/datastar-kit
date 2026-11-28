@@ -273,6 +273,11 @@ const buildState = <T extends SignalState, Name extends string>(
  * change it with `patch` or `reset`. A state holds one validation message per field the browser
  * sends, under `errors`; do not declare an errors field yourself.
  *
+ * Names starting with `_` stay in the browser: the server can send them, but never receives them.
+ * Use that for UI state the server does not need, either for one field, as in
+ * `state("search", { query: "", _open: false })`, or for the whole state, as in
+ * `state("_menu", { open: false })`.
+ *
  * @example
  * ```tsx
  * const signup = state("signup", { email: "" })

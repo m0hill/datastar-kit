@@ -106,11 +106,23 @@ export type SchemaFieldCheck<T extends SignalState, Input> = [
   : SchemaFieldsNotSent<Exclude<keyof Input, SentKey<T>>>
 
 /**
+ * Accepts a state only when the browser sends it: a state whose name starts with `_` stays in the
+ * browser, so reading it is a type error whose message names the rule, instead of a validation
+ * that can never pass.
+ */
+export type StateNameCheck<Name extends string> = Name extends `_${string}`
+  ? {
+      readonly [Message in `The state ${Name} starts with an underscore, so the browser never sends it. Rename it without the underscore to read it on the server.`]: never
+    }
+  : unknown
+
+/**
  * Decodes the signals of one `state(...)` from a request and validates them with any Standard
  * Schema validator. The schema describes the state's own fields, and issue paths are relative to
  * the state, so they line up with its keys. When the request sent none of the state's signals,
- * the schema receives `undefined` and reports that as an issue. Every top-level field the
- * schema reads must be a field of the state that the browser sends, so not one starting with `_`.
+ * the schema receives `undefined` and reports that as an issue. The browser never sends a name
+ * starting with `_`, so the state's name must not start with one, and every top-level field the
+ * schema reads must be a field of the state that does not start with one either.
  *
  * @param request Native request received by a Datastar action handler.
  * @param state State whose signals to validate.
@@ -119,9 +131,13 @@ export type SchemaFieldCheck<T extends SignalState, Input> = [
  * @throws {@link SignalParseError} When the Datastar signal payload is not valid JSON.
  * @throws {@link SignalShapeError} When the parsed payload is not a JSON object signal tree.
  */
-export async function validate<T extends SignalState, Schema extends StandardSchemaV1>(
+export async function validate<
+  T extends SignalState,
+  const Name extends string,
+  Schema extends StandardSchemaV1
+>(
   request: Request,
-  state: AnyState<T>,
+  state: AnyState<T> & { readonly name: Name } & StateNameCheck<Name>,
   schema: Schema & SchemaFieldCheck<T, StandardSchemaV1.InferInput<Schema>>
 ): Promise<StandardSchemaV1.Result<StandardSchemaV1.InferOutput<Schema>>> {
   const all = await signals(request)
