@@ -169,6 +169,63 @@ On the server, read the fields with `await request.formData()` and validate them
 
 ## Browser libraries
 
-Browser logic is `client(...)`, and setting one signal is `ref.set(value)` or `ref.toggle()`. When the code needs a browser library, such as a chart or drag-and-drop list, wrap it in a custom element in a browser module. The element imports the library, sets it up in `connectedCallback`, cleans up in `disconnectedCallback`, and reports back with DOM events that `data-on:<event>` handles. Register it in `CustomJsxElements` and `CustomJsxEvents` so its props and events are typed; see [Typed attributes and autocomplete](html-and-jsx.md#typed-attributes-and-autocomplete).
+Browser logic is `client(...)`, and setting one signal is `ref.set(value)` or `ref.toggle()`. When the code needs a browser library, such as a chart or drag-and-drop list, wrap it in a custom element in a browser TypeScript file. The element imports the library, sets it up in `connectedCallback`, cleans up in `disconnectedCallback`, and reports back with DOM events. The same file declares the element and its event for the server's JSX, so the two cannot drift apart:
+
+```ts
+// src/browser/sortable-list.ts, bundled for the browser with esbuild or any bundler
+import SortableJS from "sortablejs"
+
+type ReorderedDetail = { readonly orderInfo: string }
+
+export class SortableList extends HTMLElement {
+  #sortable: SortableJS | undefined
+
+  connectedCallback() {
+    this.#sortable = SortableJS.create(this, {
+      onEnd: ({ oldIndex, newIndex }) => {
+        if (oldIndex === undefined || newIndex === undefined) return
+        const detail = { orderInfo: `Moved from ${oldIndex + 1} to ${newIndex + 1}` }
+        this.dispatchEvent(new CustomEvent<ReorderedDetail>("reordered", { detail }))
+      }
+    })
+  }
+
+  disconnectedCallback() {
+    this.#sortable?.destroy()
+  }
+}
+
+customElements.define("sortable-list", SortableList)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "sortable-list": SortableList
+  }
+}
+
+declare module "datastar-kit/jsx-runtime" {
+  interface CustomJsxElements {
+    "sortable-list": Record<never, never>
+  }
+  interface CustomJsxEvents {
+    reordered: ReorderedDetail
+  }
+}
+```
+
+The page loads the bundle with a `<script type="module">` and uses the element like any other. `evt.detail` is typed from the event, and `el` is the element's own class:
+
+```tsx
+<sortable-list
+  data-on:reordered={client([order], ({ $, evt }) => {
+    $._order.info = evt.detail.orderInfo
+  })}
+>
+  <button type="button">Item 1</button>
+  <button type="button">Item 2</button>
+</sortable-list>
+```
+
+The server's TypeScript project must include the browser file so it sees the declarations; it never imports or runs the code. See the SortableJS, web component, and custom event pages in `examples/hono-official-examples`.
 
 Next: [Element patches](patch-elements.md).

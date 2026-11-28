@@ -15,15 +15,15 @@ example.get("/", () =>
       source="https://data-star.dev/examples/custom_event"
     >
       <div class="stack">
-        <p
+        <event-clock
           id="custom-event-target"
           class="event-output"
           data-signals={lastEvent}
           data-on:myevent={client([lastEvent], ({ $, evt }) => {
-            $._lastEvent.details = String(evt.detail)
+            $._lastEvent.details = evt.detail
           })}
           data-text={client([lastEvent], ({ $ }) => `Last Event Details: ${$._lastEvent.details}`)}
-        ></p>
+        ></event-clock>
       </div>
     </ExampleLayout>,
     {
@@ -31,7 +31,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/custom-event.js"
+          src="/public/build/event-clock.js"
         />
       )
     }

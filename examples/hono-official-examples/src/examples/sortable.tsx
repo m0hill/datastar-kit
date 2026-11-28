@@ -20,7 +20,7 @@ example.get("/", () =>
           data-signals={order}
           data-text={order.refs.info}
         ></output>
-        <div
+        <sortable-list
           id="sortContainer"
           class="sortable-list"
           data-on:reordered={client([order], ({ $, evt }) => {
@@ -30,7 +30,7 @@ example.get("/", () =>
           {Array.from({ length: 5 }, (_, index) => (
             <button type="button">Item {index + 1}</button>
           ))}
-        </div>
+        </sortable-list>
       </div>
     </ExampleLayout>,
     {
@@ -38,7 +38,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/sortable.js"
+          src="/public/build/sortable-list.js"
         />
       )
     }

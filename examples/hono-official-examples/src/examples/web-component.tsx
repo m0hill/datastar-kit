@@ -39,7 +39,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/reverse-component.js"
+          src="/public/build/reverse-component.js"
         />
       )
     }
