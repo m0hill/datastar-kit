@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 import { command } from "../../src/command.js"
-import { client, mod, state } from "../../src/ds/index.js"
+import { client, mod, ref, state } from "../../src/ds/index.js"
 import { mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 const menu = state("menu", { open: false })
@@ -193,5 +193,28 @@ describe("command(...)", () => {
     query("#sent").click()
     await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/notes/9")
     expect(signalValue("inspected.body")).toBe('{"note":{"body":"Sent"}}')
+  })
+})
+
+const searchBox = ref("searchBox", "input")
+
+describe("ref(...)", () => {
+  it("hands a client(...) function the element data-ref set", async () => {
+    await mount(
+      <main data-signals={[form]}>
+        <input
+          id="search-box"
+          data-ref={searchBox}
+        />
+        <button
+          id="focus"
+          type="button"
+          data-on:click={client([searchBox], ({ $ }) => $.searchBox.focus())}
+        />
+      </main>
+    )
+
+    query("#focus").click()
+    await expect.poll(() => document.activeElement?.id).toBe("search-box")
   })
 })

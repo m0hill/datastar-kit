@@ -134,3 +134,37 @@ export type Computed<T, Name extends string = string> = Expr<T> & { readonly nam
 export const computed = <T = unknown, Name extends string = string>(
   name: Name
 ): Computed<T, Name> => signal<T, Name>(name)
+
+/**
+ * A typed reference to a signal holding an element, which `data-ref={ref}` sets.
+ *
+ * @typeParam E Element the signal holds.
+ * @typeParam Name Signal name.
+ */
+export type Ref<E extends Element, Name extends string = string> = Signal<E, Name>
+
+/**
+ * Declares a signal that holds an element. Name the tag it points at: `data-ref={ref}` then fits
+ * only that element, and a `client(...)` function that lists the ref gets the element as
+ * `$.<name>`, typed.
+ *
+ * @example
+ * ```tsx
+ * const search = ref("searchInput", "input")
+ *
+ * <input data-ref={search} />
+ * <button data-on:click={client([search], ({ $ }) => $.searchInput.focus())}>Search</button>
+ * ```
+ *
+ * @param name Signal name. It cannot contain a dot.
+ * @param tag The element's tag, which types the signal; it is not rendered.
+ * @throws {@link SignalNameError} When the name is not a valid signal name or contains a dot.
+ */
+export const ref = <const Name extends string, Tag extends keyof HTMLElementTagNameMap>(
+  name: Name,
+  tag: Tag
+): Ref<HTMLElementTagNameMap[Tag], Name> => {
+  void tag
+  if (name.includes(".")) throw new SignalNameError(name)
+  return new Signal(name)
+}

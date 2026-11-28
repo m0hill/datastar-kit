@@ -12,7 +12,7 @@
  */
 import type { CommandTarget } from "../command.js"
 import type { SignalState, SignalValue } from "../types.js"
-import { ExprBase } from "./expression.js"
+import { ExprBase, type Expr } from "./expression.js"
 import type { AnyState, State } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
@@ -27,14 +27,27 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   ? I
   : never
 
-/** The `$` a function sees: each listed state's fields under the state's name, writable. */
-export type SignalsOf<States extends ReadonlyArray<AnyState>> = [States[number]] extends [never]
+/** What a `client(...)` function can list: states, and refs to elements. */
+export type ClientSignals = AnyState | ElementRef
+
+// Any ref, whatever its element: a ref is read-only here, so only its read side matters.
+type ElementRef = Expr<Element> & { readonly name: string }
+
+/**
+ * The `$` a function sees: each listed state's fields under the state's name, writable, and each
+ * listed ref's element under its name.
+ */
+export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[number]] extends [
+  never
+]
   ? Record<never, never>
   : UnionToIntersection<
       States[number] extends infer S
         ? S extends State<infer T extends SignalState, infer Name extends string>
           ? { [Key in Name]: Writable<T> }
-          : never
+          : S extends Expr<infer E> & { readonly name: infer Name extends string }
+            ? { readonly [Key in Name]: E }
+            : never
         : never
     >
 
@@ -193,7 +206,8 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  * <ul data-show={client([menu], ({ $ }) => $.menu.open)} />
  * ```
  *
- * @param states The states whose signals the function reads or writes, as `$.<name>`.
+ * @param states The states whose signals the function reads or writes, and the refs whose elements
+ *   it uses, each as `$.<name>`.
  * @param fn An arrow function or function expression. It runs in the browser, so it may only use
  *   its parameters and browser globals.
  * @param args Server values for the function, serialized as JSON. A bound command arrives as its
@@ -202,7 +216,7 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  *   helper code to it that the browser does not have.
  */
 export const client = <
-  const States extends ReadonlyArray<AnyState>,
+  const States extends ReadonlyArray<ClientSignals>,
   E = undefined,
   El extends Element = Element,
   R = unknown,

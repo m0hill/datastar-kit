@@ -47,6 +47,7 @@ export type {
   ClientContext,
   ClientFetchOptions,
   ClientFn,
+  ClientSignals,
   SignalsOf
 } from "./client.js"
 export type { DatastarFunction, Expr, ExprInput } from "./expression.js"
@@ -60,8 +61,8 @@ export type {
   TimingModifierOptions
 } from "./modifiers.js"
 
-export { computed, local, Signal, SignalNameError, signal } from "./signals.js"
-export type { Computed, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
+export { computed, local, ref, Signal, SignalNameError, signal } from "./signals.js"
+export type { Computed, Ref, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 
 export { state } from "./state.js"
 export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./state.js"

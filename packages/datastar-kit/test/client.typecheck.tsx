@@ -1,5 +1,5 @@
 // Type-only checks for client(...): the attribute it is placed on types the function.
-import { client, mod, state } from "../src/ds/index.js"
+import { client, mod, ref, state } from "../src/ds/index.js"
 
 const form = state("form", { title: "", count: 0 })
 const menu = state("menu", { open: false })
@@ -99,3 +99,21 @@ client([form], (_, { id }: { id: number }) => id)
 client([form], () => {}, { run: () => 1 })
 // @ts-expect-error post takes a URL string
 client([form], ({ post }) => post(42))
+
+const searchInput = ref("searchInput", "input")
+
+export const refs = (
+  <main>
+    <input data-ref={searchInput} />
+    {/* @ts-expect-error A ref to an input does not fit a div. */}
+    <div data-ref={searchInput} />
+    <button
+      type="button"
+      data-on:click={client([searchInput, form], ({ $ }) => {
+        probe($.searchInput).exact<HTMLInputElement>()
+        $.searchInput.focus()
+        $.form.title = $.searchInput.value
+      })}
+    />
+  </main>
+)
