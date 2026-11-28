@@ -5,6 +5,10 @@
     {
       "name": "anti-slop",
       "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "datastar-kit",
+      "specifier": "./packages/oxlint-plugin/src/index.ts"
     }
   ],
   "categories": {
@@ -37,7 +41,8 @@
     ".pi/**",
     ".roo/**",
     ".windsurf/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
+    "packages/oxlint-plugin/test/fixtures/**"
   ],
   "rules": {
     "no-constant-condition": "off",
@@ -63,7 +68,8 @@
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error"
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "datastar-kit/no-server-capture": "error"
   },
   "overrides": [
     {

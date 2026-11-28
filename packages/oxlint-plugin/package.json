@@ -1,0 +1,61 @@
+{
+  "name": "@datastar-kit/oxlint-plugin",
+  "version": "0.1.0",
+  "description": "Lint rules for datastar-kit apps: catch server variables used inside client() functions",
+  "homepage": "https://datastar-kit.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/m0hill/datastar-kit.git",
+    "directory": "packages/oxlint-plugin"
+  },
+  "bugs": {
+    "url": "https://github.com/m0hill/datastar-kit/issues"
+  },
+  "author": "Mohil",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build:only": "pnpm run build",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "pnpm run build"
+  },
+  "keywords": [
+    "datastar",
+    "oxlint",
+    "eslint",
+    "lint"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@oxlint/plugins": "^1.88.0"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "^1.88.0",
+    "@types/node": "^24.10.1",
+    "oxlint": "^1.88.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.14",
+    "zod": "^4.4.3"
+  }
+}
