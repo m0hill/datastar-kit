@@ -24,11 +24,14 @@ const panel = state("panel", { visible: false })
 const visible = panel.refs.visible
 const widget = ref("widget", "section")
 const todo = { id: 1 }
+type Title = string & { readonly brand: "Title" }
+declare const title: Title
 const RichComponent = (_props: { readonly payload: { readonly id: number } }) => <div />
 
 export const positiveFixture = (
   <main>
     <div data-show={visible} />
+    <div title={title} />
     <li data-id={todo.id} />
     <div children={<span>Child</span>} />
     <button data-focus-when={visible} />
