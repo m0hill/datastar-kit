@@ -105,9 +105,15 @@ class BoundCommandExpr extends ExprBase<void> implements CommandTarget {
     readonly method: CommandMethod,
     readonly url: string,
     readonly include: string,
-    readonly contentType: "json" | "form"
+    readonly contentType: "json" | "form",
+    private readonly roots: readonly string[]
   ) {
     super()
+  }
+
+  // A command sends its state's signals, so the page must hold them.
+  override signalRoots(): readonly string[] {
+    return this.roots
   }
 
   toDatastarExpression(): string {
@@ -172,6 +178,7 @@ const build = <Path extends string, Input>(
   read: (request: Request) => Promise<StandardSchemaV1.Result<Input>>
 ): Command<Path, Input> => {
   const include = state === undefined ? nothing : pathsSource([state])
+  const roots = state === undefined ? [] : [state.name]
   const names = [...path.matchAll(paramPattern)].map((match) => match[1] ?? "")
   // Matched against the end of the pathname, so an app mounted under a base path still matches.
   const matcher = new RegExp(
@@ -193,7 +200,7 @@ const build = <Path extends string, Input>(
         }
         return encodeURIComponent(String(value))
       })
-      return new BoundCommandExpr(method, url, include, contentType)
+      return new BoundCommandExpr(method, url, include, contentType, roots)
     },
     async handle(request, run) {
       const matched = matcher.exec(new URL(request.url).pathname)

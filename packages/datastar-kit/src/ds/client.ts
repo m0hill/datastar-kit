@@ -188,12 +188,19 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
   declare readonly [clientBase]: true
   declare readonly [clientSite]: (evt: E, el: El) => R
 
-  constructor(private readonly code: string) {
+  constructor(
+    private readonly code: string,
+    private readonly roots: readonly string[]
+  ) {
     super()
   }
 
   toDatastarExpression(): string {
     return this.code
+  }
+
+  override signalRoots(): readonly string[] {
+    return this.roots
   }
 }
 
@@ -236,6 +243,8 @@ export const client = <
   fn: (context: ClientContext<SignalsOf<States>, E, El>, args: ClientArgsIn<Args>) => R,
   ...args: keyof Args extends never ? [args?: Args] : [args: Args]
 ): ClientFn<E, El, R> => {
-  void states
-  return new ClientExpr<E, El, R>(call(sourceOf(fn), args[0]))
+  return new ClientExpr<E, El, R>(
+    call(sourceOf(fn), args[0]),
+    states.map((item) => item.name)
+  )
 }

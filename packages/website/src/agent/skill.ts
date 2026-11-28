@@ -112,6 +112,9 @@ const Signup = () => (
   Two states on one page need different names; the same name twice throws at
   render. For UI repeated per row, put the row in the name:
   \`\`state(\`row\${id}\`, {...})\`\`.
+- \`reply.page(...)\` throws \`UnplacedSignalError\` when the page reads a state it
+  never puts on itself, or a \`ref(...)\` no element sets with \`data-ref\`. Fix it
+  by adding the state to a \`data-signals\` on the page, not by removing the reader.
 
 ## Reading signals at the request boundary
 

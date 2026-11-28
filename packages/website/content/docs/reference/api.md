@@ -41,6 +41,8 @@ The root package exports typed signal state, browser functions, commands, and fe
 | `unsafeExpression(code)`          | Raw Datastar expression source, for what typed values cannot express. Nothing checks it.                                                                                                     |
 | `ClientFunctionError`             | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                                            |
 | `CommandRequestError`             | Thrown when a command handles a request of another method or path.                                                                                                                           |
+| `UnplacedSignalError`             | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                                        |
+| `ExpressionTextError`             | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                                        |
 
 ### Actions
 

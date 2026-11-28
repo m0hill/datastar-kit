@@ -1,4 +1,5 @@
 import { isDatastarPresenceAttribute } from "./ds/attribute-metadata.js"
+import { assertPagePlacesSignals } from "./ds/page-signals.js"
 
 /**
  * A primitive value that can be serialized as an HTML attribute value.
@@ -273,21 +274,23 @@ export interface PageOptions {
  * @param body Children rendered inside the document `<body>`.
  * @param options Document rendering options.
  * @returns Serialized HTML document markup, starting with `<!doctype html>`.
+ * @throws {@link UnplacedSignalError} When the page reads a state or ref it never puts on itself.
  */
 export const renderPage = (
   body: HtmlChild | readonly HtmlChild[],
   options: PageOptions = {}
-): string =>
-  `<!doctype html>${renderToString(
+): string => {
+  const page = htmlNode(
+    "html",
+    { lang: options.lang ?? "en", "data-nonce": options.nonce },
     htmlNode(
-      "html",
-      { lang: options.lang ?? "en", "data-nonce": options.nonce },
-      htmlNode(
-        "head",
-        {},
-        options.title === undefined ? null : htmlNode("title", {}, options.title),
-        options.head
-      ),
-      htmlNode("body", {}, body)
-    )
-  )}`
+      "head",
+      {},
+      options.title === undefined ? null : htmlNode("title", {}, options.title),
+      options.head
+    ),
+    htmlNode("body", {}, body)
+  )
+  assertPagePlacesSignals(page)
+  return `<!doctype html>${renderToString(page)}`
+}

@@ -1,4 +1,5 @@
 import { normalizeDatastarAttribute } from "./ds/attribute-authoring.js"
+import { recordSignalUse } from "./ds/page-signals.js"
 import type { DatastarAttributeValue } from "./ds/attribute-types.js"
 import {
   htmlNode,
@@ -88,10 +89,12 @@ export type JsxTag = string | JsxComponent
  *
  * @internal
  */
-export const buildElement = (tag: JsxTag, input: JsxInput | null): HtmlChild =>
-  typeof tag === "function"
-    ? tag(componentProps(input))
-    : htmlNode(tag, elementProps(input), ...childList(input?.children))
+export const buildElement = (tag: JsxTag, input: JsxInput | null): HtmlChild => {
+  if (typeof tag === "function") return tag(componentProps(input))
+  const node = htmlNode(tag, elementProps(input), ...childList(input?.children))
+  recordSignalUse(node, Object.entries(input ?? {}))
+  return node
+}
 
 // Children may come positionally, so a component's props need not include them.
 type ComponentInput<Props> = Omit<Props, "children"> &

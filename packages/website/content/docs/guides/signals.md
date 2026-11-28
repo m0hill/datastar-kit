@@ -81,6 +81,8 @@ A page with several pieces of UI lists their states:
 <main data-signals={[signup, search]} />
 ```
 
+`reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a command that sends it is bound. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. Fragments sent with `reply.patch(...)` are not checked, since they land on a page that already holds its states.
+
 Two states on one page need different names, because states with the same name share signals. Listing two with the same name throws when the page renders. When the same piece of UI appears several times, such as an edit form per row, put the row in the name: ``state(`row${id}`, { ... })``.
 
 Change a state's signals only through its helpers. A signal name written by hand, such as `reply.signals({ email: "" })`, creates a separate top-level `$email` and leaves `$signup.email` as it was.

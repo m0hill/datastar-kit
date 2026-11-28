@@ -28,6 +28,7 @@ export { preserve } from "./attributes.js"
 export { DatastarAttributeError } from "./attribute-authoring.js"
 
 export { ExpressionTextError, unsafeExpression } from "./expression.js"
+export { UnplacedSignalError } from "./page-signals.js"
 export { client, ClientFunctionError } from "./client.js"
 export type {
   AnyClientFn,

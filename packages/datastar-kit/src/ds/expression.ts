@@ -38,6 +38,14 @@ export abstract class ExprBase<T = unknown> implements Expr<T> {
 
   abstract toDatastarExpression(): string
 
+  /**
+   * @internal The top-level signals this expression reads, such as `form` for `$form.email`, so a
+   * page can check that it puts each one on itself.
+   */
+  signalRoots(): readonly string[] {
+    return []
+  }
+
   toString(): never {
     throw new ExpressionTextError(this.toDatastarExpression())
   }
