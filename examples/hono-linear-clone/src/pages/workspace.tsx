@@ -1,5 +1,5 @@
 import { getCookie } from "hono/cookie"
-import { event, read, reply, state, get, js, mod, post } from "datastar-kit"
+import { client, event, read, reply, state, get, mod, post } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import { deleteSessionCookie, deleteSession } from "../auth/session.js"
@@ -291,7 +291,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
   <form
     class="bg-surface border border-border w-full max-w-130 flex flex-col gap-4 p-5 shadow-[0_20px_40px_rgba(0,0,0,0.4)]"
     data-on:submit={mod(post("/issues"), { prevent: true })}
-    data-on:click={js`evt.stopPropagation()`}
+    data-on:click={client([], ({ evt }) => evt.stopPropagation())}
   >
     <div class="flex items-center justify-between border-b border-border pb-3 -mx-5 px-5 -mt-1">
       <div class="flex items-center gap-2">
@@ -301,7 +301,9 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn h-8 w-8 p-0"
-        data-on:click={js`${issueDialog.refs.open} = false`}
+        data-on:click={client([issueDialog], ({ $ }) => {
+          $.issueDialog.open = false
+        })}
       >
         <svg
           width="14"
@@ -375,7 +377,9 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn"
-        data-on:click={js`${issueDialog.refs.open} = false`}
+        data-on:click={client([issueDialog], ({ $ }) => {
+          $.issueDialog.open = false
+        })}
       >
         Cancel
       </button>
@@ -393,9 +397,16 @@ const IssueModal = (props: { projects: Project[] }) => (
   <dialog
     id="issue-modal"
     class="bg-transparent p-0 m-0 max-w-none max-h-none w-full h-full border-0"
-    data-effect={js`${issueDialog.refs.open} ? (!el.open && el.showModal()) : (el.open && el.close())`}
-    data-on:click={js`if (evt.target === el) { ${issueDialog.refs.open} = false }`}
-    data-on:close={js`${issueDialog.refs.open} = false`}
+    data-effect={client([issueDialog], ({ $, el }) => {
+      if ($.issueDialog.open && !el.open) el.showModal()
+      if (!$.issueDialog.open && el.open) el.close()
+    })}
+    data-on:click={client([issueDialog], ({ evt, el, $ }) => {
+      if (evt.target === el) $.issueDialog.open = false
+    })}
+    data-on:close={client([issueDialog], ({ $ }) => {
+      $.issueDialog.open = false
+    })}
   >
     <div class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4">
       <div id="modal-content">
