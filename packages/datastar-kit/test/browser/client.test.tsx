@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { client, ref, state } from "../../src/index.js"
-import { mount, query, signalValue, text, typeInto } from "./datastar.js"
+import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 const menu = state("menu", { open: false })
 const form = state("form", { title: "Fix login", picked: "" })
@@ -104,6 +104,38 @@ describe("client(...)", () => {
 
     query("#headers").click()
     await expect.poll(() => signalValue("inspected.header")).toBe("sent")
+  })
+
+  it("sends DELETE through del, named as at the top level", async () => {
+    await mount(
+      <button
+        id="del"
+        type="button"
+        data-on:click={client([], ({ del }) => {
+          void del("/fixtures/echo")
+        })}
+      />,
+      { count: 7, echo: { delete: 0 } }
+    )
+
+    query("#del").click()
+    await expect.poll(() => signalValue("echo.delete")).toBe(7)
+  })
+
+  it.skipIf(!datastarAtLeast("1.0.4"))("sends QUERY through query", async () => {
+    await mount(
+      <button
+        id="query"
+        type="button"
+        data-on:click={client([], ({ query }) => {
+          void query("/fixtures/echo")
+        })}
+      />,
+      { count: 7, echo: { query: 0 } }
+    )
+
+    query("#query").click()
+    await expect.poll(() => signalValue("echo.query")).toBe(7)
   })
 
   it("runs a function a bundler wrapped in __name to keep its name", async () => {

@@ -46,8 +46,8 @@ const DeleteRowTable = () => (
                   class="error"
                   data-on:click={client(
                     [],
-                    ({ delete: remove }, { url }) => {
-                      if (confirm("Are you sure?")) void remove(url)
+                    ({ del }, { url }) => {
+                      if (confirm("Are you sure?")) void del(url)
                     },
                     { url: `/examples/delete_row/${index}` }
                   )}

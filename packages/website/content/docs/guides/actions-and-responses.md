@@ -51,6 +51,8 @@ When browser code needs to build a request itself, call the fetch actions a `cli
 />
 ```
 
+They have the same names and options as the top-level ones: `get`, `post`, `put`, `patch`, `del` and `query`.
+
 When an attribute needs Datastar modifiers, wrap the value with `mod(value, modifiers)`:
 
 ```tsx

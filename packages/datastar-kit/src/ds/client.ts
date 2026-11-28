@@ -56,7 +56,11 @@ export type SignalsOf<States extends ReadonlyArray<ClientSignals>> = [States[num
         : never
     >
 
-/** Options of a fetch action called from browser code. Values are browser values. */
+/**
+ * Options of a fetch action called from browser code: the same options as the top-level `get`,
+ * `post` and the rest, with browser values. `filterSignals` takes regular expressions, since
+ * states live on the server.
+ */
 export interface ClientFetchOptions {
   readonly contentType?: "json" | "form"
   readonly selector?: string | null
@@ -64,17 +68,32 @@ export interface ClientFetchOptions {
   readonly filterSignals?: { readonly include?: RegExp; readonly exclude?: RegExp }
   readonly payload?: Readonly<Record<string, SignalValue>>
   readonly openWhenHidden?: boolean
+  readonly retry?: "auto" | "error" | "always" | "never"
+  readonly retryInterval?: number
+  readonly retryScaler?: number
+  readonly retryMaxWait?: number
+  readonly retryMaxCount?: number
+  readonly requestCancellation?: "auto" | "cleanup" | "disabled" | AbortController
 }
 
 type FetchAction = (url: string, options?: ClientFetchOptions) => Promise<void>
 
-const fetchMethods = ["get", "post", "put", "patch", "delete"] as const
+// Each method under the name the top level exports, and the Datastar action it calls. `delete` is
+// a reserved word, which a function could not destructure, so it is `del` here as at the top level.
+const fetchActions = {
+  get: "get",
+  post: "post",
+  put: "put",
+  patch: "patch",
+  del: "delete",
+  query: "query"
+} as const
 
-type FetchMethod = (typeof fetchMethods)[number]
+type FetchMethod = keyof typeof fetchActions
 
 /**
- * What a browser function receives besides its `args`, including one fetch action per method:
- * `get`, `post`, `put`, `patch`, and `delete`.
+ * What a browser function receives besides its `args`, including the fetch actions `get`, `post`,
+ * `put`, `patch`, `del` and `query`, named as at the top level.
  */
 export interface ClientContext<Signals, E, El extends Element> extends Readonly<
   Record<FetchMethod, FetchAction>
@@ -139,8 +158,8 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
 }
 
 // Datastar rewrites only literal `@name(` calls, so each method is spelled out.
-const actions = fetchMethods
-  .map((method) => `${method}: (url, options) => @${method}(url, options)`)
+const actions = Object.entries(fetchActions)
+  .map(([method, action]) => `${method}: (url, options) => @${action}(url, options)`)
   .join(", ")
 
 // Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
