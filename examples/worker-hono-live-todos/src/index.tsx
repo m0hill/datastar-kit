@@ -91,6 +91,26 @@ const TodosPage = ({ todos }: { readonly todos: readonly Todo[] }) => (
 
 const liveRoom = (env: CloudflareBindings) => env.LIVE_ROOMS.getByName(TODO_ROOM)
 
+// Relays the room's changes until the browser disconnects. The room's first byte means "now
+// listening", so reply.live renders once more after it, and a write made while the stream was
+// connecting still shows.
+async function* roomChanges(env: CloudflareBindings, signal: AbortSignal) {
+  const reader = (await liveRoom(env).changes()).getReader()
+  const stop = () => void reader.cancel()
+  signal.addEventListener("abort", stop, { once: true })
+  try {
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop
+      const { done } = await reader.read()
+      if (done) return
+      yield
+    }
+  } finally {
+    signal.removeEventListener("abort", stop)
+    stop()
+  }
+}
+
 app.get("/", async (c) => {
   const todos = await readTodos(database(c.env.DB))
 
@@ -113,10 +133,13 @@ app.get("/", async (c) => {
   })
 })
 
-app.get("/live", async (c) => {
-  const todos = await readTodos(database(c.env.DB))
-  return liveRoom(c.env).subscribe(event.patch(<TodoList todos={todos} />))
-})
+app.get("/live", (c) =>
+  reply.live(
+    (signal) => roomChanges(c.env, signal),
+    async () => [event.patch(<TodoList todos={await readTodos(database(c.env.DB))} />)],
+    { heartbeat: { intervalMs: 15_000, comment: "live-room" } }
+  )
+)
 
 app.post("/todos", async (c) => {
   const result = await read.validate(c.req.raw, todoState, CreateTodoSignals)
@@ -129,7 +152,7 @@ app.post("/todos", async (c) => {
   await createTodo(db, result.value.title)
   const todos = await readTodos(db)
 
-  c.executionCtx.waitUntil(liveRoom(c.env).publish(event.patch(<TodoList todos={todos} />)))
+  c.executionCtx.waitUntil(liveRoom(c.env).publish())
 
   return reply.stream([event.signals(todoState.reset()), event.patch(<TodoList todos={todos} />)])
 })
@@ -142,7 +165,7 @@ app.patch("/todos/:id/toggle", async (c) => {
 
   const todos = await readTodos(db)
 
-  c.executionCtx.waitUntil(liveRoom(c.env).publish(event.patch(<TodoList todos={todos} />)))
+  c.executionCtx.waitUntil(liveRoom(c.env).publish())
   return reply.patch(<TodoList todos={todos} />)
 })
 
@@ -154,7 +177,7 @@ app.delete("/todos/:id", async (c) => {
 
   const todos = await readTodos(db)
 
-  c.executionCtx.waitUntil(liveRoom(c.env).publish(event.patch(<TodoList todos={todos} />)))
+  c.executionCtx.waitUntil(liveRoom(c.env).publish())
   return reply.patch(<TodoList todos={todos} />)
 })
 

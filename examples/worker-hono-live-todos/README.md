@@ -8,7 +8,7 @@ Use this mental model for production Cloudflare apps with Datastar Kit:
 
 - **D1 / your database** is the source of truth.
 - **The Worker** owns HTTP routes, auth, validation, database writes/reads, and rendering Datastar patches.
-- **A Durable Object room** owns active SSE subscribers and fans out already-rendered Datastar events.
+- **A Durable Object room** tells open live streams that the todos changed. It sends no HTML.
 - **Datastar** applies the immediate action patch and live stream patches in the browser.
 
 The Durable Object is intentionally not the database here. This example models the production shape where durable app state stays in a database and Durable Objects coordinate live streams.
@@ -30,7 +30,7 @@ const TODOS_ROOM = "todos"
 liveRoom(env, TODOS_ROOM)
 ```
 
-Choose room names by realtime/security boundaries: everyone subscribed to a room must be allowed to receive the same rendered patch.
+Choose room names by realtime/security boundaries: everyone listening to a room must be allowed to see the todos it announces changes to.
 
 ## Request flow
 
@@ -38,27 +38,25 @@ On page load:
 
 1. `GET /` reads D1 and returns the HTML page.
 2. `data-init={get("/live")}` opens a Datastar SSE stream.
-3. `GET /live` reads the current D1 snapshot and subscribes the tab to the `todos` Durable Object room.
+3. `GET /live` is a `reply.live(...)` stream. It listens to the `todos` room, and renders the todo list from a fresh D1 read now and after each change.
 
 On mutation:
 
 1. The Worker validates Datastar signals and writes D1.
 2. The Worker reads the latest D1 snapshot.
 3. The Worker returns an immediate Datastar patch to the tab that made the request.
-4. The Worker also queues a publish to the Durable Object room with `ctx.waitUntil(...)`.
-5. The Durable Object fans out the same rendered patch to every connected tab.
+4. The Worker also queues `room.publish()` with `ctx.waitUntil(...)`.
+5. The room tells every open `/live` stream, and each one reads D1 and sends its tab the latest list.
 
-## No room cache or version
+## Why the room sends changes, not HTML
 
-This example intentionally keeps the live room simple: the Durable Object does **not** cache the latest patch, and D1 does **not** store a live-view version.
+The room only says "the todos changed". Each `/live` stream then reads D1 and renders the whole list. So:
 
-That means:
+- a tab never shows a list older than what it already has, even if two publishes arrive out of order;
+- no write is missed while a tab connects: `reply.live` listens before its first render, and the room's first byte means "now listening", which makes the stream render once more;
+- the room keeps no cache and D1 stores no version.
 
-- every `/live` connection gets its initial patch from a fresh D1 read in the Worker;
-- the Durable Object only broadcasts to tabs that are currently connected;
-- there is no ordering token to maintain alongside todo writes.
-
-For apps that need replay, missed-event recovery, or stale-publish protection inside the Durable Object, add a database-backed monotonic version and have the room cache only the latest versioned event. This example skips that extra machinery to keep the fan-out pattern clear.
+The cost is one D1 read per open tab per change. That fits Datastar's fat-morph model; batch or debounce publishes if a room gets very busy.
 
 ## Run locally
 
