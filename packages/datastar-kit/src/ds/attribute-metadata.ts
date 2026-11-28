@@ -3,7 +3,6 @@ type DatastarAttributeKeyPolicy = "forbidden" | "optional" | "required"
 
 export type DatastarModifierTarget =
   | "bind"
-  | "bindKey"
   | "case"
   | "computed"
   | "ignore"
@@ -14,7 +13,6 @@ export type DatastarModifierTarget =
   | "on"
   | "signalPatch"
   | "signals"
-  | "signalsKey"
 
 type DatastarAttributeDefinition = {
   readonly name: string
@@ -30,14 +28,7 @@ type DatastarAttributeDefinition = {
 /** Canonical Datastar attribute names and key, expression, presence, and modifier behavior. */
 export const datastarAttributeDefinitions = [
   { name: "data-attr", key: "optional", expression: ["exact", "key"] },
-  {
-    name: "data-bind",
-    key: "optional",
-    presence: ["exact", "key"],
-    exactModifierTarget: "bind",
-    keyedModifierTarget: "bindKey",
-    signalNameValue: true
-  },
+  { name: "data-bind", key: "forbidden", exactModifierTarget: "bind", signalNameValue: true },
   {
     name: "data-class",
     key: "optional",
@@ -58,13 +49,7 @@ export const datastarAttributeDefinitions = [
     exactModifierTarget: "ignore"
   },
   { name: "data-ignore-morph", key: "forbidden", presence: ["exact"] },
-  {
-    name: "data-indicator",
-    key: "optional",
-    presence: ["exact", "key"],
-    keyedModifierTarget: "case",
-    signalNameValue: true
-  },
+  { name: "data-indicator", key: "forbidden", signalNameValue: true },
   {
     name: "data-init",
     key: "forbidden",
@@ -116,23 +101,15 @@ export const datastarAttributeDefinitions = [
     presence: ["exact"],
     signalFilterValue: true
   },
-  {
-    name: "data-ref",
-    key: "optional",
-    presence: ["exact", "key"],
-    keyedModifierTarget: "case",
-    signalNameValue: true
-  },
+  { name: "data-ref", key: "forbidden", signalNameValue: true },
   { name: "data-scope-children", key: "forbidden", presence: ["exact"] },
   { name: "data-scroll-into-view", key: "forbidden", presence: ["exact"] },
   { name: "data-show", key: "forbidden", expression: ["exact"] },
   {
     name: "data-signals",
-    key: "optional",
-    presence: ["key"],
-    expression: ["exact", "key"],
-    exactModifierTarget: "signals",
-    keyedModifierTarget: "signalsKey"
+    key: "forbidden",
+    expression: ["exact"],
+    exactModifierTarget: "signals"
   },
   { name: "data-style", key: "optional", expression: ["exact", "key"] },
   { name: "data-text", key: "forbidden", expression: ["exact"] }

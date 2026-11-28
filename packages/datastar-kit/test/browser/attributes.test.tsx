@@ -14,13 +14,12 @@ describe("Datastar attributes rendered by JSX", () => {
         data-signals={{
           quoted: `He said "hi" & <left>`,
           nested: { items: ["a", 1, true], none: null },
-          shape: { toDatastarExpression: "plain data" }
+          shape: { toDatastarExpression: "plain data" },
+          zero: 0,
+          off: false
         }}
-        data-signals:zero={0}
-        data-signals:off={false}
       >
         <div data-signals={form} />
-        <div data-signals:greeting={js`${"Hello, "} + ${form.refs.profile.name}`} />
       </main>
     )
 
@@ -31,7 +30,6 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(signalValue("off")).toBe(false)
     expect(signalValue("form.profile.name")).toBe("Ada")
     expect(signalValue("form.tags")).toEqual(["admin"])
-    expect(signalValue("greeting")).toBe("Hello, Ada")
   })
 
   it("removes signals patched with null and keeps existing ones with ifMissing", async () => {
@@ -39,7 +37,6 @@ describe("Datastar attributes rendered by JSX", () => {
       <main data-signals={{ temporary: 1, kept: "original" }}>
         <div data-signals={{ temporary: null }} />
         <div data-signals={mod({ kept: "replaced", added: "new" }, { ifMissing: true })} />
-        <div data-signals:kept={mod(js`${"keyed"}`, { ifMissing: true })} />
       </main>
     )
 
@@ -101,7 +98,7 @@ describe("Datastar attributes rendered by JSX", () => {
     expect(panel.style.backgroundColor).toBe("red")
   })
 
-  it("binds signal refs, keyed names, and custom properties", async () => {
+  it("binds signal refs and custom properties", async () => {
     const query_ = signal<string, "search">("search")
     const expanded = signal<boolean, "expanded">("expanded")
 
@@ -110,14 +107,6 @@ describe("Datastar attributes rendered by JSX", () => {
         <input
           id="search"
           data-bind={query_}
-        />
-        <input
-          id="first-name"
-          data-bind:first-name
-        />
-        <input
-          id="last-name"
-          data-bind:last-name={mod({ case: "snake" })}
         />
         <details
           id="details"
@@ -129,11 +118,7 @@ describe("Datastar attributes rendered by JSX", () => {
     )
 
     typeInto("#search", "datastar")
-    typeInto("#first-name", "Ada")
-    typeInto("#last-name", "Lovelace")
     expect(signalValue("search")).toBe("datastar")
-    expect(signalValue("firstName")).toBe("Ada")
-    expect(signalValue("last_name")).toBe("Lovelace")
 
     query("#details").setAttribute("open", "")
     await expect.poll(() => signalValue("expanded")).toBe(true)
@@ -174,10 +159,6 @@ describe("Datastar attributes rendered by JSX", () => {
           id="canvas"
           data-ref={signal<HTMLCanvasElement, "canvas">("canvas")}
         />
-        <div
-          id="keyed-ref"
-          data-ref:keyed-ref
-        />
         <button
           id="increment"
           type="button"
@@ -187,7 +168,6 @@ describe("Datastar attributes rendered by JSX", () => {
     )
 
     expect(signalValue("canvas")).toBe(query("#canvas"))
-    expect(signalValue("keyedRef")).toBe(query("#keyed-ref"))
     expect(signalValue("double")).toBe(4)
     expect(signalValue("totals.triple")).toBe(6)
 

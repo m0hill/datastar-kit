@@ -37,3 +37,26 @@ describe("plain strings on Datastar attributes", () => {
     expect(normalize("data-testid", "row")().value).toBe("row")
   })
 })
+
+describe("Datastar attribute names", () => {
+  const name = (attribute: string) => () => normalizeDatastarAttribute(attribute, true)
+
+  it("names the fix for old syntax Datastar now ignores", () => {
+    expect(name("data-on-click")).toThrow("Write the key after a colon: data-on:click")
+    expect(name("data-show__delay")).toThrow("write modifiers with mod(value, { ... })")
+    expect(name("data-on:Click")).toThrow("Write the key in lowercase kebab-case")
+    expect(name("data-attr:data-show")).toThrow("Write data-show on the element directly")
+  })
+
+  it("rejects keyed forms that create a signal with no typed ref", () => {
+    expect(name("data-bind:first-name")).toThrow("data-bind={state.refs.firstName}")
+    expect(name("data-signals:count")).toThrow('state("ui", { count: ... })')
+    expect(name("data-indicator:saving")).toThrow("data-indicator={request.refs.saving}")
+    expect(name("data-ref:panel")).toThrow('ref("panel", "<tag>")')
+  })
+
+  it("leaves Datastar's own longer names and custom attributes alone", () => {
+    expect(name("data-on-intersect")).not.toThrow()
+    expect(name("data-testid")).not.toThrow()
+  })
+})

@@ -402,13 +402,12 @@ typecheckOnly(() => {
   const count = signal<number>("count")
   const effect = get("/refresh")
   const invalidKeyedSignal: DatastarAttributes = {
-    // @ts-expect-error Signal initialization cannot store a void effect result.
+    // @ts-expect-error Keyed data-signals is gone: it would create a signal with no typed ref.
     "data-signals:count": effect
   }
   const nodes = [
     <div data-signals={{ count, nested: { ready: true } }} />,
     <div data-signals={unsafeExpression<Readonly<Record<string, number>>>("{count: 1}")} />,
-    <div data-signals:count={count} />,
     // @ts-expect-error Signal maps reject effect expressions as values.
     <div data-signals={{ count: effect }} />,
     // @ts-expect-error Whole data-signals expressions must produce a signal map.

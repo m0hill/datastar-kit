@@ -24,11 +24,11 @@ describe("Datastar modifier validation", () => {
   })
 
   it("applies case modifiers only to keyed forms", () => {
-    expect(() => renderModified("data-bind", mod("fooBar", { case: "kebab" }))).toThrow(
-      'Datastar modifier "case" is not valid on "data-bind"'
+    expect(() => renderModified("data-class", mod(true, { case: "kebab" }))).toThrow(
+      'Datastar attribute "data-class" does not accept modifiers'
     )
-    expect(renderModified("data-bind:foo-bar", mod({ case: "kebab" }))).toBe(
-      "<div data-bind:foo-bar__case.kebab></div>"
+    expect(renderModified("data-class:foo-bar", mod(true, { case: "kebab" }))).toBe(
+      '<div data-class:foo-bar__case.kebab="true"></div>'
     )
   })
 
@@ -37,7 +37,7 @@ describe("Datastar modifier validation", () => {
       'Datastar attribute "data-show" does not accept modifiers'
     )
     expect(() => renderModified("data-on", mod("$open", { prevent: true }))).toThrow(
-      'Datastar attribute "data-on" does not accept modifiers'
+      "data-on: data-on needs a key, such as data-on:click."
     )
     expect(() => renderModified("data-tooltip", mod("$open", { once: true }))).toThrow(
       'Datastar attribute "data-tooltip" does not accept modifiers'

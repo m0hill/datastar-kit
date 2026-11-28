@@ -76,7 +76,6 @@ export type DatastarModifiable<Value, Keys extends DatastarModifierKey = Datasta
   | DatastarModifiedValue<Value, Keys>
 
 type DatastarBindModifierKey = DatastarModifierKeysFor<"bind">
-type DatastarBindKeyModifierKey = DatastarModifierKeysFor<"bindKey">
 type DatastarCaseModifierKey = DatastarModifierKeysFor<"case">
 type DatastarComputedModifierKey = DatastarModifierKeysFor<"computed">
 type DatastarIgnoreModifierKey = DatastarModifierKeysFor<"ignore">
@@ -87,7 +86,6 @@ type DatastarJsonSignalsModifierKey = DatastarModifierKeysFor<"jsonSignals">
 type DatastarOnModifierKey = DatastarModifierKeysFor<"on">
 type DatastarSignalPatchModifierKey = DatastarModifierKeysFor<"signalPatch">
 type DatastarSignalsModifierKey = DatastarModifierKeysFor<"signals">
-type DatastarSignalsKeyModifierKey = DatastarModifierKeysFor<"signalsKey">
 
 /**
  * Value accepted by presence-style Datastar attributes such as `data-ignore`.
@@ -426,10 +424,6 @@ export interface DatastarAttributes<
     | DatastarAttributeExpression
     | ClientSite<undefined, RefElement, DatastarReadableValue>
     | undefined
-  /** Two-way binds an element value to the signal named by the attribute key, e.g. `data-bind:value`. */
-  [name: `data-bind:${string}`]:
-    | DatastarModifiable<boolean | null, DatastarBindKeyModifierKey>
-    | undefined
   /** Toggles a single class from a truthy expression, e.g. `data-class:hidden`. */
   [name: `data-class:${string}`]:
     | DatastarModifiable<
@@ -440,10 +434,6 @@ export interface DatastarAttributes<
   /** Creates a read-only computed signal named by the attribute key; see `data-computed`. */
   [name: `data-computed:${string}`]:
     | DatastarModifiable<Expr<DatastarReadableValue>, DatastarComputedModifierKey>
-    | undefined
-  /** Tracks in-flight fetch requests in the signal named by the attribute key. */
-  [name: `data-indicator:${string}`]:
-    | DatastarModifiable<boolean | null, DatastarCaseModifierKey>
     | undefined
   /** Runs an expression when the named event fires, e.g. `data-on:click`. */
   [name: `data-on:${string}`]:
@@ -456,14 +446,6 @@ export interface DatastarAttributes<
     | undefined
   /** Persists matching signals under the storage key named by the attribute key. */
   [name: `data-persist:${string}`]: boolean | null | DatastarSignalFilterInput | undefined
-  /** Stores a reference to this element in the signal named by the attribute key. */
-  [name: `data-ref:${string}`]:
-    | DatastarModifiable<boolean | null, DatastarCaseModifierKey>
-    | undefined
-  /** Patches the signal named by the attribute key, e.g. `data-signals:count`. */
-  [name: `data-signals:${string}`]:
-    | DatastarModifiable<SignalValueInput, DatastarSignalsKeyModifierKey>
-    | undefined
   /** Sets a single style property from an expression, e.g. `data-style:opacity`. */
   [name: `data-style:${string}`]: DatastarStyleExpression | undefined
 }

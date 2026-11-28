@@ -1,8 +1,8 @@
+import { classifyDatastarAttributeName } from "./attribute-names.js"
 import {
   isDatastarAttribute,
   isExpressionForm,
   modifierTargetOf,
-  resolveDatastarAttribute,
   takesSignalFilter,
   takesSignalName,
   type ResolvedDatastarAttribute
@@ -23,8 +23,9 @@ export type NormalizedDatastarAttribute = {
 }
 
 /**
- * Error thrown while building an element whose Datastar attribute holds a plain string where
- * Datastar runs code or reads a signal name. The message names the typed value to use instead.
+ * Error thrown while building an element whose Datastar attribute Datastar would ignore or
+ * misread: a name in old syntax, a key that creates an untyped signal, or a plain string where
+ * Datastar runs code. The message names the fix.
  */
 export class DatastarAttributeError extends Error {
   constructor(
@@ -91,7 +92,8 @@ const normalizeDatastarValue = (
  * @param name - Normalized HTML attribute name supplied by the JSX runtime.
  * @param value - Authored JSX attribute value.
  * @returns The rendered attribute name and its normalized value.
- * @throws {@link DatastarAttributeError} When a string stands where Datastar runs code.
+ * @throws {@link DatastarAttributeError} When Datastar would ignore or misread the name, or a
+ *   string stands where Datastar runs code.
  * @throws {TypeError} When a modifier wrapper targets an unsupported attribute or modifier.
  */
 export const normalizeDatastarAttribute = (
@@ -109,7 +111,9 @@ export const normalizeDatastarAttribute = (
     return normalizeDatastarAttribute(name, mod(initial, { ifMissing: true }))
   }
 
-  const resolved = resolveDatastarAttribute(name)
+  const named = classifyDatastarAttributeName(name)
+  if (named._tag === "invalid") throw new DatastarAttributeError(name, named.problem)
+  const resolved = named._tag === "datastar" ? named.resolved : undefined
 
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)
