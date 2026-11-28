@@ -87,8 +87,10 @@ export interface ClientFn<in E, in El, out R = unknown> extends AnyClientFn {
 
 export class ClientFunctionError extends Error {}
 
-// `__name`, which esbuild's keepNames adds, only sets a name, so the browser gets its own copy.
-const bundlerHelpers = /\b(?:__publicField|_ts_\w+|__awaiter|__async)\b/
+// Bundlers call helpers such as `__spreadValues`, `__awaiter` or `_ts_decorate`, and coverage tools
+// add `cov_*` counters; none of them exist in the browser. `__name`, which esbuild's keepNames
+// adds, only sets a name, so the browser gets its own copy of that one.
+const bundlerHelper = /\b(?:__(?!name\b)[A-Za-z]\w*|_ts_\w+|cov_\w+)\s*\(/
 
 const sourceOf = (fn: (...args: never[]) => unknown): string => {
   const source = fn.toString().trim()
@@ -97,7 +99,12 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
       "Pass an arrow function or a function expression. A method shorthand cannot be sent to the browser."
     )
   }
-  if (bundlerHelpers.test(source)) {
+  if (source.includes("[native code]")) {
+    throw new ClientFunctionError(
+      "Pass the function itself. A bound or built-in function has no source to send to the browser."
+    )
+  }
+  if (bundlerHelper.test(source)) {
     throw new ClientFunctionError(
       `The bundler added helper code to this function, which the browser does not have: ${source.slice(0, 120)}`
     )
