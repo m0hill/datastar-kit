@@ -1169,27 +1169,21 @@ type IntrinsicElementFor<Tag extends keyof HtmlElementAttributeDefinitions> =
       ? SVGElementTagNameMap[Tag]
       : never
 
-// Attributes whose `client(...)` function is typed by the element. The per-tag definitions carry
-// them without an element, so they are dropped there and declared once, element-aware, below.
-// Declaring them twice would make TypeScript fall back to the defaults inside `mod(...)`.
-type ClientSiteKey =
-  | `data-on:${string}`
-  | `data-attr:${string}`
-  | `data-class:${string}`
-  | "data-init"
-  | "data-effect"
-  | "data-show"
-  | "data-text"
-  | "data-on-intersect"
-  | "data-on-interval"
-  | "data-on-signal-patch"
-
-type WithoutClientSites<T> = T extends unknown
-  ? { [Key in keyof T as Key extends ClientSiteKey ? never : Key]: T[Key] }
+// Datastar attributes come only from `DatastarAttributes<El>`, which types `client(...)` functions
+// by the element; declaring them twice would make TypeScript fall back to the defaults inside
+// `mod(...)`. `data-bind` is the one a tag narrows, for the values its control holds.
+type WithoutDatastarAttributes<T> = T extends unknown
+  ? {
+      [Key in keyof T as Key extends "data-bind"
+        ? Key
+        : Key extends keyof DatastarAttributes
+          ? never
+          : Key]: T[Key]
+    }
   : never
 
 type TypedHtmlElements = {
-  [Tag in keyof HtmlElementAttributeDefinitions]: WithoutClientSites<
+  [Tag in keyof HtmlElementAttributeDefinitions]: WithoutDatastarAttributes<
     Tag extends "input"
       ? TypedInputHtmlAttributes
       : Tag extends "select"

@@ -170,5 +170,17 @@ export const modified = (
       }),
       { debounce: "1s" }
     )}
+    data-init={mod(
+      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      { delay: "1s" }
+    )}
+    data-on-interval={mod(
+      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      { duration: "1s" }
+    )}
+    data-class:busy={mod(
+      client([], ({ el }) => el.checkValidity()),
+      { case: "kebab" }
+    )}
   />
 )
