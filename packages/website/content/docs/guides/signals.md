@@ -75,6 +75,10 @@ When the starting values come from backend data, such as a form prefilled from t
 
 Fields you leave out keep the values from the declaration.
 
+`from` sets starting values, so it follows the same rule: once the browser holds the state, a
+later `profile.from({ ... })` in a patched element changes nothing. To change a value after the
+page has loaded, send it: `reply.signals(profile.patch({ name: "Grace" }))`.
+
 A page with several pieces of UI lists their states:
 
 ```tsx

@@ -111,7 +111,9 @@ export interface State<T extends SignalState, Name extends string = string> {
   reset(overrides?: StatePatch<T>): SignalState
   /**
    * Returns this state with other starting values, for `data-signals` on a page whose first
-   * render depends on backend data: `data-signals={profile.from({ name: user.name })}`.
+   * render depends on backend data: `data-signals={profile.from({ name: user.name })}`. Like any
+   * starting value, they apply only where the browser has none, so they cannot change a value the
+   * page already holds; send `reply.signals(profile.patch(values))` for that.
    */
   from(values: StatePatch<T>): State<T, Name>
   /**

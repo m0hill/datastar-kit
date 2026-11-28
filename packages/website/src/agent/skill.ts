@@ -86,7 +86,9 @@ const Signup = () => (
 - \`data-signals={signup}\` puts the state on the page. It sets initial values only
   where the browser has none, so a re-rendered element never wipes user input.
 - When the first render needs backend values, such as a prefilled edit form, use
-  \`data-signals={profile.from({ name: user.name })}\`.
+  \`data-signals={profile.from({ name: user.name })}\`. It sets starting values only, so it
+  cannot change a value the browser already has; send \`reply.signals(profile.patch({...}))\`
+  for that.
 - \`signup.patch({...})\` and \`signup.reset({...})\` are complete signal payloads,
   already under the state's name. Pass them straight to \`reply.signals(...)\` or
   \`event.signals(...)\`.

@@ -38,7 +38,7 @@ const ViewTransitionButton = ({ restored }: { restored: boolean }) => (
   <button
     id="view-transition"
     class={restored ? "success" : "info"}
-    data-signals={animationState.from({ shouldRestore: restored })}
+    data-signals={animationState}
     data-indicator={requests.refs._vtFetching}
     data-attr:disabled={requests.refs._vtFetching}
     data-on:click={get("/examples/animations/view_transition")}
@@ -135,9 +135,11 @@ example.get("/view_transition", async (c) => {
   if (parsed.issues) return new Response("Invalid signals", { status: 400 })
   const { shouldRestore } = parsed.value
 
-  return reply.patch(<ViewTransitionButton restored={!shouldRestore} />, {
-    useViewTransition: true
-  })
+  // data-signals never overwrites a value the browser has, so the new value is sent as a patch.
+  return reply.stream([
+    event.signals(animationState.patch({ shouldRestore: !shouldRestore })),
+    event.patch(<ViewTransitionButton restored={!shouldRestore} />, { useViewTransition: true })
+  ])
 })
 
 example.delete("/", () =>
