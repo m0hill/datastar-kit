@@ -1,5 +1,6 @@
 import * as event from "./event.js"
-import { renderPage, type HtmlChild, type PageOptions } from "./html.js"
+import type { HtmlChild } from "./html.js"
+import { renderPage, type PageOptions } from "./page.js"
 import {
   comment as sseComment,
   type PatchElementsOptions,
@@ -7,7 +8,7 @@ import {
 } from "./sse.js"
 import type { SignalState } from "./types.js"
 
-export type { PageOptions } from "./html.js"
+export type { PageOptions } from "./page.js"
 export { NavigationUrlError } from "./navigation.js"
 export { SseFieldError } from "./sse.js"
 
