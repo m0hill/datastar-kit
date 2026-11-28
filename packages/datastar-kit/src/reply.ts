@@ -262,3 +262,121 @@ export const navigate = (
   options: NavigateOptions = {},
   init: StreamResponseInit = {}
 ): Response => sseResponse(event.navigate(url, options), init)
+
+/** What one render of a live stream sends: its events, in order. */
+export type LiveRender = readonly SseChunkInput[]
+
+/** Changes to the resource a live stream shows. Each item means "render again"; its value is unused. */
+export type LiveChanges = (signal: AbortSignal) => AsyncIterable<unknown>
+
+type Waiting = { readonly wake: () => void }
+
+// A hand-written iterator rather than a generator, so a disconnect ends an idle stream at once
+// instead of waiting behind a pending next().
+const liveEvents = (
+  changes: AsyncIterable<unknown>,
+  render: () => LiveRender | Promise<LiveRender>,
+  signal: AbortSignal
+): AsyncIterator<SseChunkInput> => {
+  const source = changes[Symbol.asyncIterator]()
+  const queue: SseChunkInput[] = []
+  let stale = true
+  let ended = false
+  let failure: { readonly error: unknown } | undefined
+  let waiting: Waiting | undefined
+
+  const wake = () => {
+    const current = waiting
+    waiting = undefined
+    current?.wake()
+  }
+  const end = () => {
+    ended = true
+    wake()
+  }
+
+  // Changes are read from the moment the stream opens, before the first render, so a change made
+  // while that render reads its data is never missed. Changes that arrive during one render mark
+  // the view stale once, and the next render shows all of them.
+  const pump = async () => {
+    try {
+      for (;;) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await source.next()
+        if (result.done === true) break
+        stale = true
+        wake()
+      }
+    } catch (error) {
+      failure = { error }
+    } finally {
+      end()
+    }
+  }
+  void pump()
+  signal.addEventListener("abort", end, { once: true })
+
+  return {
+    async next() {
+      for (;;) {
+        const chunk = queue.shift()
+        if (chunk !== undefined) return { done: false, value: chunk }
+        if (failure !== undefined) throw failure.error
+        if (signal.aborted || (ended && !stale)) return { done: true, value: undefined }
+        if (stale) {
+          stale = false
+          // oxlint-disable-next-line no-await-in-loop
+          queue.push(...(await render()))
+          continue
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        await new Promise<void>((resolve) => {
+          waiting = { wake: resolve }
+        })
+      }
+    },
+    async return() {
+      end()
+      await source.return?.()
+      return { done: true, value: undefined }
+    }
+  }
+}
+
+/**
+ * Creates the long-lived SSE stream of a page: it renders the resource now, and again after each
+ * change, until the browser disconnects.
+ *
+ * It subscribes to `changes` before the first render, so a change made while the first render
+ * reads its data still reaches the browser. Changes that arrive during a render are folded into
+ * one more render, which shows the latest state: Datastar morphs the whole view, so skipped
+ * intermediate states do not matter.
+ *
+ * @example
+ * ```tsx
+ * app.get("/workspace/live", () =>
+ *   reply.live(
+ *     (signal) => invalidations.subscribe(signal),
+ *     async () => [event.patch(<Board issues={await readIssues()} />)]
+ *   )
+ * )
+ * ```
+ *
+ * @param changes Subscribes to changes of the resource; the signal aborts when the browser
+ *   disconnects.
+ * @param render Renders the whole view from the current data, as a list of events.
+ * @param options SSE stream options, such as heartbeats.
+ * @param init Native response options excluding status fields.
+ * @returns A `200` SSE streaming `Response`. An error from `changes` or `render` ends the stream.
+ */
+export const live = (
+  changes: LiveChanges,
+  render: () => LiveRender | Promise<LiveRender>,
+  options: SseStreamOptions = {},
+  init: StreamResponseInit = {}
+): Response =>
+  stream(
+    (signal) => ({ [Symbol.asyncIterator]: () => liveEvents(changes(signal), render, signal) }),
+    options,
+    init
+  )
