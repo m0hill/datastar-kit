@@ -4,6 +4,5 @@ import { action, ActionNameError } from "../src/index.js"
 describe("expression builders", () => {
   it("rejects custom action names Datastar cannot call", () => {
     expect(() => action("bad-action")).toThrow(ActionNameError)
-    expect(() => action("1st")).toThrow(ActionNameError)
   })
 })

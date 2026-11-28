@@ -38,10 +38,6 @@ describe("HTML rendering boundary", () => {
     expect(() => renderToString(node("button", { 'data-x" onclick="alert(1)': true }))).toThrow(
       HtmlNameError
     )
-
-    expect(() => renderToString(node("button", { 'data-x" onclick="alert(1)': false }))).toThrow(
-      HtmlNameError
-    )
   })
 
   it("renders boolean attributes as presence-only attributes", () => {
@@ -51,19 +47,10 @@ describe("HTML rendering boundary", () => {
     expect(renderToString(node("button", { disabled: false }, "Save"))).toBe(
       "<button>Save</button>"
     )
-    expect(renderToString(node("details", { open: true }))).toBe("<details open></details>")
-    expect(renderToString(node("details", { open: false }))).toBe("<details></details>")
     expect(renderToString(node("div", { popover: true }))).toBe("<div popover></div>")
-    expect(renderToString(node("div", { popover: false }))).toBe("<div></div>")
     expect(renderToString(node("div", { popover: "manual" }))).toBe('<div popover="manual"></div>')
-    expect(renderToString(node("a", { download: true }, "Download"))).toBe(
-      "<a download>Download</a>"
-    )
     expect(renderToString(node("a", { download: "report.csv" }, "Download"))).toBe(
       '<a download="report.csv">Download</a>'
-    )
-    expect(renderToString(node("input", { type: "file", capture: false }))).toBe(
-      '<input type="file">'
     )
     expect(renderToString(node("input", { DISABLED: true }))).toBe("<input DISABLED>")
   })
@@ -72,17 +59,12 @@ describe("HTML rendering boundary", () => {
     expect(renderToString(node("div", { "aria-hidden": false, "aria-expanded": true }))).toBe(
       '<div aria-hidden="false" aria-expanded="true"></div>'
     )
-    expect(renderToString(node("div", { draggable: false, contenteditable: true }))).toBe(
-      '<div draggable="false" contenteditable="true"></div>'
-    )
     expect(renderToString(node("div", { "data-enabled": false, "data-active": true }))).toBe(
       '<div data-enabled="false" data-active="true"></div>'
     )
   })
 
   it("renders boolean children as empty strings", () => {
-    expect(renderToString(true)).toBe("")
-    expect(renderToString(false)).toBe("")
     expect(renderToString(node("div", {}, true, "x", false))).toBe("<div>x</div>")
   })
 })

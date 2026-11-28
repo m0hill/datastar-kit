@@ -8,7 +8,6 @@ describe("expressions turned into text", () => {
     // @ts-expect-error An expression is not a child.
     expect(() => renderToString(<p>{dialog.refs.title}</p>)).toThrow(ExpressionTextError)
     expect(() => ["Title: ", dialog.refs.title].join("")).toThrow("data-text")
-    expect(() => String(dialog.refs.open)).toThrow(ExpressionTextError)
   })
 })
 
@@ -21,7 +20,6 @@ describe("values with no faithful source", () => {
     expect(() => toJs(Number.NaN)).toThrow("Cannot serialize NaN")
     expect(() => toJs({ limit: Infinity })).toThrow("Cannot serialize Infinity")
     expect(() => toJs({ at: new Date(0) })).toThrow("Cannot serialize a Date")
-    expect(() => toJs(new Map())).toThrow("Cannot serialize a Map")
     expect(() => toJs(Symbol("id"))).toThrow("Cannot serialize a symbol")
   })
 

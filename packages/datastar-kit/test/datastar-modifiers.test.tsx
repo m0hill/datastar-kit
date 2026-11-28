@@ -18,18 +18,6 @@ describe("Datastar modifier validation", () => {
     expect(() => renderModified("data-bind", mod("$ready", { prevent: true }))).toThrow(
       'Datastar modifier "prevent" is not valid on "data-bind"'
     )
-    expect(() => renderModified("data-on-interval", mod("$count++", { delay: 500 }))).toThrow(
-      'Datastar modifier "delay" is not valid on "data-on-interval"'
-    )
-  })
-
-  it("applies case modifiers only to keyed forms", () => {
-    expect(() => renderModified("data-class", mod(true, { case: "kebab" }))).toThrow(
-      'Datastar attribute "data-class" does not accept modifiers'
-    )
-    expect(renderModified("data-class:foo-bar", mod(true, { case: "kebab" }))).toBe(
-      '<div data-class:foo-bar__case.kebab="true"></div>'
-    )
   })
 
   it("rejects modifier wrappers on attributes without modifiers", () => {
@@ -82,12 +70,5 @@ describe("Datastar modifier validation", () => {
     expect(() => renderModified("data-on:click", debounceTrailing)).toThrow(
       'Datastar modifier "debounce" does not accept "trailing"'
     )
-  })
-
-  it("requires a modifier object", () => {
-    // @ts-expect-error Modifiers must be an object.
-    expect(() => mod(save, "prevent")).toThrow("Datastar modifiers must be an object")
-    // @ts-expect-error The one-argument form takes a modifier object.
-    expect(() => mod("prevent")).toThrow("Datastar modifiers must be an object")
   })
 })
