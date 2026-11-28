@@ -113,6 +113,11 @@ browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
 - \`ref(name, tag)\` names an element: \`const box = ref("searchBox", "input")\`,
   \`<input data-ref={box} />\`, then list \`box\` in \`client([box], ({ $ }) =>
   $.searchBox.focus())\`.
+- A function cannot import modules. To use a browser library, such as a chart,
+  wrap it in a custom element in a browser module: set it up in
+  \`connectedCallback\`, clean up in \`disconnectedCallback\`, and dispatch DOM
+  events that \`data-on:<event>\` handles. Type it with \`CustomJsxElements\` and
+  \`CustomJsxEvents\`.
 
 ## State: one named \`state(...)\` per piece of UI
 

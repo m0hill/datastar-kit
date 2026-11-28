@@ -185,12 +185,7 @@ A value derived from other signals, such as a cart total, is a `client` value fu
 <output data-text={client([cart], ({ $ }) => $.cart.price * $.cart.qty)} />
 ```
 
-For what typed values cannot express, such as an action from your own Datastar plugin, `unsafeExpression("...")` passes raw Datastar source. Nothing checks it, so keep it rare:
-
-```tsx
-import { unsafeExpression } from "datastar-kit"
-;<canvas data-init={unsafeExpression("@drawChart(el)")} />
-```
+For raw Datastar source that typed values cannot express, `unsafeExpression("...")` passes it through unchecked. The long name makes every use easy to find, so keep it rare.
 
 ## Read signal payloads
 

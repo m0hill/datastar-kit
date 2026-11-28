@@ -1,7 +1,7 @@
-import { raw, toJs, type Expr, type ExprInput } from "./expression.js"
+import { raw, toJs, type Expr } from "./expression.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
 import { signalRootsOf } from "./signal-roots.js"
-import { camelCaseName, type SignalStateInput } from "./signals.js"
+import type { SignalStateInput } from "./signals.js"
 
 /**
  * Options accepted by Datastar fetch actions such as `@get()` and `@post()`.
@@ -71,25 +71,6 @@ const fetchAction = (
   return raw(`@${method}(${args})`, signalRootsOf(options))
 }
 
-export class ActionNameError extends Error {
-  constructor(readonly actionName: string) {
-    const suggestion = camelCaseName(actionName) ?? "myAction"
-    super(
-      `Invalid action name ${JSON.stringify(actionName)}: Datastar calls an action as @name(...), ` +
-        `so the name must be a JavaScript identifier, such as ${JSON.stringify(suggestion)}. ` +
-        "Use the same name where you register the action with Datastar's action(...)."
-    )
-  }
-}
-
-const actionNamePattern = /^[A-Za-z_$][\w$]*$/
-
-const assertActionName = (name: string): void => {
-  if (!actionNamePattern.test(name)) {
-    throw new ActionNameError(name)
-  }
-}
-
 /** Creates a Datastar `@get()` action expression. @see https://data-star.dev/reference/actions#get */
 export const get = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("get", url, options)
@@ -118,17 +99,3 @@ export const query = (url: string, options?: FetchActionOptions): Expr<void> =>
 /** Creates a Datastar `@delete()` action expression. @see https://data-star.dev/reference/actions#delete */
 export const del = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("delete", url, options)
-
-/**
- * Creates an expression for an app-defined Datastar action such as `@myAction(...)`.
- *
- * Register the browser action with Datastar's `action(...)` plugin API, then call it from
- * server-rendered attributes without writing the full inline expression string by hand.
- */
-export const action = <T = unknown>(
-  name: string,
-  ...args: ReadonlyArray<ExprInput<unknown>>
-): Expr<T> => {
-  assertActionName(name)
-  return raw(`@${name}(${args.map((arg) => toJs(arg)).join(", ")})`, signalRootsOf(args))
-}

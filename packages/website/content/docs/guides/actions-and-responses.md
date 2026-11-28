@@ -167,32 +167,8 @@ const uploadForm = (
 
 On the server, read the fields with `await request.formData()` and validate them with your schema.
 
-## Custom browser actions and plugins
+## Browser libraries
 
-`client(...)` covers most browser-only behavior, including DOM APIs and branching. When the same behavior is shared across pages, or needs a library, register a Datastar action or plugin in a browser module and call it from TSX with `action(...)` or the plugin's native `data-*` attribute:
-
-```tsx
-import { action, client, state, type Expr } from "datastar-kit"
-
-declare module "datastar-kit/jsx-runtime" {
-  interface CustomJsxAttributes {
-    "data-focus-when"?: Expr<boolean>
-  }
-}
-
-const dialog = state("dialog", { open: false })
-
-<button
-  data-on:click={dialog.refs.open.set(true)}
->
-  Open
-</button>
-<dialog data-effect={action("syncDialog", dialog.refs.open)} />
-<button data-focus-when={dialog.refs.open}>Cancel</button>
-```
-
-For anything else Datastar can run but typed values cannot express, `unsafeExpression("...")` passes raw Datastar source. Nothing checks it, and the long name makes every use easy to find.
-
-See `examples/hono-custom-actions` for a complete example.
+Browser logic is `client(...)`, and setting one signal is `ref.set(value)` or `ref.toggle()`. When the code needs a browser library, such as a chart or drag-and-drop list, wrap it in a custom element in a browser module. The element imports the library, sets it up in `connectedCallback`, cleans up in `disconnectedCallback`, and reports back with DOM events that `data-on:<event>` handles. Register it in `CustomJsxElements` and `CustomJsxEvents` so its props and events are typed; see [Typed attributes and autocomplete](html-and-jsx.md#typed-attributes-and-autocomplete).
 
 Next: [Element patches](patch-elements.md).

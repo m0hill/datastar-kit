@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { action, get, post } from "../../src/index.js"
+import { get, post } from "../../src/index.js"
 import { signal } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
-import { action as registerAction } from "datastar-runtime"
 
 const inspected = (field: string): unknown => signalValue(`inspected.${field}`)
 
@@ -46,31 +45,5 @@ describe("Datastar actions built by ds helpers", () => {
 
     query("#payload").click()
     await expect.poll(() => inspectedJson("body")).toEqual({ count: 4, note: "hi" })
-  })
-
-  it("calls app-registered actions with serialized arguments", async () => {
-    const calls: (readonly unknown[])[] = []
-    registerAction({
-      name: "record",
-      apply: (_context, ...args) => {
-        calls.push(args)
-      }
-    })
-    const count = signal<number, "count">("count")
-
-    await mount(
-      <main>
-        <button
-          id="record"
-          type="button"
-          data-on:click={action("record", "clicked", count, { nested: [1, null] })}
-        />
-      </main>,
-      { count: 5 }
-    )
-
-    query("#record").click()
-
-    expect(calls).toEqual([["clicked", 5, { nested: [1, null] }]])
   })
 })

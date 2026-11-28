@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { action, client, get, mod, reply, ref, state, UnplacedSignalError } from "../src/index.js"
+import { client, get, mod, reply, ref, state, UnplacedSignalError } from "../src/index.js"
 
 const form = state("form", { title: "" })
 const menu = state("_menu", { open: false })
@@ -44,13 +44,11 @@ describe("a page that reads a state or ref", () => {
     ).toThrow("data-ref={searchInput}")
   })
 
-  it("counts the states a fetch action's filter sends and the refs an action is given", () => {
+  it("counts the states a fetch action's filter sends and the signal a set writes", () => {
     expect(() =>
       reply.page(<button data-on:click={get("/search", { filterSignals: { include: form } })} />)
     ).toThrow("$form")
-    expect(() => reply.page(<button data-on:click={action("track", form.refs.title)} />)).toThrow(
-      "$form"
-    )
+    expect(() => reply.page(<button data-on:click={form.refs.title.set("")} />)).toThrow("$form")
   })
 
   it("finds readers in maps, filters and modifiers, and in the head", () => {
