@@ -24,5 +24,10 @@ export const Page = (props: { id: number }) => (
         { id: props.id, max: 120 }
       )}
     />
+    <p
+      data-on:click={browser([form], function () {
+        return [1].map(() => this)
+      })}
+    />
   </main>
 )

@@ -1,4 +1,6 @@
-import { defineRule } from "@oxlint/plugins"
+import { defineRule, type ESTree } from "@oxlint/plugins"
+
+type Node = ESTree.Node
 
 const clientFunctions = new Set(["client"])
 const typePosition = /^TS(?:TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments)$/
@@ -32,18 +34,36 @@ export const noServerCaptureRule = defineRule({
   },
   createOnce(context) {
     const imported = new Set<string>()
-    let browserDepth = 0
-    let arrowDepth = 0
-    let functionDepth = 0
     const bodies = new Set<unknown>()
+
+    // The client(...) function a node sits in, if any.
+    const browserBody = (node: Node): Node | undefined => {
+      for (let current = node.parent; current != null; current = current.parent) {
+        if (bodies.has(current)) return current
+      }
+      return undefined
+    }
+
+    // Inside arrows only, `this` is whatever it was where client(...) was called: the server's.
+    // The nearest non-arrow function, including the client(...) function itself, has its own.
+    const usesServerThis = (node: Node): boolean => {
+      for (let current = node.parent; current != null; current = current.parent) {
+        if (current.type === "ArrowFunctionExpression") {
+          if (bodies.has(current)) return true
+        } else if (
+          current.type === "FunctionExpression" ||
+          current.type === "FunctionDeclaration"
+        ) {
+          return false
+        }
+      }
+      return false
+    }
 
     return {
       before() {
         imported.clear()
         bodies.clear()
-        browserDepth = 0
-        arrowDepth = 0
-        functionDepth = 0
       },
       ImportDeclaration(node) {
         if (node.source.value !== "datastar-kit") return
@@ -81,43 +101,17 @@ export const noServerCaptureRule = defineRule({
           })
         }
       },
-      ArrowFunctionExpression(node) {
-        if (bodies.has(node)) browserDepth += 1
-        if (browserDepth > 0 && functionDepth === 0) arrowDepth += 1
-      },
-      "ArrowFunctionExpression:exit"(node) {
-        if (browserDepth > 0 && functionDepth === 0) arrowDepth -= 1
-        if (bodies.has(node)) browserDepth -= 1
-      },
-      FunctionExpression(node) {
-        if (bodies.has(node)) browserDepth += 1
-        else if (browserDepth > 0) functionDepth += 1
-      },
-      "FunctionExpression:exit"(node) {
-        if (bodies.has(node)) browserDepth -= 1
-        else if (browserDepth > 0) functionDepth -= 1
-      },
-      // A nested function declaration has its own `this`, like a nested function expression.
-      FunctionDeclaration() {
-        if (browserDepth > 0) functionDepth += 1
-      },
-      "FunctionDeclaration:exit"() {
-        if (browserDepth > 0) functionDepth -= 1
-      },
       ThisExpression(node) {
-        // Inside arrows only, `this` is whatever it was where client(...) was called: the server's.
-        if (browserDepth > 0 && functionDepth === 0 && arrowDepth > 0) {
-          context.report({ node, messageId: "serverThis" })
-        }
+        if (usesServerThis(node)) context.report({ node, messageId: "serverThis" })
       },
       JSXElement(node) {
-        if (browserDepth > 0) context.report({ node, messageId: "jsx" })
+        if (browserBody(node) !== undefined) context.report({ node, messageId: "jsx" })
       },
       JSXFragment(node) {
-        if (browserDepth > 0) context.report({ node, messageId: "jsx" })
+        if (browserBody(node) !== undefined) context.report({ node, messageId: "jsx" })
       },
       ImportExpression(node) {
-        if (browserDepth > 0) context.report({ node, messageId: "dynamicImport" })
+        if (browserBody(node) !== undefined) context.report({ node, messageId: "dynamicImport" })
       }
     }
   }
