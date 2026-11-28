@@ -11,3 +11,6 @@ __screenshots__/
 
 # Local research notes
 docs/research/
+
+# Local agent evals, not tracked
+evals/
