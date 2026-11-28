@@ -102,6 +102,17 @@ These keep the SDK small; please preserve them in new work:
 - Signals are browser-side input and feedback, not the durable state model for an application.
 - Framework concerns (routing, auth, sessions, databases, deployment) stay outside the package.
 
+## Code style
+
+`pnpm lint` enforces most of these; the lint message names the fix.
+
+- Import and export names as they are declared. Write `import { signals } from "./reply.js"`, not
+  `import { signals as replySignals }`. Rename an import only when the module already has that
+  name, for example two modules that both export `example`. To group a module's functions under
+  one name, use a namespace import: `import * as reply from "./reply.js"`. If a public export must
+  have another name, rename it where it is declared; when that is impossible, disable
+  `anti-slop/no-unneeded-import-alias` on the line and say why.
+
 ## Pull requests
 
 1. Branch from `main`.

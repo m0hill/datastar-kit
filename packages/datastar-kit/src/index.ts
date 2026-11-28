@@ -95,6 +95,7 @@ export type { HtmlChild, HtmlNode, HtmlProps, HtmlPropValue } from "./html.js"
  * @internal The classic factory TypeScript and esbuild import for a JSX element whose `key`
  * follows a spread. It is `h()`.
  */
+// oxlint-disable-next-line anti-slop/no-unneeded-import-alias -- compilers import this exact name.
 export { h as createElement } from "./element.js"
 export type { JsxProps } from "./element.js"
 export type {
