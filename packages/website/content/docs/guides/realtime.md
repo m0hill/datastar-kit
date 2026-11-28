@@ -5,18 +5,15 @@ Realtime is one of the smallest things you do with Datastar Kit. There is no soc
 ```tsx
 import { event, reply } from "datastar-kit"
 
-async function* todoEvents(signal: AbortSignal) {
-  yield event.patch(<TodoList todos={await todos.all()} />)
-
-  for await (const _ of todos.changes(signal)) {
-    yield event.patch(<TodoList todos={await todos.all()} />)
-  }
-}
-
-app.get("/todos/live", () => reply.stream(todoEvents))
+app.get("/todos/live", () =>
+  reply.live(
+    (signal) => todos.changes(signal),
+    async () => [event.patch(<TodoList todos={await todos.all()} />)]
+  )
+)
 ```
 
-`reply.stream(...)` calls `todoEvents` with a signal that aborts when the browser disconnects, so the subscription ends with the connection. Point the page at the route with `data-on:load`:
+`reply.live(changes, render)` subscribes to `changes`, renders, and renders again after each change. The signal it passes aborts when the browser disconnects, so the subscription ends with the connection. Point the page at the route with `data-init`:
 
 ```tsx
 import { get } from "datastar-kit"
@@ -24,7 +21,7 @@ import { get } from "datastar-kit"
 const liveTodos = (
   <div
     id="todos"
-    data-on:load={get("/todos/live")}
+    data-init={get("/todos/live")}
   />
 )
 ```
@@ -39,28 +36,28 @@ A stream sends the current view on connect, then a fresh view on every change. I
 
 ## Live view parts
 
-| Part                | Responsibility                                               |
-| ------------------- | ------------------------------------------------------------ |
-| Invalidation source | App-owned async source of "something changed" events.        |
-| Load function       | Reads current backend state.                                 |
-| View function       | Renders that state to HTML.                                  |
-| Stream response     | Sends `event.patch(...)` chunks through `reply.stream(...)`. |
+| Part                | Responsibility                                                              |
+| ------------------- | --------------------------------------------------------------------------- |
+| Invalidation source | App-owned async source of "something changed" events.                       |
+| Load function       | Reads current backend state.                                                |
+| View function       | Renders that state to HTML.                                                 |
+| Stream response     | `reply.live(...)` sends the view's events on connect and after each change. |
 
 ```tsx
-async function* todoEvents(userId: string, signal: AbortSignal) {
-  yield event.patch(<TodoList todos={await todos.forUser(userId)} />)
-
-  for await (const _ of todoInvalidations.forUser(userId, signal)) {
-    yield event.patch(<TodoList todos={await todos.forUser(userId)} />)
-  }
-}
-
-return reply.stream((signal) => todoEvents(user.id, signal), {
-  heartbeat: { intervalMs: 15_000, comment: "todos" }
-})
+return reply.live(
+  (signal) => todoInvalidations.forUser(user.id, signal),
+  async () => [event.patch(<TodoList todos={await todos.forUser(user.id)} />)],
+  { heartbeat: { intervalMs: 15_000, comment: "todos" } }
+)
 ```
 
 The invalidation does not need to carry the update. It only wakes the stream so the handler can reload current backend state and render it.
+
+## Subscribe before the first render
+
+A stream written by hand often renders first and subscribes after. A change made while that first render reads the database is then lost: the render read the old data, and the subscription did not exist yet to hear about the change. The page stays stale until the next change.
+
+`reply.live(...)` subscribes before it renders. Changes that arrive during a render mark the view stale once, and one more render shows all of them. Datastar morphs the whole view, so skipping the states in between loses nothing.
 
 ## Multi-tab and multi-user sync, for free
 
@@ -104,7 +101,7 @@ This is what keeps multi-tab and multi-process behavior simple: the stream alway
 Heartbeat comments keep long-lived SSE connections alive across proxies and platforms:
 
 ```ts
-return reply.stream(events, {
+return reply.live(changes, render, {
   heartbeat: {
     intervalMs: 15_000,
     initialDelayMs: 15_000,
@@ -113,11 +110,11 @@ return reply.stream(events, {
 })
 ```
 
-Heartbeats are response behavior, so they live on `reply.stream(...)` options instead of inside the event generator. If a source needs an ad-hoc SSE comment, yield `event.comment("note")`; prefer the `heartbeat` option for regular keepalives.
+Heartbeats are response behavior, so they live on the options of `reply.live(...)` and `reply.stream(...)` instead of inside the render. If a source needs an ad-hoc SSE comment, yield `event.comment("note")`; prefer the `heartbeat` option for regular keepalives.
 
 ## Cancellation
 
-When the browser disconnects, `reply.stream(...)` stops the source: a generator's `finally` block runs, and a custom async iterator's `return()` is called.
+When the browser disconnects, `reply.live(...)` aborts the signal it passed to `changes` and stops reading them. If you write a stream by hand with `reply.stream(...)`, it stops the source: a generator's `finally` block runs, and a custom async iterator's `return()` is called.
 
 A generator that is waiting for its next event cannot be stopped from outside; it only notices once that event arrives, which for a quiet subscription may be never. Pass a function instead of an iterable, and `reply.stream(...)` calls it with an `AbortSignal` that aborts on disconnect. Hand that signal to whatever the generator waits on:
 
