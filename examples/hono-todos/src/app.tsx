@@ -15,10 +15,7 @@ const todos: Todo[] = []
 let nextId = 1
 
 const todoForm = state("todoForm", {
-  title: "",
-  errors: {
-    title: ""
-  }
+  title: ""
 })
 
 const TodoSignals = z.object({
@@ -87,8 +84,8 @@ const TodoPage = (props: { todos: Todo[] }) => (
       <small
         id="title-error"
         style="display: none; color: crimson"
-        data-show={todoForm.refs.errors.title}
-        data-text={todoForm.refs.errors.title}
+        data-show={todoForm.errors.title}
+        data-text={todoForm.errors.title}
       ></small>
     </form>
     <TodoList todos={props.todos} />
@@ -113,8 +110,7 @@ app.post("/todos", async (c) => {
   const result = await read.validate(c.req.raw, todoForm, TodoSignals)
 
   if (result.issues) {
-    const { fields } = read.flattenIssues(result.issues)
-    return reply.signals(todoForm.patch({ errors: { title: fields.title?.[0] ?? "" } }))
+    return reply.signals(todoForm.invalid(result.issues))
   }
 
   const { title } = result.value

@@ -8,11 +8,7 @@ const DATASTAR_RUNTIME =
 
 const signup = state("signup", {
   name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
+  email: ""
 })
 
 const SignupSignals = z.object({
@@ -38,8 +34,8 @@ app.get("/", () =>
           <br />
           <small
             style="display: none; color: crimson"
-            data-show={signup.refs.errors.name}
-            data-text={signup.refs.errors.name}
+            data-show={signup.errors.name}
+            data-text={signup.errors.name}
           ></small>
         </p>
 
@@ -55,8 +51,8 @@ app.get("/", () =>
           <br />
           <small
             style="display: none; color: crimson"
-            data-show={signup.refs.errors.email}
-            data-text={signup.refs.errors.email}
+            data-show={signup.errors.email}
+            data-text={signup.errors.email}
           ></small>
         </p>
 
@@ -80,14 +76,8 @@ app.post("/signup", async (c) => {
   const result = await read.validate(c.req.raw, signup, SignupSignals)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
-    const errors = {
-      name: fieldErrors.name?.[0] ?? "",
-      email: fieldErrors.email?.[0] ?? ""
-    }
-
     return reply.stream([
-      event.signals(signup.patch({ errors })),
+      event.signals(signup.invalid(result.issues)),
       event.patch(<p id="result">Please fix the form.</p>)
     ])
   }

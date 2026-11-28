@@ -15,10 +15,7 @@ const CreateTodoSignals = z.object({
 })
 
 const todoState = state("todo", {
-  title: "",
-  _validation: {
-    title: ""
-  }
+  title: ""
 })
 
 const TodoForm = () => (
@@ -38,8 +35,8 @@ const TodoForm = () => (
     </div>
     <p
       class="error"
-      data-show={todoState.refs._validation.title}
-      data-text={todoState.refs._validation.title}
+      data-show={todoState.errors.title}
+      data-text={todoState.errors.title}
     ></p>
   </form>
 )
@@ -125,10 +122,7 @@ app.post("/todos", async (c) => {
   const result = await read.validate(c.req.raw, todoState, CreateTodoSignals)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
-    return reply.signals(
-      todoState.patch({ _validation: { title: fieldErrors.title?.[0] ?? "Enter a todo title." } })
-    )
+    return reply.signals(todoState.invalid(result.issues))
   }
 
   const db = database(c.env.DB)

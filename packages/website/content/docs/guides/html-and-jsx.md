@@ -90,10 +90,7 @@ below use TSX:
 ```tsx
 import { mod, post, state } from "datastar-kit"
 
-const login = state("login", {
-  password: "",
-  _validation: { password: "" }
-})
+const login = state("login", { password: "" })
 
 const LoginForm = () => (
   <form
@@ -105,8 +102,8 @@ const LoginForm = () => (
       data-bind={login.refs.password}
     />
     <small
-      data-show={login.refs._validation.password}
-      data-text={login.refs._validation.password}
+      data-show={login.errors.password}
+      data-text={login.errors.password}
     />
   </form>
 )

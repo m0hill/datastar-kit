@@ -14,12 +14,7 @@ type Contact = z.infer<typeof schema>
 const editFormState = state("editForm", {
   firstName: "",
   lastName: "",
-  email: "",
-  errors: {
-    firstName: "",
-    lastName: "",
-    email: ""
-  }
+  email: ""
 })
 const fetching = local<boolean>("fetching")
 
@@ -70,8 +65,8 @@ const ContactForm = () => (
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.firstName}
-        data-text={editFormState.refs.errors.firstName}
+        data-show={editFormState.errors.firstName}
+        data-text={editFormState.errors.firstName}
       ></small>
     </label>
     <label>
@@ -85,8 +80,8 @@ const ContactForm = () => (
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.lastName}
-        data-text={editFormState.refs.errors.lastName}
+        data-show={editFormState.errors.lastName}
+        data-text={editFormState.errors.lastName}
       ></small>
     </label>
     <label>
@@ -100,8 +95,8 @@ const ContactForm = () => (
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.email}
-        data-text={editFormState.refs.errors.email}
+        data-show={editFormState.errors.email}
+        data-text={editFormState.errors.email}
       ></small>
     </label>
     <div role="group">
@@ -161,17 +156,7 @@ example.put("/", async (c) => {
   const result = await read.validate(c.req.raw, editFormState, schema)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
-
-    return reply.signals(
-      editFormState.patch({
-        errors: {
-          firstName: fieldErrors.firstName?.[0] ?? "",
-          lastName: fieldErrors.lastName?.[0] ?? "",
-          email: fieldErrors.email?.[0] ?? ""
-        }
-      })
-    )
+    return reply.signals(editFormState.invalid(result.issues))
   }
 
   contact = result.value

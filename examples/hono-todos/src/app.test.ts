@@ -46,7 +46,7 @@ describe("Hono todos", () => {
     const [signals, ...patches] = await readEvents(response)
     expect(signals).toMatchObject({
       type: "patch-signals",
-      signals: { todoForm: { title: "", errors: { title: "" } } }
+      signals: { todoForm: { title: "", _errors: { title: "", _form: "" } } }
     })
     const html = patches.map((patch) => patch.type === "patch-elements" && patch.elements).join("")
     expect(html).toContain('<li id="todo-1" data-completed="false">')
@@ -62,7 +62,7 @@ describe("Hono todos", () => {
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe("text/event-stream")
     await expect(response.text()).resolves.toBe(
-      'event: datastar-patch-signals\ndata: signals {"todoForm":{"errors":{"title":"Enter a todo title."}}}\n\n'
+      'event: datastar-patch-signals\ndata: signals {"todoForm":{"_errors":{"title":"Enter a todo title.","_form":""}}}\n\n'
     )
   })
 

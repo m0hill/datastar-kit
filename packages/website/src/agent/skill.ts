@@ -67,7 +67,7 @@ signals live under that name (\`$signup.email\`), so resetting or patching one
 piece of UI cannot touch another.
 
 \`\`\`tsx
-const signup = state("signup", { email: "", errors: { email: "" } })
+const signup = state("signup", { email: "" })
 
 const Signup = () => (
   <form
@@ -76,8 +76,8 @@ const Signup = () => (
   >
     <input data-bind={signup.refs.email} />
     <small
-      data-show={signup.refs.errors.email}
-      data-text={signup.refs.errors.email}
+      data-show={signup.errors.email}
+      data-text={signup.errors.email}
     />
   </form>
 )
@@ -91,8 +91,11 @@ const Signup = () => (
   already under the state's name. Pass them straight to \`reply.signals(...)\` or
   \`event.signals(...)\`.
 - You pass \`patch\` and \`reset\` the state's own fields, without the name:
-  \`signup.patch({ errors: { email: "Taken" } })\`.
+  \`signup.patch({ email: "" })\`.
 - \`signup.refs.email\` is the typed ref for attributes and \`js\` templates.
+- Every state already holds one validation message per field the browser sends,
+  plus \`_form\` for messages about the whole state: \`signup.errors.email\`,
+  \`signup.errors._form\`. Never declare your own errors field; \`_errors\` throws.
 - Never write a state's signal names by hand (\`event.signals({ email: "" })\`,
   \`"$email"\`, a filter regex). A hand-written name silently misses the state.
 - Signal filters take refs and states:
@@ -118,23 +121,27 @@ Read one state at a time, with the schema for that state's own fields:
 const Signup = z.object({ email: z.email("Enter a valid email") })
 
 const result = await read.validate(c.req.raw, signup, Signup)
-if (result.issues) {
-  const { fields } = read.flattenIssues(result.issues)
-  return reply.signals(signup.patch({ errors: { email: fields.email?.[0] ?? "" } }))
-}
+if (result.issues) return reply.signals(signup.invalid(result.issues))
 result.value.email
 \`\`\`
 
 - \`read.validate(request, state, schema)\` takes any Standard Schema (Zod,
-  Valibot, ArkType). Issue paths are relative to the state, so \`fields.email\`
-  lines up with \`signup.refs.errors.email\`.
+  Valibot, ArkType). Issue paths are relative to the state, so an issue at
+  \`email\` shows in \`signup.errors.email\`.
+- \`signup.invalid(issues)\` sets each field's first message, sends issues with
+  no path to \`_form\`, and clears every other message, so stale messages cannot
+  linger. \`signup.invalid([])\` clears them all; \`signup.reset()\` does too.
+- For a server-side failure no schema reports, pass your own issue:
+  \`signup.invalid([{ message: "Taken", path: ["email"] }])\`, or omit \`path\`
+  for a whole-form message.
+- Use \`read.flattenIssues(issues)\` only when you need every message or full
+  nested paths, such as messages for each item of an array.
 - This is the only way to read a state. \`read.signals(request)\` returns every
   signal the request sent, for signals that belong to no state.
 - Signals come from the \`datastar\` query param for GET/DELETE and the JSON body
   otherwise. Malformed input throws \`read.SignalParseError\` /
   \`read.SignalShapeError\`.
-- Every reply that finishes a flow resets its state: \`signup.reset()\`. Send the
-  whole errors object on each validation reply so stale messages cannot linger.
+- Every reply that finishes a flow resets its state: \`signup.reset()\`.
 
 ## Replying with native Responses
 

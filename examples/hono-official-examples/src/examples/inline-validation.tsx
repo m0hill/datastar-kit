@@ -14,12 +14,7 @@ const schema = z.object({
 const validationState = state("validation", {
   email: "",
   firstName: "",
-  lastName: "",
-  errors: {
-    email: "",
-    firstName: "",
-    lastName: ""
-  }
+  lastName: ""
 })
 
 export const example = new Hono()
@@ -58,8 +53,8 @@ example.get("/", () =>
         <small
           class="field-error"
           style="display:none"
-          data-show={validationState.refs.errors.email}
-          data-text={validationState.refs.errors.email}
+          data-show={validationState.errors.email}
+          data-text={validationState.errors.email}
         ></small>
         <label>
           First Name
@@ -75,8 +70,8 @@ example.get("/", () =>
         <small
           class="field-error"
           style="display:none"
-          data-show={validationState.refs.errors.firstName}
-          data-text={validationState.refs.errors.firstName}
+          data-show={validationState.errors.firstName}
+          data-text={validationState.errors.firstName}
         ></small>
         <label>
           Last Name
@@ -92,8 +87,8 @@ example.get("/", () =>
         <small
           class="field-error"
           style="display:none"
-          data-show={validationState.refs.errors.lastName}
-          data-text={validationState.refs.errors.lastName}
+          data-show={validationState.errors.lastName}
+          data-text={validationState.errors.lastName}
         ></small>
         <button
           class="success"
@@ -118,33 +113,15 @@ example.post("/validate", async (c) => {
     return reply.signals(validationState.reset(result.value))
   }
 
-  const { fields: fieldErrors } = read.flattenIssues(result.issues)
-  return reply.signals(
-    validationState.patch({
-      errors: {
-        email: fieldErrors.email?.[0] ?? "",
-        firstName: fieldErrors.firstName?.[0] ?? "",
-        lastName: fieldErrors.lastName?.[0] ?? ""
-      }
-    })
-  )
+  return reply.signals(validationState.invalid(result.issues))
 })
 
 example.post("/", async (c) => {
   const result = await read.validate(c.req.raw, validationState, schema)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
     return reply.stream([
-      event.signals(
-        validationState.patch({
-          errors: {
-            email: fieldErrors.email?.[0] ?? "",
-            firstName: fieldErrors.firstName?.[0] ?? "",
-            lastName: fieldErrors.lastName?.[0] ?? ""
-          }
-        })
-      ),
+      event.signals(validationState.invalid(result.issues)),
       event.patch(
         <output
           id="inline-validation-result"

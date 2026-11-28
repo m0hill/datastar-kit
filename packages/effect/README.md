@@ -24,7 +24,7 @@ import { HttpRouter } from "effect/http"
 
 // State and schema
 
-const todoForm = state("todoForm", { title: "", errors: { title: "" } })
+const todoForm = state("todoForm", { title: "" })
 
 const TodoInput = Schema.Struct({
   title: Schema.Trim.check(Schema.isMinLength(1, { message: "Enter a todo title" }))
@@ -80,7 +80,7 @@ const TodoPage = ({ todos }: { todos: readonly Todo[] }) => (
   >
     <form data-on:submit={mod(post("/todos"), { prevent: true })}>
       <input data-bind={todoForm.refs.title} />
-      <small data-text={todoForm.refs.errors.title} />
+      <small data-text={todoForm.errors.title} />
       <button type="submit">Add</button>
     </form>
     <TodoList todos={todos} />
@@ -100,10 +100,7 @@ const add = Effect.gen(function* () {
   yield* todos.add(input.title)
   return yield* reply.signals(todoForm.reset())
 }).pipe(
-  Effect.catchTag("SchemaError", (error) => {
-    const { fields } = read.flattenError(error)
-    return reply.signals(todoForm.patch({ errors: { title: fields.title?.[0] ?? "" } }))
-  })
+  Effect.catchTag("SchemaError", (error) => reply.signals(todoForm.invalid(read.issues(error))))
 )
 
 const live = Effect.gen(function* () {
@@ -137,6 +134,7 @@ Services reach routes through `HttpRouter.provideRequest(layer)`, which builds t
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `read.signals`                     | Read the current request's Datastar signals, without a schema.                                                 |
 | `read.decode(state, schema)`       | Read one state's signals and decode them with an Effect schema, reporting every invalid field.                 |
+| `read.issues(error)`               | A `SchemaError`'s issues, for `state.invalid(...)`: `reply.signals(form.invalid(read.issues(error)))`.         |
 | `read.flattenError(error)`         | Group a `SchemaError`'s messages into `{ form, fields }` by dot path.                                          |
 | `read.SignalReadError`             | The signals were not JSON, or not a JSON object. `cause` is datastar-kit's error. Unhandled, it answers `400`. |
 | `reply.page(body, options?)`       | A full HTML document.                                                                                          |

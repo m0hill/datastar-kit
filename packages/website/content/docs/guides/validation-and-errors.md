@@ -19,21 +19,14 @@ const ContactInput = z.object({
 
 const contact = state("contact", {
   name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
+  email: ""
 })
 
 async function submitContact(request: Request): Promise<Response> {
   const result = await read.validate(request, contact, ContactInput)
 
   if (result.issues) {
-    const { fields } = read.flattenIssues(result.issues)
-    return reply.signals(
-      contact.patch({ errors: { name: fields.name?.[0] ?? "", email: fields.email?.[0] ?? "" } })
-    )
+    return reply.signals(contact.invalid(result.issues))
   }
 
   await contacts.create(result.value)
@@ -41,11 +34,38 @@ async function submitContact(request: Request): Promise<Response> {
 }
 ```
 
-The schema describes the state's own fields, so `ContactInput` and `contact` share field names, and issue paths are relative to the state: an issue on `email` belongs to `contact.refs.errors.email`.
+The schema describes the state's own fields, so `ContactInput` and `contact` share field names, and issue paths are relative to the state: an issue on `email` shows in `contact.errors.email`.
 
 `result.value` has the schema's output type. Validation failures are returned as `issues` instead of thrown, because they are expected input that usually becomes a UI patch.
 
-`read.flattenIssues(issues)` groups those issues by field, in the same shape as Zod's `flattenError`:
+`read.validate(request, state, schema)` still throws when the Datastar payload is malformed or not a JSON object signal tree. Schema validation handles valid JSON with the wrong shape or unacceptable values.
+
+## Validation messages
+
+Every state already holds its validation messages, so you never declare an errors field. `contact.errors.name` and `contact.errors.email` are refs to the message for each field the browser sends (fields not starting with `_`), and `contact.errors._form` holds messages about the whole state. Each is `""` when there is no message, and `data-signals={contact}` puts them on the page empty. Declaring a field named `_errors` throws. The messages live under `_errors`, so the browser never sends them back.
+
+`contact.invalid(issues)` returns a signal patch that shows those issues and clears every other message, so a message from an earlier attempt cannot linger:
+
+- Each field shows its first message.
+- An issue on a nested field, such as `address.city`, shows on its top-level field, `errors.address`.
+- An issue with no path shows on `errors._form`.
+
+Pass your own issues for failures no schema reports, such as an email that is already registered:
+
+```ts
+return reply.signals(
+  contact.invalid([{ message: "That email is already registered", path: ["email"] }])
+)
+return reply.signals(contact.invalid([{ message: "Something went wrong, try again" }])) // errors._form
+```
+
+`contact.invalid([])` clears every message, and `contact.reset()` clears them along with the fields. Pass values as the second argument to change fields in the same patch: `contact.invalid([], { name: "" })`.
+
+With `@datastar-kit/effect`, `read.issues(error)` turns a `Schema.SchemaError` into issues: `reply.signals(contact.invalid(read.issues(error)))`.
+
+## Every message and nested paths
+
+When one message per top-level field is not enough, such as showing every message for a field or one message per array item, `read.flattenIssues(issues)` groups the issues by full path, in the same shape as Zod's `flattenError`:
 
 ```ts
 {
@@ -54,13 +74,11 @@ The schema describes the state's own fields, so `ContactInput` and `contact` sha
 }
 ```
 
-Nested fields use dot paths, and array items use their index, such as `"tags.1"`. Which messages go into which signals is up to you. Send `""` for every valid field, because Datastar merges signal patches, so a field you leave out keeps its old error.
-
-`read.validate(request, state, schema)` still throws when the Datastar payload is malformed or not a JSON object signal tree. Schema validation handles valid JSON with the wrong shape or unacceptable values.
+Nested fields use dot paths, and array items use their index, such as `"tags.1"`. Which messages go into which signals is then up to you. Send `""` for every valid field, because Datastar merges signal patches, so a field you leave out keeps its old error.
 
 ## Show field errors
 
-Bind fields to signal refs and render validation text from the same state helper:
+Bind fields to signal refs and render validation messages from the same state helper:
 
 ```tsx
 import { mod, post } from "datastar-kit"
@@ -78,8 +96,8 @@ const ContactForm = () => (
       />
     </label>
     <small
-      data-text={contact.refs.errors.name}
-      data-show={contact.refs.errors.name}
+      data-text={contact.errors.name}
+      data-show={contact.errors.name}
     />
 
     <label>
@@ -90,9 +108,11 @@ const ContactForm = () => (
       />
     </label>
     <small
-      data-text={contact.refs.errors.email}
-      data-show={contact.refs.errors.email}
+      data-text={contact.errors.email}
+      data-show={contact.errors.email}
     />
+
+    <small data-text={contact.errors._form} />
 
     <button type="submit">Send</button>
   </form>

@@ -32,10 +32,7 @@ const commentSchema = z.object({
 })
 
 const issueState = state("issue", {
-  commentBody: "",
-  _validation: {
-    commentBody: ""
-  }
+  commentBody: ""
 })
 
 const IssuePage = (props: { detail: IssueDetail }) => (
@@ -89,7 +86,7 @@ const IssueDetailView = (props: { detail: IssueDetail }) => {
           ></textarea>
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={issueState.refs._validation.commentBody}
+            data-text={issueState.errors.commentBody}
           ></small>
         </label>
         <button
@@ -247,14 +244,7 @@ export const registerIssuePage = (app: App) => {
     const user = c.get("user")
     const parsedComment = await read.validate(c.req.raw, issueState, commentSchema)
     if (parsedComment.issues) {
-      const { fields: fieldErrors } = read.flattenIssues(parsedComment.issues)
-      return reply.signals(
-        issueState.patch({
-          _validation: {
-            commentBody: fieldErrors.commentBody?.[0] ?? ""
-          }
-        })
-      )
+      return reply.signals(issueState.invalid(parsedComment.issues))
     }
 
     await createComment(user, issueId, parsedComment.value.commentBody)

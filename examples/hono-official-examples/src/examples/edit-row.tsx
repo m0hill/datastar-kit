@@ -13,11 +13,7 @@ type EditableRow = z.infer<typeof schema>
 const editFormState = state("editForm", {
   _fetching: false,
   name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
+  email: ""
 })
 
 const initialRows: EditableRow[] = [
@@ -76,8 +72,8 @@ const EditingRow = ({ index }: { index: number }) => (
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.name}
-        data-text={editFormState.refs.errors.name}
+        data-show={editFormState.errors.name}
+        data-text={editFormState.errors.name}
       ></small>
     </td>
     <td>
@@ -90,8 +86,8 @@ const EditingRow = ({ index }: { index: number }) => (
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.email}
-        data-text={editFormState.refs.errors.email}
+        data-show={editFormState.errors.email}
+        data-text={editFormState.errors.email}
       ></small>
     </td>
     <td>
@@ -207,16 +203,7 @@ example.patch("/:index", async (c) => {
   const result = await read.validate(c.req.raw, editFormState, schema)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
-
-    return reply.signals(
-      editFormState.patch({
-        errors: {
-          name: fieldErrors.name?.[0] ?? "",
-          email: fieldErrors.email?.[0] ?? ""
-        }
-      })
-    )
+    return reply.signals(editFormState.invalid(result.issues))
   }
 
   rows[index] = result.value

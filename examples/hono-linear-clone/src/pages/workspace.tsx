@@ -36,19 +36,8 @@ const issueSchema = z.object({
 const projectForm = state("projectForm", {
   name: "",
   key: "",
-  description: "",
-  _validation: { name: "", key: "", description: "" }
+  description: ""
 })
-
-// Error patches list every field, so a message from an earlier attempt cannot linger.
-const projectFormErrors = (fields: read.FlattenedIssues["fields"]) =>
-  projectForm.patch({
-    _validation: {
-      name: fields.name?.[0] ?? "",
-      key: fields.key?.[0] ?? "",
-      description: fields.description?.[0] ?? ""
-    }
-  })
 
 const issueDialog = state("issueDialog", {
   open: false,
@@ -56,17 +45,8 @@ const issueDialog = state("issueDialog", {
   title: "",
   description: "",
   status: "todo",
-  priority: "medium",
-  _validation: { projectId: "", title: "" }
+  priority: "medium"
 })
-
-const issueDialogErrors = (fields: read.FlattenedIssues["fields"]) =>
-  issueDialog.patch({
-    _validation: {
-      projectId: fields.projectId?.[0] ?? "",
-      title: fields.title?.[0] ?? ""
-    }
-  })
 
 export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },
@@ -130,7 +110,7 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
             />
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.refs._validation.name}
+              data-text={projectForm.errors.name}
             ></small>
           </label>
           <label class="flex flex-col gap-1.5 section-label">
@@ -143,7 +123,7 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
             />
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.refs._validation.key}
+              data-text={projectForm.errors.key}
             ></small>
           </label>
           <label class="flex flex-col gap-1.5 section-label">
@@ -155,7 +135,7 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
             ></textarea>
             <small
               class="text-danger text-[13px] font-medium min-h-4"
-              data-text={projectForm.refs._validation.description}
+              data-text={projectForm.errors.description}
             ></small>
           </label>
           <button
@@ -347,7 +327,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       />
       <small
         class="text-danger text-[13px] font-medium min-h-4"
-        data-text={issueDialog.refs._validation.title}
+        data-text={issueDialog.errors.title}
       ></small>
     </label>
     <label class="flex flex-col gap-1.5 section-label">
@@ -365,7 +345,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         <IssueProjectSelect projects={props.projects} />
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={issueDialog.refs._validation.projectId}
+          data-text={issueDialog.errors.projectId}
         ></small>
       </label>
       <label class="flex flex-col gap-1.5 section-label">
@@ -513,12 +493,14 @@ export const registerWorkspacePage = (app: App) => {
   app.post("/projects", async (c) => {
     const parsedProject = await read.validate(c.req.raw, projectForm, projectSchema)
     if (parsedProject.issues) {
-      return reply.signals(projectFormErrors(read.flattenIssues(parsedProject.issues).fields))
+      return reply.signals(projectForm.invalid(parsedProject.issues))
     }
 
     const project = await createProject(c.get("user"), parsedProject.value)
     if (project === null) {
-      return reply.signals(projectFormErrors({ key: ["Project keys must be unique"] }))
+      return reply.signals(
+        projectForm.invalid([{ message: "Project keys must be unique", path: ["key"] }])
+      )
     }
 
     invalidations.publish()
@@ -528,7 +510,7 @@ export const registerWorkspacePage = (app: App) => {
   app.post("/issues", async (c) => {
     const parsedIssue = await read.validate(c.req.raw, issueDialog, issueSchema)
     if (parsedIssue.issues) {
-      return reply.signals(issueDialogErrors(read.flattenIssues(parsedIssue.issues).fields))
+      return reply.signals(issueDialog.invalid(parsedIssue.issues))
     }
 
     const issue = await createIssue(c.get("user"), parsedIssue.value)

@@ -11,23 +11,8 @@ const loginSchema = z.object({
 
 const loginState = state("login", {
   username: "",
-  password: "",
-  _validation: {
-    form: "",
-    username: "",
-    password: ""
-  }
+  password: ""
 })
-
-// Error patches list every field, so a message from an earlier attempt cannot linger.
-const loginErrors = (fields: read.FlattenedIssues["fields"]) =>
-  loginState.patch({
-    _validation: {
-      form: fields.form?.[0] ?? "",
-      username: fields.username?.[0] ?? "",
-      password: fields.password?.[0] ?? ""
-    }
-  })
 
 const LoginPage = () => (
   <main
@@ -55,7 +40,7 @@ const LoginPage = () => (
           />
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={loginState.refs._validation.username}
+            data-text={loginState.errors.username}
           ></small>
         </label>
         <label class="flex flex-col gap-1.5 section-label">
@@ -69,12 +54,12 @@ const LoginPage = () => (
           />
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={loginState.refs._validation.password}
+            data-text={loginState.errors.password}
           ></small>
         </label>
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={loginState.refs._validation.form}
+          data-text={loginState.errors._form}
         ></small>
         <button
           type="submit"
@@ -111,12 +96,12 @@ export const registerLoginPage = (app: App) => {
   app.post("/login", async (c) => {
     const result = await read.validate(c.req.raw, loginState, loginSchema)
     if (result.issues) {
-      return reply.signals(loginErrors(read.flattenIssues(result.issues).fields))
+      return reply.signals(loginState.invalid(result.issues))
     }
 
     const user = await authenticate(result.value)
     if (user === null) {
-      return reply.signals(loginErrors({ form: ["Username or password is incorrect"] }))
+      return reply.signals(loginState.invalid([{ message: "Username or password is incorrect" }]))
     }
 
     return reply.navigate(

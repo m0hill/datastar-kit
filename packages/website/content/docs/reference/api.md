@@ -25,12 +25,14 @@ The root package exports helpers for action expressions, signal refs, typed sign
 
 ### State and signals
 
-| API                     | Use                                                                                                                                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state(name, defaults)` | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
-| `signal(name)`          | Create a standalone typed signal ref.                                                                                                                                                                                              |
-| `local(name)`           | Create an underscore-prefixed local/private signal ref.                                                                                                                                                                            |
-| `computed(name)`        | Create a read-only ref to a signal defined with `data-computed`.                                                                                                                                                                   |
+| API                              | Use                                                                                                                                                                                                                                |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state(name, defaults)`          | Create one named piece of signal state: typed leaf refs, partial patches, and reset payloads, all under `name`. Put it on a page with `data-signals={state}`, or `data-signals={state.from(values)}` to start from backend values. |
+| `state.errors.<field>`           | Ref to the validation message for each field the browser sends, plus `state.errors._form` for messages about the whole state. Every state holds them; `data-signals={state}` starts them empty.                                    |
+| `state.invalid(issues, values?)` | Signal patch that shows Standard Schema issues in `state.errors` (first message per top-level field, issues with no path on `_form`) and clears every other message. `[]` clears all; `values` patches fields too.                 |
+| `signal(name)`                   | Create a standalone typed signal ref.                                                                                                                                                                                              |
+| `local(name)`                    | Create an underscore-prefixed local/private signal ref.                                                                                                                                                                            |
+| `computed(name)`                 | Create a read-only ref to a signal defined with `data-computed`.                                                                                                                                                                   |
 
 ### Actions
 
@@ -64,8 +66,8 @@ Use native Datastar attributes directly:
 >
   <input data-bind={form.refs.email} />
   <small
-    data-show={form.refs.errors.email}
-    data-text={form.refs.errors.email}
+    data-show={form.errors.email}
+    data-text={form.errors.email}
   />
 </form>
 ```
@@ -98,18 +100,18 @@ can declare their result with `js<T>(...)`.
 
 `read` contains request-boundary helpers.
 
-| API                                        | Use                                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `read.signals(request)`                    | Decode every signal a native `Request` sent.                                         |
-| `read.validate(request, state, schema)`    | Decode the signals of one `state(...)`, then validate them with any Standard Schema. |
-| `read.flattenIssues(issues)`               | Group validation issues into `{ form, fields }` by dot path.                         |
-| `read.parseSignals({ method, url, body })` | Parse signal state from a request the server already read.                           |
-| `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.                                    |
-| `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.                        |
+| API                                        | Use                                                                                                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read.signals(request)`                    | Decode every signal a native `Request` sent.                                                                                                                |
+| `read.validate(request, state, schema)`    | Decode the signals of one `state(...)`, then validate them with any Standard Schema.                                                                        |
+| `read.flattenIssues(issues)`               | Group validation issues into `{ form, fields }` by dot path, for every message and full nested paths. `state.invalid(issues)` covers one message per field. |
+| `read.parseSignals({ method, url, body })` | Parse signal state from a request the server already read.                                                                                                  |
+| `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.                                                                                                           |
+| `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.                                                                                               |
 
 `GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON.
 
-`read.validate` accepts any [Standard Schema](https://standardschema.dev) validator, such as Zod, Valibot, or ArkType. It resolves to the schema's result: `{ value }` with the typed output on success, or `{ issues }` on failure. Validation failures are returned, not thrown; malformed payloads still throw `SignalParseError` or `SignalShapeError`.
+`read.validate` accepts any [Standard Schema](https://standardschema.dev) validator, such as Zod, Valibot, or ArkType. It resolves to the schema's result: `{ value }` with the typed output on success, or `{ issues }` on failure. Validation failures are returned, not thrown; malformed payloads still throw `SignalParseError` or `SignalShapeError`. Show them with `reply.signals(state.invalid(result.issues))`.
 
 ## `reply`
 

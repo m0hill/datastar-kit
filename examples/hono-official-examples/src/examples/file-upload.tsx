@@ -34,14 +34,10 @@ type UploadedFile = z.infer<typeof UploadedFile>
 const uploadState = state<
   {
     files: readonly UploadedFile[]
-    errors: { readonly files: string }
   },
   "upload"
 >("upload", {
-  files: [],
-  errors: {
-    files: ""
-  }
+  files: []
 })
 
 const UploadResult = ({ files = [] }: { files?: readonly UploadedFile[] }) => (
@@ -84,14 +80,14 @@ example.get("/", () =>
             type="file"
             multiple
             data-bind={uploadState.refs.files}
-            data-on:change={js`${uploadState.refs.errors.files} = ${""}`}
+            data-on:change={js`${uploadState.errors.files} = ${""}`}
           />
         </label>
         <small
           class="field-error"
           style="display: none"
-          data-show={uploadState.refs.errors.files}
-          data-text={uploadState.refs.errors.files}
+          data-show={uploadState.errors.files}
+          data-text={uploadState.errors.files}
         ></small>
         <button
           class="warning"
@@ -114,16 +110,11 @@ example.post("/", async (c) => {
   const result = await read.validate(c.req.raw, uploadState, schema)
 
   if (result.issues) {
-    const { fields: fieldErrors } = read.flattenIssues(result.issues)
-    return reply.signals(
-      uploadState.patch({
-        errors: { files: fieldErrors.files?.[0] ?? "Choose at least one file." }
-      })
-    )
+    return reply.signals(uploadState.invalid(result.issues))
   }
 
   return reply.stream([
-    event.signals(uploadState.patch({ errors: { files: "" } })),
+    event.signals(uploadState.invalid([])),
     event.patch(<UploadResult files={result.value.files} />)
   ])
 })

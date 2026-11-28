@@ -5,11 +5,7 @@ import type { Env } from "../../server"
 
 export const validationState = state("validation", {
   name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
+  email: ""
 })
 
 const SignupSignals = z.object({
@@ -54,7 +50,7 @@ export const ValidationDemo = () => (
         placeholder="Ada Lovelace"
         data-bind={validationState.refs.name}
       />
-      <FieldError signal={validationState.refs.errors.name} />
+      <FieldError signal={validationState.errors.name} />
     </div>
     <div>
       <label
@@ -69,7 +65,7 @@ export const ValidationDemo = () => (
         placeholder="ada@example.com"
         data-bind={validationState.refs.email}
       />
-      <FieldError signal={validationState.refs.errors.email} />
+      <FieldError signal={validationState.errors.email} />
     </div>
     <div class="flex items-center justify-between gap-4">
       <button
@@ -85,21 +81,18 @@ export const ValidationDemo = () => (
   </form>
 )
 
-// Error patches list every field, so a message from an earlier attempt cannot linger.
-const validationErrors = (fields: read.FlattenedIssues["fields"]) =>
-  validationState.patch({
-    errors: { name: fields.name?.[0] ?? "", email: fields.email?.[0] ?? "" }
-  })
-
 export const signup = async (c: Context<Env>) => {
   const result = await read.validate(c.req.raw, validationState, SignupSignals)
 
   if (result.issues) {
     return reply.stream([
-      event.signals(validationErrors(read.flattenIssues(result.issues).fields)),
+      event.signals(validationState.invalid(result.issues)),
       event.patch(<SignupStatus ok={false} />)
     ])
   }
 
-  return reply.stream([event.signals(validationErrors({})), event.patch(<SignupStatus ok />)])
+  return reply.stream([
+    event.signals(validationState.invalid([])),
+    event.patch(<SignupStatus ok />)
+  ])
 }

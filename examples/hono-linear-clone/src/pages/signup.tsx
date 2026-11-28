@@ -18,25 +18,8 @@ const signupSchema = z.object({
 const signupState = state("signup", {
   name: "",
   username: "",
-  password: "",
-  _validation: {
-    form: "",
-    name: "",
-    username: "",
-    password: ""
-  }
+  password: ""
 })
-
-// Error patches list every field, so a message from an earlier attempt cannot linger.
-const signupErrors = (fields: read.FlattenedIssues["fields"]) =>
-  signupState.patch({
-    _validation: {
-      form: fields.form?.[0] ?? "",
-      name: fields.name?.[0] ?? "",
-      username: fields.username?.[0] ?? "",
-      password: fields.password?.[0] ?? ""
-    }
-  })
 
 const SignupPage = () => (
   <main
@@ -64,7 +47,7 @@ const SignupPage = () => (
           />
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.refs._validation.name}
+            data-text={signupState.errors.name}
           ></small>
         </label>
         <label class="flex flex-col gap-1.5 section-label">
@@ -77,7 +60,7 @@ const SignupPage = () => (
           />
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.refs._validation.username}
+            data-text={signupState.errors.username}
           ></small>
         </label>
         <label class="flex flex-col gap-1.5 section-label">
@@ -91,12 +74,12 @@ const SignupPage = () => (
           />
           <small
             class="text-danger text-[13px] font-medium min-h-4"
-            data-text={signupState.refs._validation.password}
+            data-text={signupState.errors.password}
           ></small>
         </label>
         <small
           class="text-danger text-[13px] font-medium min-h-4"
-          data-text={signupState.refs._validation.form}
+          data-text={signupState.errors._form}
         ></small>
         <button
           type="submit"
@@ -129,12 +112,14 @@ export const registerSignupPage = (app: App) => {
   app.post("/signup", async (c) => {
     const result = await read.validate(c.req.raw, signupState, signupSchema)
     if (result.issues) {
-      return reply.signals(signupErrors(read.flattenIssues(result.issues).fields))
+      return reply.signals(signupState.invalid(result.issues))
     }
 
     const user = await createUser(result.value)
     if (user === null) {
-      return reply.signals(signupErrors({ username: ["That username is already taken"] }))
+      return reply.signals(
+        signupState.invalid([{ message: "That username is already taken", path: ["username"] }])
+      )
     }
 
     return reply.navigate(
