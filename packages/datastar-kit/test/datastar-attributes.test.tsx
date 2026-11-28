@@ -44,21 +44,23 @@ describe("data-signals with states", () => {
 
   it("sets a state's initial values under its name, only where the browser has none", () => {
     expect(renderToString(<form data-signals={signup} />)).toBe(
-      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}}"></form>`
+      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}, &quot;_errors&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: &quot;&quot;, &quot;_form&quot;: &quot;&quot;}}}"></form>`
     )
   })
 
   it("puts several states on one element", () => {
     expect(renderToString(<main data-signals={[signup, search]} />)).toBe(
-      `<main data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}, &quot;search&quot;: {&quot;query&quot;: &quot;&quot;}}"></main>`
+      `<main data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}, &quot;_errors&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: &quot;&quot;, &quot;_form&quot;: &quot;&quot;}}, &quot;search&quot;: {&quot;query&quot;: &quot;&quot;, &quot;_errors&quot;: {&quot;query&quot;: &quot;&quot;, &quot;_form&quot;: &quot;&quot;}}}"></main>`
     )
   })
 
   it("starts a state from backend values while keeping the rest of its defaults", () => {
     expect(renderToString(<form data-signals={signup.from({ email: "ada@example.com" })} />)).toBe(
-      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;ada@example.com&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}}}"></form>`
+      `<form data-signals__ifmissing="{&quot;signup&quot;: {&quot;email&quot;: &quot;ada@example.com&quot;, &quot;errors&quot;: {&quot;email&quot;: &quot;&quot;}, &quot;_errors&quot;: {&quot;email&quot;: &quot;&quot;, &quot;errors&quot;: &quot;&quot;, &quot;_form&quot;: &quot;&quot;}}}"></form>`
     )
-    expect(signup.reset()).toEqual({ signup: { email: "", errors: { email: "" } } })
+    expect(signup.reset()).toEqual({
+      signup: { email: "", errors: { email: "" }, _errors: { email: "", errors: "", _form: "" } }
+    })
   })
 
   it("rejects two states with the same name, which would share signals", () => {

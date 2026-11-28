@@ -52,7 +52,13 @@ describe("state helpers", () => {
     defaults.profile.name = "Grace"
     defaults.tags.push("editor")
 
-    expect(model.reset()).toEqual({ model: { profile: { name: "Ada" }, tags: ["admin"] } })
+    expect(model.reset()).toEqual({
+      model: {
+        profile: { name: "Ada" },
+        tags: ["admin"],
+        _errors: { profile: "", tags: "", _form: "" }
+      }
+    })
   })
 
   it("returns cloned patch and reset payloads", () => {
@@ -86,17 +92,25 @@ describe("state helpers", () => {
     expect(form.patch({ name: null, errors: { email: null } })).toEqual({
       form: { name: null, errors: { email: null } }
     })
-    expect(form.reset({ errors: null })).toEqual({ form: { name: "", errors: null } })
+    expect(form.reset({ errors: null })).toEqual({
+      form: { name: "", errors: null, _errors: { name: "", errors: "", _form: "" } }
+    })
   })
 
   it("resets defaults with optional nested overrides", () => {
     const form = state("form", { name: "", email: "", errors: { name: "", email: "" } })
 
+    const noErrors = { name: "", email: "", errors: "", _form: "" }
     expect(form.reset()).toEqual({
-      form: { name: "", email: "", errors: { name: "", email: "" } }
+      form: { name: "", email: "", errors: { name: "", email: "" }, _errors: noErrors }
     })
     expect(form.reset({ errors: { email: "Enter a valid email" } })).toEqual({
-      form: { name: "", email: "", errors: { name: "", email: "Enter a valid email" } }
+      form: {
+        name: "",
+        email: "",
+        errors: { name: "", email: "Enter a valid email" },
+        _errors: noErrors
+      }
     })
   })
 
@@ -104,7 +118,7 @@ describe("state helpers", () => {
     const filters = state("filters", { tags: ["admin", "editor"], sort: { by: "name" } })
 
     expect(filters.reset({ tags: ["guest"] })).toEqual({
-      filters: { tags: ["guest"], sort: { by: "name" } }
+      filters: { tags: ["guest"], sort: { by: "name" }, _errors: { tags: "", sort: "", _form: "" } }
     })
   })
 
@@ -115,5 +129,47 @@ describe("state helpers", () => {
     expect(() => state("form", { "bad-key": {} })).toThrow(SignalNameError)
     expect(() => state("form", { "errors.name": "" })).toThrow(SignalNameError)
     expect(() => state("form", { errors: { "field.email": "" } })).toThrow(SignalNameError)
+  })
+
+  it("holds one empty message per sent field, plus _form, on the page and after reset", () => {
+    const form = state<{ name: string; tags: string[]; _draft: string }, "form">("form", {
+      name: "",
+      tags: [],
+      _draft: ""
+    })
+    const noErrors = { name: "", tags: "", _form: "" }
+
+    expect(form.errors.name.toDatastarExpression()).toBe("$form._errors.name")
+    expect(form.errors._form.toDatastarExpression()).toBe("$form._errors._form")
+    // @ts-expect-error Datastar never sends _draft, so no validator reports on it.
+    void form.errors._draft
+    expect(form.reset()).toEqual({ form: { name: "", tags: [], _draft: "", _errors: noErrors } })
+  })
+
+  it("shows the first message per field, nests issues on their top-level field, and clears", () => {
+    const form = state("form", { name: "", address: { city: "" } })
+
+    expect(
+      form.invalid(
+        [
+          { message: "Enter your name", path: ["name"] },
+          { message: "Too short", path: [{ key: "name" }] },
+          { message: "Unknown city", path: ["address", "city"] },
+          { message: "Try again later" }
+        ],
+        { name: "Ada" }
+      )
+    ).toEqual({
+      form: {
+        name: "Ada",
+        _errors: { name: "Enter your name", address: "Unknown city", _form: "Try again later" }
+      }
+    })
+    expect(form.invalid([])).toEqual({ form: { _errors: { name: "", address: "", _form: "" } } })
+  })
+
+  it("rejects a declared _errors field, which every state already holds", () => {
+    // @ts-expect-error _errors is reserved for validation messages.
+    expect(() => state("form", { name: "", _errors: { name: "" } })).toThrow("form.errors")
   })
 })

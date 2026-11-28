@@ -54,4 +54,4 @@ export { computed, local, Signal, SignalNameError, signal } from "./signals.js"
 export type { Computed, SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 
 export { state } from "./state.js"
-export type { AnyState, State, StatePatch, StateSignalRefs } from "./state.js"
+export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./state.js"

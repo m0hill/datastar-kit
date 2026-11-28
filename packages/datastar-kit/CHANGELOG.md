@@ -14,6 +14,7 @@ State is now named, and there is one way to do each thing with it: declare it, p
 
 ### Added
 
+- Every state holds one validation message per field the browser sends, plus `_form` for the whole state, under `$name._errors`. Read them with `state.errors.<field>`, fill them with `reply.signals(state.invalid(result.issues))` after `read.validate(...)`, change other fields in the same patch with `state.invalid(issues, values)`, and clear them with `state.invalid([])` or `state.reset()`. They start empty wherever the state is placed, and Datastar does not send them back. Declaring an `_errors` field yourself throws.
 - Signal filters take signal refs and states in `include` and `exclude`: `filterSignals: { include: [form.refs.email] }` or `{ include: form }`. Each selects its own path and every path below it, so a filter follows its state when the state is renamed. This works in fetch actions, `setAll`, `toggleAll`, `data-json-signals`, `data-on-signal-patch-filter`, `data-persist`, and `data-query-string`. Regular expressions still work, for patterns no list of refs can express.
 - A state exposes its `name`. `AnyState` is the type `data-signals` and the request readers accept.
 - The package ships its TypeScript source and declaration maps. Its source maps now resolve, and editors jump from a type to its real source.

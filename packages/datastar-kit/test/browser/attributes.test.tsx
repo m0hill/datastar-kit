@@ -251,7 +251,9 @@ describe("Datastar attributes rendered by JSX", () => {
       </main>
     )
 
-    expect(text("#filtered-state")).toBe('{"shown":{"a":1}}')
+    expect(text("#filtered-state")).toBe(
+      '{"shown":{"a":1,"_errors":{"a":"","hidden":"","_form":""}}}'
+    )
   })
 
   it("reacts to signal patches matching data-on-signal-patch-filter", async () => {

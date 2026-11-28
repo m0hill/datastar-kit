@@ -9,6 +9,10 @@
 - **Breaking:** the schema passed to `read.decode` may only read top-level fields the browser sends: the state's fields, minus the ones starting with `_`. A top-level schema key outside those, such as a misspelling, is now a type error.
 - A route that leaves `SignalReadError` unhandled now answers `400` instead of `500`, as Effect does for a `SchemaError`. Catch either one only to show something on the page.
 
+### Added
+
+- `read.issues(error)` returns a `SchemaError`'s issues for datastar-kit's `state.invalid(...)`: `reply.signals(form.invalid(read.issues(error)))`.
+
 ## 0.1.0 - 2026-11-21
 
 ### Added

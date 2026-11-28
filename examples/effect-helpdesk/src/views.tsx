@@ -9,8 +9,7 @@ export const ticketDialog = state("ticketDialog", {
   open: false,
   subject: "",
   requester: "",
-  priority: "normal",
-  _errors: { subject: "", requester: "" }
+  priority: "normal"
 })
 
 const DATASTAR_RUNTIME =
@@ -105,12 +104,12 @@ const NewTicketDialog = () => (
       <label>
         Subject
         <input data-bind={ticketDialog.refs.subject} />
-        <small data-text={ticketDialog.refs._errors.subject} />
+        <small data-text={ticketDialog.errors.subject} />
       </label>
       <label>
         Customer email
         <input data-bind={ticketDialog.refs.requester} />
-        <small data-text={ticketDialog.refs._errors.requester} />
+        <small data-text={ticketDialog.errors.requester} />
       </label>
       <label>
         Priority

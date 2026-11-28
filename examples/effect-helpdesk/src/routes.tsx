@@ -48,17 +48,7 @@ const openTicket = Effect.gen(function* () {
   yield* tickets.open(input)
   return yield* reply.signals(ticketDialog.reset())
 }).pipe(
-  Effect.catchTag("SchemaError", (error) => {
-    const { fields } = read.flattenError(error)
-    return reply.signals(
-      ticketDialog.patch({
-        _errors: {
-          subject: fields.subject?.[0] ?? "",
-          requester: fields.requester?.[0] ?? ""
-        }
-      })
-    )
-  })
+  Effect.catchTag("SchemaError", (error) => reply.signals(ticketDialog.invalid(read.issues(error))))
 )
 
 const changeStatus = Effect.gen(function* () {

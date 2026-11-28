@@ -149,17 +149,17 @@ describe("read.validate", () => {
   })
 
   it("rejects a schema that reads a field the browser never sends", async () => {
-    const form = state("form", { name: "", _errors: { name: "" } })
+    const form = state("form", { name: "", _draft: { name: "" } })
     const request = new Request("http://localhost/save", {
       method: "POST",
       body: JSON.stringify({ form: { name: "Ada" } })
     })
-    const ReadsLocal = z.object({ name: z.string(), _errors: z.object({ name: z.string() }) })
+    const ReadsLocal = z.object({ name: z.string(), _draft: z.object({ name: z.string() }) })
 
-    // @ts-expect-error Datastar never sends "_errors", so this schema could never pass.
+    // @ts-expect-error Datastar never sends "_draft", so this schema could never pass.
     const result = await read.validate(request, form, ReadsLocal)
 
-    expect(result.issues).toEqual([expect.objectContaining({ path: ["_errors"] })])
+    expect(result.issues).toEqual([expect.objectContaining({ path: ["_draft"] })])
   })
 
   it("still throws decode errors before validation runs", async () => {

@@ -70,3 +70,9 @@ const standardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 /** Groups a `SchemaError`'s messages by dot path, in the shape of Zod's `flattenError`. */
 export const flattenError = (error: Schema.SchemaError): core.FlattenedIssues =>
   core.flattenIssues(standardIssues(error.issue).issues)
+
+/**
+ * A `SchemaError`'s issues in the Standard Schema shape, for `state.invalid(...)`:
+ * `reply.signals(form.invalid(read.issues(error)))`.
+ */
+export const issues = (error: Schema.SchemaError) => standardIssues(error.issue).issues
