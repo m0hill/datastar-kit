@@ -56,7 +56,8 @@ const isFetchOptionKey = (key: string): key is keyof FetchActionOptions =>
 
 const fetchOptionKeys = Object.keys(fetchOptionNames).filter(isFetchOptionKey)
 
-const fetchAction = (
+/** @internal Renders a Datastar fetch action, for the helpers below and for commands. */
+export const fetchAction = (
   method: "get" | "post" | "put" | "patch" | "query" | "delete",
   url: string,
   options: FetchActionOptions = {}

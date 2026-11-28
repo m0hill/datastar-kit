@@ -13,7 +13,6 @@
  * The browser builds each function from its source with `Function(...)`, so a page that uses one
  * needs `'unsafe-eval'` in its Content-Security-Policy `script-src`, even in Datastar's CSP mode.
  */
-import type { CommandTarget } from "../command.js"
 import type { SignalState, SignalValue } from "../types.js"
 import { ExprBase, type Expr } from "./expression.js"
 import type { AnyState, State, StateErrorRefs } from "./state.js"
@@ -65,6 +64,22 @@ export interface ClientFetchOptions {
 }
 
 type FetchAction = (url: string, options?: ClientFetchOptions) => Promise<void>
+
+/** The methods a command writes with. Reads belong to the page and its stream. */
+export type CommandMethod = "post" | "put" | "patch" | "delete"
+
+/**
+ * A command bound to its params: plain JSON the browser can carry, such as in the args of a
+ * `client(...)` function, where `send(target)` runs it.
+ */
+export interface CommandTarget {
+  readonly method: CommandMethod
+  readonly url: string
+  /** Source of the regular expression that selects the signals the command sends. */
+  readonly include: string
+  /** `"form"` sends the closest form's fields instead of signals. */
+  readonly contentType: "json" | "form"
+}
 
 /** What a browser function receives besides its `args`. */
 export interface ClientContext<Signals, E, El extends Element> {

@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
 import { command, CommandRequestError } from "../src/command.js"
-import { client, state } from "../src/ds/index.js"
+import { client, del, post as postAction, state } from "../src/ds/index.js"
 import { renderToString } from "../src/html.js"
 
 const titleForm = state("titleForm", { title: "" })
@@ -23,13 +23,15 @@ describe("command(...).at", () => {
     const bound = RenameIssue.at({ workspace: "acme co", id: 7 })
     expect(bound.url).toBe("/workspaces/acme%20co/issues/7/rename")
     expect(bound.toDatastarExpression()).toBe(
-      String.raw`@post("/workspaces/acme%20co/issues/7/rename", {filterSignals: {include: new RegExp("^(?:titleForm)(?:\\.|$)")}})`
+      postAction("/workspaces/acme%20co/issues/7/rename", {
+        filterSignals: { include: titleForm }
+      }).toDatastarExpression()
     )
   })
 
   it("sends no signals for a command without a state", () => {
     expect(ArchiveIssue.at({ id: 3 }).toDatastarExpression()).toBe(
-      '@delete("/issues/3", {filterSignals: {include: new RegExp("(?!)")}})'
+      del("/issues/3", { filterSignals: { include: /(?!)/ } }).toDatastarExpression()
     )
   })
 

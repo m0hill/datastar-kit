@@ -9,6 +9,8 @@
  * A form command sends the closest form's fields instead of signals, for forms that work without
  * signals, such as a set of selects that save on change.
  */
+import { fetchAction } from "./ds/actions.js"
+import type { CommandMethod, CommandTarget } from "./ds/client.js"
 import { ExprBase, type Expr } from "./ds/expression.js"
 import { pathsSource } from "./ds/signal-filter.js"
 import type { State } from "./ds/state.js"
@@ -16,9 +18,6 @@ import { validate, type SchemaFieldCheck } from "./read.js"
 import { signals as replySignals } from "./reply.js"
 import type { StandardSchemaV1 } from "./standard-schema.js"
 import type { SignalState } from "./types.js"
-
-/** The methods a command writes with. Reads belong to the page and its stream. */
-export type CommandMethod = "post" | "put" | "patch" | "delete"
 
 /** The `:name` params of a path pattern, such as `"id"` for `"/issues/:id/rename"`. */
 export type PathParamNames<Path extends string> =
@@ -31,19 +30,6 @@ export type PathParamNames<Path extends string> =
 /** The values `.at(...)` fills a path's params with. */
 export type CommandParams<Path extends string> = {
   readonly [Name in PathParamNames<Path>]: string | number
-}
-
-/**
- * A command bound to its params: plain JSON the browser can carry, such as in the args of a
- * `client(...)` function, where `send(target)` runs it.
- */
-export interface CommandTarget {
-  readonly method: CommandMethod
-  readonly url: string
-  /** Source of the regular expression that selects the signals the command sends. */
-  readonly include: string
-  /** `"form"` sends the closest form's fields instead of signals. */
-  readonly contentType: "json" | "form"
 }
 
 /** A bound command, which an attribute such as `data-on:submit` also takes as its action. */
@@ -117,11 +103,13 @@ class BoundCommandExpr extends ExprBase<void> implements CommandTarget {
   }
 
   toDatastarExpression(): string {
-    const options =
+    return fetchAction(
+      this.method,
+      this.url,
       this.contentType === "form"
-        ? `{contentType: "form"}`
-        : `{filterSignals: {include: new RegExp(${JSON.stringify(this.include)})}}`
-    return `@${this.method}(${JSON.stringify(this.url)}, ${options})`
+        ? { contentType: "form" }
+        : { filterSignals: { include: new RegExp(this.include) } }
+    ).toDatastarExpression()
   }
 
   // In a `client(...)` function's args, only the target travels.

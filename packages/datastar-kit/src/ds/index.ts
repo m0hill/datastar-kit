@@ -38,6 +38,8 @@ export type {
   ClientFetchOptions,
   ClientFn,
   ClientSignals,
+  CommandMethod,
+  CommandTarget,
   SignalsOf
 } from "./client.js"
 export type { Expr, ExprInput } from "./expression.js"

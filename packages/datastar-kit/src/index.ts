@@ -9,9 +9,7 @@ export type {
   BoundCommand,
   Command,
   CommandContext,
-  CommandMethod,
   CommandParams,
-  CommandTarget,
   FormFields,
   FormSchemaCheck,
   PathParamNames
