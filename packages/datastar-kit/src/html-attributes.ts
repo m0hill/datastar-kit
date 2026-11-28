@@ -1180,6 +1180,9 @@ type ClientSiteKey =
   | "data-effect"
   | "data-show"
   | "data-text"
+  | "data-on-intersect"
+  | "data-on-interval"
+  | "data-on-signal-patch"
 
 type WithoutClientSites<T> = T extends unknown
   ? { [Key in keyof T as Key extends ClientSiteKey ? never : Key]: T[Key] }

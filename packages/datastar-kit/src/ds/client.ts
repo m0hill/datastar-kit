@@ -19,7 +19,7 @@ import { ExprBase, type Expr } from "./expression.js"
 import type { AnyState, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
-  ? Writable<Item>[]
+  ? Item[]
   : T extends object
     ? { -readonly [Key in keyof T]: Writable<T[Key]> }
     : T
@@ -72,7 +72,10 @@ export interface ClientContext<Signals, E, El extends Element> {
   readonly $: Signals
   /** The element the attribute is on. */
   readonly el: El
-  /** The event being handled, typed from the `data-on:<event>` key; `undefined` elsewhere. */
+  /**
+   * The event being handled, typed from the `data-on:<event>` key. On `data-on-signal-patch` it is
+   * the patch Datastar applied; elsewhere it is `undefined`.
+   */
   readonly evt: E
   readonly get: FetchAction
   readonly post: FetchAction
@@ -163,13 +166,17 @@ const sourceName = (source: string): string => {
   return `datastar-kit/client-${(hash >>> 0).toString(36)}.js`
 }
 
+// Datastar hands data-on-signal-patch its patch as `patch` and leaves `evt` undefined there; no
+// other attribute declares `patch`, so `typeof` tells the two apart without a ReferenceError.
+const eventOrPatch = 'typeof patch === "undefined" ? evt : patch'
+
 // Keyed by a registered symbol, which no element id or global name can shadow.
 const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
 
 const call = (source: string, args: ClientArgs | undefined): string =>
   `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
     `${source}\n//# sourceURL=${sourceName(source)}`
-  )})({ $, el, evt, get: ${action("get")}, post: ${action("post")}, put: ${action(
+  )})({ $, el, evt: ${eventOrPatch}, get: ${action("get")}, post: ${action("post")}, put: ${action(
     "put"
   )}, patch: ${action("patch")}, delete: ${action("delete")}, send: ${send} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})

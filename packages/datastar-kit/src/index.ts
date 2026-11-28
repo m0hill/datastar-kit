@@ -42,6 +42,7 @@ export type { JsxProps } from "./element.js"
 export type {
   CustomJsxAttributes,
   CustomJsxElements,
+  CustomJsxEvents,
   IntrinsicElementProps
 } from "./jsx-runtime.js"
 export type { SignalState, SignalValue } from "./types.js"

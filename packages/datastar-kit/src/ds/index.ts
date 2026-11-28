@@ -9,6 +9,7 @@ export type {
   DatastarDynamicAttributeValue,
   DatastarEffectExpression,
   DatastarEventName,
+  DatastarSignalPatch,
   DatastarFile,
   DatastarModifiable,
   DatastarReadableExpression,

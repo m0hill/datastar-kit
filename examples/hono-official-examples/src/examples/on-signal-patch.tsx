@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { client, reply, state, unsafeExpression, type SignalValue } from "datastar-kit"
+import { client, reply, state, type SignalValue } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const patchState = state<
@@ -11,11 +11,6 @@ const patchState = state<
   allChanges: [],
   counterChanges: []
 })
-
-// Datastar hands data-on-signal-patch the patch as `patch`, which a client(...) function cannot
-// reach yet. This appends the patch to a list signal.
-const recordPatchIn = (list: { readonly name: string }) =>
-  unsafeExpression(`$${list.name}.push(patch)`)
 
 export const example = new Hono()
 
@@ -68,7 +63,9 @@ example.get("/", () =>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={recordPatchIn(patchState.refs.counterChanges)}
+            data-on-signal-patch={client([patchState], ({ $, evt }) => {
+              $.patch.counterChanges.push(evt)
+            })}
             data-on-signal-patch-filter={{ include: patchState.refs.counter }}
           >
             <h2>Counter Changes Only</h2>
@@ -81,7 +78,9 @@ example.get("/", () =>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={recordPatchIn(patchState.refs.allChanges)}
+            data-on-signal-patch={client([patchState], ({ $, evt }) => {
+              $.patch.allChanges.push(evt)
+            })}
             data-on-signal-patch-filter={{
               exclude: [patchState.refs.allChanges, patchState.refs.counterChanges]
             }}

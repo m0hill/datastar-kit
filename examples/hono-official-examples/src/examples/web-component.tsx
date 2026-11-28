@@ -27,14 +27,9 @@ example.get("/", () =>
         </label>
         <span data-text={componentState.refs._reversed}></span>
         <reverse-component
-          // reverse-component is not a known element, so the event type is stated here.
-          data-on:reverse={client<readonly [typeof componentState], CustomEvent>(
-            [componentState],
-            ({ $, evt }) => {
-              // The page's script dispatches this event with a detail of { value: string }.
-              $.component._reversed = String(evt.detail.value)
-            }
-          )}
+          data-on:reverse={client([componentState], ({ $, evt }) => {
+            $.component._reversed = evt.detail.value
+          })}
           data-attr:name={componentState.refs._name}
         ></reverse-component>
       </div>

@@ -184,6 +184,11 @@ declare module "datastar-kit/jsx-runtime" {
   interface CustomJsxElements {
     "status-widget": { mode: "compact" | "full" }
   }
+
+  // The detail each custom event carries, for data-on:<name> handlers.
+  interface CustomJsxEvents {
+    "status-change": { readonly status: string }
+  }
 }
 
 declare global {
@@ -211,6 +216,8 @@ const statusWidget = ref("statusWidget", "status-widget")
 </status-widget>
 <my-widget anything="loose" />
 ```
+
+Register a custom event in `CustomJsxEvents`, and a `client(...)` function on `data-on:status-change` gets `evt.detail.status` typed. An unregistered custom event's `detail` is `unknown`.
 
 `ref(name, tag)` takes tags from the DOM's `HTMLElementTagNameMap`. To ref a custom element, declare
 it there, as above, and register it in `CustomJsxElements` so its props are typed. TypeScript

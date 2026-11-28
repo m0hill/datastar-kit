@@ -6,11 +6,12 @@ import type {
   DatastarModifierKey,
   DatastarModifierOptions
 } from "./modifiers.js"
-import type { SignalValue } from "../types.js"
+import type { SignalState, SignalValue } from "../types.js"
 import type { SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 import type { SignalFilter } from "./signal-filter.js"
 import type { AnyState } from "./state.js"
 import type { AnyClientFn, ClientFn } from "./client.js"
+import type { CustomJsxEvents } from "../jsx-runtime.js"
 
 /** JavaScript value that can be read from a Datastar expression without being an effect result. */
 export type DatastarReadableValue =
@@ -285,13 +286,22 @@ export type DatastarEventName =
  */
 type ClientSite<E, El, R> = [El] extends [never] ? AnyClientFn : ClientFn<E, El, R>
 
-/** The event `data-on:<name>` handles: the DOM's type for a known name, else a `CustomEvent`. */
+/**
+ * The event `data-on:<name>` handles: the DOM's type for a known name, a `CustomEvent` with the
+ * registered detail for a name in {@link CustomJsxEvents}, else a `CustomEvent` whose detail
+ * is unknown.
+ */
 type EventFor<Name extends string> = Name extends keyof HTMLElementEventMap
   ? HTMLElementEventMap[Name]
-  : CustomEvent
+  : Name extends keyof CustomJsxEvents
+    ? CustomEvent<CustomJsxEvents[Name]>
+    : CustomEvent<unknown>
+
+/** The signals a `data-on-signal-patch` handler receives as `evt`: the patch Datastar applied. */
+export type DatastarSignalPatch = SignalState
 
 export type DatastarEventAttributes<El = never> = {
-  [Event in DatastarEventName as `data-on:${Event}`]?:
+  [Event in DatastarEventName | Extract<keyof CustomJsxEvents, string> as `data-on:${Event}`]?:
     | DatastarModifiable<
         DatastarEffectExpression | ClientSite<EventFor<Event>, El, unknown>,
         DatastarOnModifierKey
@@ -367,7 +377,7 @@ export interface DatastarAttributes<
   /** Runs an expression when signals are patched. @see https://data-star.dev/reference/attributes#data-on-signal-patch */
   "data-on-signal-patch"?:
     | DatastarModifiable<
-        DatastarEffectExpression | ClientSite<undefined, RefElement, unknown>,
+        DatastarEffectExpression | ClientSite<DatastarSignalPatch, RefElement, unknown>,
         DatastarSignalPatchModifierKey
       >
     | undefined
@@ -438,7 +448,9 @@ export interface DatastarAttributes<
   /** Runs an expression when the named event fires, e.g. `data-on:click`. */
   [name: `data-on:${string}`]:
     | DatastarModifiable<
-        DatastarEffectExpression | AnyClientFn | ClientSite<CustomEvent, RefElement, unknown>,
+        | DatastarEffectExpression
+        | AnyClientFn
+        | ClientSite<CustomEvent<unknown>, RefElement, unknown>,
         DatastarOnModifierKey
       >
     | undefined

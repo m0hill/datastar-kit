@@ -218,3 +218,30 @@ describe("ref(...)", () => {
     await expect.poll(() => document.activeElement?.id).toBe("search-box")
   })
 })
+
+const patchLog = state("patchLog", { seen: "", count: 0 })
+
+describe("client(...) on data-on-signal-patch", () => {
+  it("receives the patch Datastar applied as evt", async () => {
+    await mount(
+      <main data-signals={[patchLog]}>
+        <section
+          data-on-signal-patch={client([patchLog], ({ $, evt }) => {
+            $.patchLog.seen = JSON.stringify(evt)
+          })}
+          data-on-signal-patch-filter={{ include: patchLog.refs.count }}
+        />
+        <button
+          id="bump"
+          type="button"
+          data-on:click={client([patchLog], ({ $ }) => {
+            $.patchLog.count += 1
+          })}
+        />
+      </main>
+    )
+
+    query("#bump").click()
+    await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":1}}')
+  })
+})

@@ -1,4 +1,4 @@
-import type { DatastarAttributeValue } from "./ds/attribute-types.js"
+import type { DatastarAttributeValue, DatastarEventAttributes } from "./ds/attribute-types.js"
 import type { DatastarModifiedValue } from "./ds/modifiers.js"
 import type { HtmlElements, HtmlGlobalAttributes, WithReactAliases } from "./html-attributes.js"
 import type { HtmlChild, HtmlPropValue } from "./html.js"
@@ -24,6 +24,24 @@ export interface CustomJsxAttributes {}
  * server-rendered custom elements cannot receive JavaScript objects as DOM properties.
  */
 export interface CustomJsxElements {}
+
+/**
+ * Application custom events and the `detail` each carries.
+ *
+ * Augment this interface in `datastar-kit/jsx-runtime`, once per event, and a `client(...)`
+ * function on `data-on:<name>` gets `evt.detail` typed. An unregistered custom event's detail is
+ * `unknown`.
+ *
+ * @example
+ * ```ts
+ * declare module "datastar-kit/jsx-runtime" {
+ *   interface CustomJsxEvents {
+ *     reverse: { readonly value: string }
+ *   }
+ * }
+ * ```
+ */
+export interface CustomJsxEvents {}
 
 // Custom extension declarations are open interfaces, so project their values onto the exact
 // serialization domains the JSX runtime accepts (see `elementProps` in element.ts) before exposing them through JSX.
@@ -60,7 +78,7 @@ type RegisteredCustomElements = {
  */
 export interface IntrinsicElementProps extends KnownIntrinsicElements, RegisteredCustomElements {
   [tagName: `${string}-${string}`]:
-    | JsxProps
+    | (JsxProps & DatastarEventAttributes<HTMLElement>)
     | RegisteredCustomElements[keyof RegisteredCustomElements]
 }
 

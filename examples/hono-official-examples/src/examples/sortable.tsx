@@ -24,8 +24,7 @@ example.get("/", () =>
           id="sortContainer"
           class="sortable-list"
           data-on:reordered={client([sortState], ({ $, evt }) => {
-            // The page's script dispatches this event with a detail of { orderInfo: string }.
-            $.sortable.orderInfo = String(evt.detail.orderInfo)
+            $.sortable.orderInfo = evt.detail.orderInfo
           })}
         >
           {Array.from({ length: 5 }, (_, index) => (

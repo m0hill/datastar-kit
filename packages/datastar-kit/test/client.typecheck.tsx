@@ -1,5 +1,5 @@
 // Type-only checks for client(...): the attribute it is placed on types the function.
-import { client, mod, ref, state } from "../src/ds/index.js"
+import { client, mod, ref, state, type DatastarSignalPatch } from "../src/ds/index.js"
 
 const form = state("form", { title: "", count: 0 })
 const menu = state("menu", { open: false })
@@ -41,7 +41,7 @@ export const placed = (
     />
     <div
       data-on:picked={client([form], ({ evt, $ }) => {
-        probe(evt).exact<CustomEvent>()
+        probe(evt).exact<CustomEvent<unknown>>()
         $.form.title = String(evt.detail)
       })}
     />
@@ -124,9 +124,51 @@ export const lifecycle = (
       $.form.count += 1
     })}
     data-on-intersect={client([form], ({ el }) => probe(el).exact<HTMLElement>())}
-    data-on-signal-patch={client([form], ({ $ }) => {
+    data-on-signal-patch={client([form], ({ $, evt }) => {
+      probe(evt).exact<DatastarSignalPatch>()
       probe($.form._errors).exact<Record<"title" | "count" | "_form", string>>()
       $.form._errors.title = ""
     })}
+  />
+)
+
+declare module "../src/jsx-runtime.js" {
+  interface CustomJsxEvents {
+    reverse: { readonly value: string }
+  }
+}
+
+export const customEvents = (
+  <main>
+    <div
+      data-on:reverse={client([form], ({ evt, $ }) => {
+        probe(evt).exact<CustomEvent<{ readonly value: string }>>()
+        $.form.title = evt.detail.value
+      })}
+    />
+    <reverse-text
+      data-on:reverse={client([form], ({ evt, el }) => {
+        probe(evt.detail.value).exact<string>()
+        probe(el).exact<HTMLElement>()
+      })}
+      data-on:click={client([], ({ evt }) => probe(evt).exact<PointerEvent>())}
+    />
+  </main>
+)
+
+// Through mod(...), lifecycle attributes still type the function from the element.
+export const modified = (
+  <form
+    data-on-intersect={mod(
+      client([], ({ el }) => probe(el).exact<HTMLFormElement>()),
+      { once: true }
+    )}
+    data-on-signal-patch={mod(
+      client([], ({ evt, el }) => {
+        probe(evt).exact<DatastarSignalPatch>()
+        probe(el).exact<HTMLFormElement>()
+      }),
+      { debounce: "1s" }
+    )}
   />
 )
