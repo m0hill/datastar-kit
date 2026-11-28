@@ -44,8 +44,6 @@ typecheckOnly(() => {
   const maybeFetching = signal<boolean | undefined>("maybeFetching")
   const form = signal<HTMLFormElement>("form")
   const anyElement = signal<Element>("anyElement")
-  const button = signal<HTMLButtonElement>("button")
-  const count = signal<number>("count")
   const structuralReference = {
     name: "structural",
     toDatastarExpression: () => "$structural"
@@ -383,7 +381,6 @@ typecheckOnly(() => {
 
 // data-signals takes states, or an unsafeExpression escape hatch
 typecheckOnly(() => {
-  const count = signal<number>("count")
   const effect = get("/refresh")
   const ui = state("ui", { open: false })
   const invalidKeyedSignal: DatastarAttributes = {
@@ -427,7 +424,6 @@ typecheckOnly(() => {
   const filterSource = "{include: /^public\\./}"
   const expressionFilter = unsafeExpression<DatastarSignalFilterInput>(filterSource)
   const reactiveFilter = signal<DatastarSignalFilterInput>("filter")
-  const effect = get("/refresh")
   const nodes = [
     <pre data-json-signals={filter} />,
     // @ts-expect-error A filter is an object, not source text.

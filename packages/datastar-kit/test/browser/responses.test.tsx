@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { del, get, post, query as queryAction, state } from "../../src/index.js"
-import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
+import { datastarAtLeast, mount, query, signalValue } from "./datastar.js"
 
 declare global {
   interface Window {

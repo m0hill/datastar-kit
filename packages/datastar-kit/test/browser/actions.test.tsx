@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { action, get, post, state } from "../../src/index.js"
+import { action, get, post } from "../../src/index.js"
 import { signal } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
