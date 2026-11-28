@@ -1,5 +1,5 @@
 import { HTTPException } from "hono/http-exception"
-import { event, read, reply, state, get, mod, patch, post } from "datastar-kit"
+import { command, event, reply, state, get, mod, patch } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import {
@@ -33,6 +33,11 @@ const commentSchema = z.object({
 
 const issueState = state("issue", {
   commentBody: ""
+})
+
+const AddComment = command("post", "/issues/:id/comments", {
+  state: issueState,
+  input: commentSchema
 })
 
 const IssuePage = (props: { detail: IssueDetail }) => (
@@ -74,7 +79,7 @@ const IssueDetailView = (props: { detail: IssueDetail }) => {
 
       <form
         class="flex flex-col gap-3 bg-surface border border-border p-4"
-        data-on:submit={mod(post(`/issues/${issue.id}/comments`), { prevent: true })}
+        data-on:submit={mod(AddComment.at({ id: issue.id }), { prevent: true })}
       >
         <label class="flex flex-col gap-1.5 section-label">
           Add a comment
@@ -239,19 +244,15 @@ export const registerIssuePage = (app: App) => {
     return reply.patch(<IssueProperties issue={issue} />)
   })
 
-  app.post("/issues/:id/comments", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const user = c.get("user")
-    const parsedComment = await read.validate(c.req.raw, issueState, commentSchema)
-    if (parsedComment.issues) {
-      return reply.signals(issueState.invalid(parsedComment.issues))
-    }
-
-    await createComment(user, issueId, parsedComment.value.commentBody)
-    invalidations.publish()
-    return reply.stream([
-      event.signals(issueState.reset()),
-      event.patch(<IssueCommentsList comments={await loadIssueComments(issueId)} />)
-    ])
-  })
+  app.post(AddComment.path, (c) =>
+    AddComment.handle(c.req.raw, async ({ params, input }) => {
+      const issueId = issueIdParam.parse(params.id)
+      await createComment(c.get("user"), issueId, input.commentBody)
+      invalidations.publish()
+      return reply.stream([
+        event.signals(issueState.reset()),
+        event.patch(<IssueCommentsList comments={await loadIssueComments(issueId)} />)
+      ])
+    })
+  )
 }

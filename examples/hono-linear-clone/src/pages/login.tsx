@@ -1,4 +1,4 @@
-import { read, reply, state, mod, post } from "datastar-kit"
+import { command, reply, state, mod } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import { createSession, getCurrentUser, sessionCookie } from "../auth/session.js"
@@ -14,6 +14,8 @@ const loginState = state("login", {
   password: ""
 })
 
+const Login = command("post", "/login", { state: loginState, input: loginSchema })
+
 const LoginPage = () => (
   <main
     class="min-h-screen grid place-items-center p-4 bg-bg"
@@ -28,7 +30,7 @@ const LoginPage = () => (
       </div>
       <form
         class="flex flex-col gap-4"
-        data-on:submit={mod(post("/login"), { prevent: true })}
+        data-on:submit={mod(Login.at(), { prevent: true })}
       >
         <label class="flex flex-col gap-1.5 section-label">
           Username
@@ -93,21 +95,18 @@ export const registerLoginPage = (app: App) => {
     return reply.page(<LoginPage />, { title: "Sign in · Linear clone", head: pageHead })
   })
 
-  app.post("/login", async (c) => {
-    const result = await read.validate(c.req.raw, loginState, loginSchema)
-    if (result.issues) {
-      return reply.signals(loginState.invalid(result.issues))
-    }
+  app.post(Login.path, (c) =>
+    Login.handle(c.req.raw, async ({ input }) => {
+      const user = await authenticate(input)
+      if (user === null) {
+        return reply.signals(loginState.invalid([{ message: "Username or password is incorrect" }]))
+      }
 
-    const user = await authenticate(result.value)
-    if (user === null) {
-      return reply.signals(loginState.invalid([{ message: "Username or password is incorrect" }]))
-    }
-
-    return reply.navigate(
-      "/workspace",
-      {},
-      { headers: { "set-cookie": sessionCookie(await createSession(user.id)) } }
-    )
-  })
+      return reply.navigate(
+        "/workspace",
+        {},
+        { headers: { "set-cookie": sessionCookie(await createSession(user.id)) } }
+      )
+    })
+  )
 }

@@ -1,5 +1,5 @@
 import { getCookie } from "hono/cookie"
-import { client, event, read, reply, state, get, mod, post } from "datastar-kit"
+import { client, command, event, reply, state, get, mod } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import { deleteSessionCookie, deleteSession } from "../auth/session.js"
@@ -47,6 +47,9 @@ const issueDialog = state("issueDialog", {
   status: "todo",
   priority: "medium"
 })
+
+const CreateProject = command("post", "/projects", { state: projectForm, input: projectSchema })
+const CreateIssue = command("post", "/issues", { state: issueDialog, input: issueSchema })
 
 export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },
@@ -99,7 +102,7 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
         <h2 class="section-label px-2">New Project</h2>
         <form
           class="flex flex-col gap-3 px-2"
-          data-on:submit={mod(post("/projects"), { prevent: true })}
+          data-on:submit={mod(CreateProject.at(), { prevent: true })}
         >
           <label class="flex flex-col gap-1.5 section-label">
             Name
@@ -290,7 +293,7 @@ export const IssueProjectSelect = (props: { projects: Project[] }) => (
 const IssueModalForm = (props: { projects: Project[] }) => (
   <form
     class="bg-surface border border-border w-full max-w-130 flex flex-col gap-4 p-5 shadow-[0_20px_40px_rgba(0,0,0,0.4)]"
-    data-on:submit={mod(post("/issues"), { prevent: true })}
+    data-on:submit={mod(CreateIssue.at(), { prevent: true })}
     data-on:click={client([], ({ evt }) => evt.stopPropagation())}
   >
     <div class="flex items-center justify-between border-b border-border pb-3 -mx-5 px-5 -mt-1">
@@ -501,33 +504,30 @@ export const registerWorkspacePage = (app: App) => {
 
   app.get("/workspace/modal/issue", () => reply.signals(issueDialog.reset({ open: true })))
 
-  app.post("/projects", async (c) => {
-    const parsedProject = await read.validate(c.req.raw, projectForm, projectSchema)
-    if (parsedProject.issues) {
-      return reply.signals(projectForm.invalid(parsedProject.issues))
-    }
+  app.post(CreateProject.path, (c) =>
+    CreateProject.handle(c.req.raw, async ({ input }) => {
+      const project = await createProject(c.get("user"), input)
+      if (project === null) {
+        return reply.signals(
+          projectForm.invalid([{ message: "Project keys must be unique", path: ["key"] }])
+        )
+      }
 
-    const project = await createProject(c.get("user"), parsedProject.value)
-    if (project === null) {
-      return reply.signals(
-        projectForm.invalid([{ message: "Project keys must be unique", path: ["key"] }])
-      )
-    }
+      invalidations.publish()
+      return reply.signals(projectForm.reset())
+    })
+  )
 
-    invalidations.publish()
-    return reply.signals(projectForm.reset())
-  })
-
-  app.post("/issues", async (c) => {
-    const parsedIssue = await read.validate(c.req.raw, issueDialog, issueSchema)
-    if (parsedIssue.issues) {
-      return reply.signals(issueDialog.invalid(parsedIssue.issues))
-    }
-
-    const issue = await createIssue(c.get("user"), parsedIssue.value)
-    invalidations.publish()
-    return reply.stream([event.signals(issueDialog.reset()), event.navigate(`/issues/${issue.id}`)])
-  })
+  app.post(CreateIssue.path, (c) =>
+    CreateIssue.handle(c.req.raw, async ({ input }) => {
+      const issue = await createIssue(c.get("user"), input)
+      invalidations.publish()
+      return reply.stream([
+        event.signals(issueDialog.reset()),
+        event.navigate(`/issues/${issue.id}`)
+      ])
+    })
+  )
 
   app.post("/logout", async (c) => {
     await deleteSession(getCookie(c, "linear_session"))
