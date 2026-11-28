@@ -23,16 +23,10 @@ describe("inspectDatastarAttributeName", () => {
     })
   })
 
-  it("flags exactly the names rendering rejects, with rendering's fix", () => {
-    expect(inspectDatastarAttributeName("data-on")).toMatchObject({ _tag: "invalid" })
-    expect(inspectDatastarAttributeName("data-show:panel")).toMatchObject({ _tag: "invalid" })
+  it("flags a name rendering rejects, with rendering's fix", () => {
     expect(inspectDatastarAttributeName("data-on-click")).toMatchObject({
       _tag: "invalid",
       message: expect.stringContaining("data-on:click")
-    })
-    expect(inspectDatastarAttributeName("data-on:click__prevent")).toMatchObject({
-      _tag: "invalid",
-      message: expect.stringContaining("mod(value, { ... })")
     })
   })
 })

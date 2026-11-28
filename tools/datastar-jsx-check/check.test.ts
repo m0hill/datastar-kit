@@ -26,49 +26,44 @@ describe("Datastar JSX checker", () => {
       diagnostic.file.endsWith("negative.tsx")
     )
 
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      "unknown-aria-attribute",
-      "unknown-datastar-attribute",
-      "unregistered-rich-data-attribute",
-      "invalid-datastar-attribute",
-      "invalid-datastar-attribute",
-      "invalid-datastar-attribute",
-      "invalid-datastar-attribute",
-      "invalid-datastar-attribute",
-      "unknown-aria-attribute",
-      "unknown-datastar-attribute",
-      "unregistered-custom-element-ref",
-      "unknown-datastar-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unsupported-rich-attribute",
-      "unknown-vendor-attribute"
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.suggestion])).toEqual([
+      ["unknown-aria-attribute", "aria-label"],
+      ["unknown-datastar-attribute", "data-show"],
+      ["unregistered-rich-data-attribute", undefined],
+      ["invalid-datastar-attribute", undefined],
+      ["invalid-datastar-attribute", undefined],
+      ["invalid-datastar-attribute", undefined],
+      ["invalid-datastar-attribute", undefined],
+      ["invalid-datastar-attribute", undefined],
+      ["unknown-aria-attribute", "aria-label"],
+      ["unknown-datastar-attribute", "data-show"],
+      ["unregistered-custom-element-ref", undefined],
+      ["unknown-datastar-attribute", "data-show"],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unsupported-rich-attribute", undefined],
+      ["unknown-vendor-attribute", undefined],
     ])
-    expect(diagnostics[0]?.suggestion).toBe("aria-label")
-    expect(diagnostics[1]?.suggestion).toBe("data-show")
-    expect(diagnostics[8]?.suggestion).toBe("aria-label")
-    expect(diagnostics[9]?.suggestion).toBe("data-show")
-    expect(diagnostics[11]?.suggestion).toBe("data-show")
-    expect(
-      diagnostics
-        .filter((diagnostic) => diagnostic.code === "unsupported-rich-attribute")
-        .map((diagnostic) => diagnostic.message)
-    ).toEqual([
-      'Attribute "custom-object" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "custom-expression" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "payload" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "payload" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "custom-object" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "payload" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "custom-expression" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
-      'Attribute "<computed attribute>" only accepts primitive values; expressions, arrays, and objects require a data-* attribute',
+    const rich = diagnostics.filter((diagnostic) => diagnostic.code === "unsupported-rich-attribute")
+    expect(rich[0]?.message).toBe(
       'Attribute "custom-object" only accepts primitive values; expressions, arrays, and objects require a data-* attribute'
+    )
+    expect(rich.map((diagnostic) => /^Attribute "(.*?)"/.exec(diagnostic.message)?.[1])).toEqual([
+      "custom-object",
+      "custom-expression",
+      "payload",
+      "payload",
+      "custom-object",
+      "payload",
+      "custom-expression",
+      "<computed attribute>",
+      "custom-object"
     ])
     expect(diagnostics.every((diagnostic) => diagnostic.start >= 0)).toBe(true)
   })
