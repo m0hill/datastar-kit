@@ -1,5 +1,5 @@
 import { HTTPException } from "hono/http-exception"
-import { command, event, reply, state, get, mod, patch } from "datastar-kit"
+import { command, event, reply, state, get, mod } from "datastar-kit"
 import { z } from "zod"
 import { pageHead, type App } from "../app.js"
 import {
@@ -18,9 +18,11 @@ import { issuePriorities, issueStatuses } from "./workspace.js"
 
 const issueIdParam = z.coerce.number().int().positive()
 
-const updateIssueSchema = z.object({
-  status: z.enum(issueStatusValues).optional(),
-  priority: z.enum(issuePriorityValues).optional()
+const UpdateIssue = command("patch", "/issues/:id", {
+  form: z.object({
+    status: z.enum(issueStatusValues).optional(),
+    priority: z.enum(issuePriorityValues).optional()
+  })
 })
 
 const commentSchema = z.object({
@@ -135,10 +137,7 @@ const IssueProperties = (props: { issue: NonNullable<IssueRecord> }) => (
     <h3 class="section-label mb-3">Properties</h3>
     <form
       class="flex flex-col bg-surface-inset border border-border rounded-xl px-3"
-      data-on:change={patch(`/issues/${props.issue.id}`, {
-        selector: null,
-        contentType: "form"
-      })}
+      data-on:change={UpdateIssue.at({ id: props.issue.id })}
     >
       <div class="grid grid-cols-[80px_1fr] items-center gap-3 py-2.5 border-b border-border-subtle">
         <label class="section-label">Status</label>
@@ -220,21 +219,18 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.patch("/issues/:id", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const parsedIssueUpdate = updateIssueSchema.safeParse(await c.req.parseBody())
-    if (!parsedIssueUpdate.success) {
-      return reply.done()
-    }
-
-    await updateIssue(issueId, parsedIssueUpdate.data)
-    invalidations.publish()
-    const issue = await loadIssueRecord(issueId)
-    if (issue === null) {
-      return reply.patch(<IssuePageContent detail={null} />)
-    }
-    return reply.patch(<IssueProperties issue={issue} />)
-  })
+  app.patch(UpdateIssue.path, (c) =>
+    UpdateIssue.handle(c.req.raw, async ({ params, input }) => {
+      const issueId = issueIdParam.parse(params.id)
+      await updateIssue(issueId, input)
+      invalidations.publish()
+      const issue = await loadIssueRecord(issueId)
+      if (issue === null) {
+        return reply.patch(<IssuePageContent detail={null} />)
+      }
+      return reply.patch(<IssueProperties issue={issue} />)
+    })
+  )
 
   app.post(AddComment.path, (c) =>
     AddComment.handle(c.req.raw, async ({ params, input }) => {
