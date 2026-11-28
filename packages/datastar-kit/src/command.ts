@@ -150,6 +150,15 @@ const formFields = async (request: Request): Promise<FormFields> => {
 const paramPattern = /:([^/]+)/g
 const paramName = /^[A-Za-z_$][\w$]*$/
 
+// A browser can send any bytes in a path, so a malformed escape such as `%E0` is bad input.
+const decodeParam = (text: string): string | undefined => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return undefined
+  }
+}
+
 const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 const build = <Path extends string, Input>(
@@ -196,15 +205,15 @@ const build = <Path extends string, Input>(
       if (request.method.toLowerCase() !== method || matched === null) {
         throw new CommandRequestError(method, path, request)
       }
+      const values = names.map((_, index) => decodeParam(matched[index + 1] ?? ""))
+      if (values.includes(undefined)) return new Response(null, { status: 400 })
       const result = await read(request)
       if (result.issues !== undefined) {
         return state === undefined
           ? new Response(null, { status: 400 })
           : replySignals(state.invalid(result.issues))
       }
-      const params = Object.fromEntries(
-        names.map((name, index) => [name, decodeURIComponent(matched[index + 1] ?? "")])
-      )
+      const params = Object.fromEntries(names.map((name, index) => [name, values[index]]))
       // SAFETY: `names` lists exactly the params of `path`, so the record has every param.
       return run({
         params: params as CommandContext<Path, Input>["params"],

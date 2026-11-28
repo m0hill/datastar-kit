@@ -85,6 +85,20 @@ describe("command(...).handle", () => {
     expect(await sse(response)).toContain('"_errors":{"title":"Name the issue"')
   })
 
+  it("answers a malformed param escape with an empty 400, without running the handler", async () => {
+    let ran = false
+    const response = await ArchiveIssue.handle(
+      new Request("http://localhost/issues/%E0", { method: "DELETE" }),
+      () => {
+        ran = true
+        return new Response()
+      }
+    )
+
+    expect(response.status).toBe(400)
+    expect(ran).toBe(false)
+  })
+
   it("throws when registered under another method or path", async () => {
     const run = () => new Response()
     await expect(
