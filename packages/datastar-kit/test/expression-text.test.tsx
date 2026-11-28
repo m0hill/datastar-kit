@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ExpressionTextError, state } from "../src/index.js"
-import { toJs } from "../src/ds/expression.js"
-import { renderToString } from "../src/html.js"
+import { action, ExpressionTextError, renderToString, state } from "../src/index.js"
 
 const dialog = state("dialog", { open: false, title: "" })
 
@@ -13,6 +11,10 @@ describe("expressions turned into text", () => {
     expect(() => String(dialog.refs.open)).toThrow(ExpressionTextError)
   })
 })
+
+// An action argument is one place a value becomes expression source.
+const toJs = (value: unknown) =>
+  action("track", value).toDatastarExpression().slice("@track(".length, -1)
 
 describe("values with no faithful source", () => {
   it("throws instead of rendering null or {}", () => {

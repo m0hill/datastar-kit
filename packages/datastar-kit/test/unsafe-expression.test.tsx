@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { DatastarAttributeError, mod, unsafeExpression } from "../src/index.js"
-import { normalizeDatastarAttribute } from "../src/ds/attribute-authoring.js"
-import { renderToString } from "../src/html.js"
+import { DatastarAttributeError, mod, renderToString, unsafeExpression } from "../src/index.js"
+import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 
 describe("unsafeExpression", () => {
   it("renders its source as written, on any attribute and with modifiers", () => {
@@ -21,25 +20,26 @@ describe("unsafeExpression", () => {
 
 describe("plain strings on Datastar attributes", () => {
   // Untyped callers, such as plain JavaScript or a cast, still reach the renderer.
-  const normalize = (name: string, value: unknown) => () => normalizeDatastarAttribute(name, value)
+  const render = (name: string, value: unknown) => () =>
+    renderToString(runtimeJsx("div", { [name]: value }))
 
   it("throws where Datastar would run the string or read it as a signal name", () => {
-    expect(normalize("data-on:click", "$count++")).toThrow(DatastarAttributeError)
-    expect(normalize("data-show", "$open")).toThrow(
+    expect(render("data-on:click", "$count++")).toThrow(DatastarAttributeError)
+    expect(render("data-show", "$open")).toThrow(
       "data-show: Datastar would run this string as unchecked code"
     )
-    expect(normalize("data-bind", "email")).toThrow("Pass a state ref")
-    expect(normalize("data-persist", "^form")).toThrow("Pass true, a state, or a filter")
+    expect(render("data-bind", "email")).toThrow("Pass a state ref")
+    expect(render("data-persist", "^form")).toThrow("Pass true, a state, or a filter")
   })
 
   it("keeps strings that are plain text, and custom data attributes", () => {
-    expect(normalize("data-preserve-attr", "open")().value).toBe("open")
-    expect(normalize("data-testid", "row")().value).toBe("row")
+    expect(render("data-preserve-attr", "open")()).toBe('<div data-preserve-attr="open"></div>')
+    expect(render("data-testid", "row")()).toBe('<div data-testid="row"></div>')
   })
 })
 
 describe("Datastar attribute names", () => {
-  const name = (attribute: string) => () => normalizeDatastarAttribute(attribute, true)
+  const name = (attribute: string) => () => renderToString(runtimeJsx("div", { [attribute]: true }))
 
   it("names the fix for old syntax Datastar now ignores", () => {
     expect(name("data-on-click")).toThrow("Write the key after a colon: data-on:click")
