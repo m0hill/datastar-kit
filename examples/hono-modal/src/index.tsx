@@ -7,7 +7,8 @@ import { client, event, reply, get, post, state } from "datastar-kit"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const modal = state("modal", { open: false })
+const modal = state("_modal", { open: false })
+
 const app = new Hono()
 
 app.use("/static/*", serveStatic({ root: fileURLToPath(new URL("../", import.meta.url)) }))
@@ -66,14 +67,14 @@ app.get("/modal", () =>
         id="confirm-modal"
         aria-labelledby="confirm-modal-title"
         data-effect={client([modal], ({ $, el }) => {
-          if ($.modal.open && !el.open) el.showModal()
-          if (!$.modal.open && el.open) el.close()
+          if ($._modal.open && !el.open) el.showModal()
+          if (!$._modal.open && el.open) el.close()
         })}
         data-on:click={client([modal], ({ $, el, evt }) => {
-          if (evt.target === el) $.modal.open = false
+          if (evt.target === el) $._modal.open = false
         })}
         data-on:close={client([modal], ({ $ }) => {
-          $.modal.open = false
+          $._modal.open = false
         })}
       >
         <section class="modal">
@@ -87,7 +88,7 @@ app.get("/modal", () =>
               type="button"
               class="secondary"
               data-on:click={client([modal], ({ $ }) => {
-                $.modal.open = false
+                $._modal.open = false
               })}
             >
               Cancel

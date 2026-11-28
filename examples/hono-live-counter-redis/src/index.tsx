@@ -55,9 +55,10 @@ app.get("/live", () =>
 )
 
 app.post("/increment", async () => {
-  const value = await count.increment()
+  await count.increment()
   await invalidations.publish()
-  return reply.patch(<Count value={value} />)
+  // The live stream renders the new count in every open tab, this one included.
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

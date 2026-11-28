@@ -5,7 +5,7 @@ import { Hono } from "hono"
 import { event, reply, action, state, post } from "datastar-kit"
 
 const app = new Hono()
-const dialogState = state("dialog", { modalOpen: false })
+const dialog = state("_dialog", { open: false })
 
 app.use("/static/*", serveStatic({ root: fileURLToPath(new URL("../", import.meta.url)) }))
 
@@ -13,7 +13,7 @@ app.get("/", () =>
   reply.page(
     <main
       id="app"
-      data-signals={dialogState}
+      data-signals={dialog}
     >
       <h1>Custom Datastar actions</h1>
       <p>
@@ -32,7 +32,7 @@ app.get("/", () =>
           <button
             type="button"
             class="primary"
-            data-on:click={action("setSignal", dialogState.refs.modalOpen.name, true)}
+            data-on:click={action("setSignal", dialog.refs.open.name, true)}
           >
             Open custom-action dialog
           </button>
@@ -66,9 +66,9 @@ app.get("/", () =>
       <dialog
         id="confirm-dialog"
         aria-labelledby="confirm-dialog-title"
-        data-effect={action("syncDialog", dialogState.refs.modalOpen)}
-        data-on:click={action("closeDialogOnBackdrop", dialogState.refs.modalOpen.name)}
-        data-on:close={action("setSignal", dialogState.refs.modalOpen.name, false)}
+        data-effect={action("syncDialog", dialog.refs.open)}
+        data-on:click={action("closeDialogOnBackdrop", dialog.refs.open.name)}
+        data-on:close={action("setSignal", dialog.refs.open.name, false)}
       >
         <section class="dialog-body">
           <h2 id="confirm-dialog-title">Run a server action?</h2>
@@ -80,8 +80,8 @@ app.get("/", () =>
             <button
               type="button"
               class="secondary"
-              data-focus-when={dialogState.refs.modalOpen}
-              data-on:click={action("setSignal", dialogState.refs.modalOpen.name, false)}
+              data-focus-when={dialog.refs.open}
+              data-on:click={action("setSignal", dialog.refs.open.name, false)}
             >
               Cancel
             </button>
@@ -114,7 +114,7 @@ app.get("/", () =>
 
 app.post("/confirm", () =>
   reply.stream([
-    event.signals(dialogState.reset()),
+    event.signals(dialog.reset()),
     event.patch(
       <output
         id="result"

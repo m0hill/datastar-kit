@@ -59,7 +59,8 @@ app.get("/live", () =>
 app.post("/increment", () => {
   count += 1
   invalidations.publish()
-  return reply.patch(<Count />)
+  // The live stream renders the new count in every open tab, this one included.
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

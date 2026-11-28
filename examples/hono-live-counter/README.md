@@ -10,6 +10,7 @@ This example starts from `examples/hono-counter` and adds the in-memory invalida
 - Hono route handlers returning native `Response` objects from Datastar Kit;
 - `data-init={get("/live")}` to open a long-lived Datastar SSE stream;
 - `reply.live(...)` and `event.patch(...)` for current-state live updates;
+- an `/increment` route that only records the change and returns `reply.done()`: the live stream renders the new count, in this tab too;
 - an in-memory invalidation hub that wakes every connected tab after a count change;
 - a backend-owned `count` value shared by all clients.
 

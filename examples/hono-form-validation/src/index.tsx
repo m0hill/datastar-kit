@@ -6,22 +6,23 @@ import { event, read, reply, state, mod, post } from "datastar-kit"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const signup = state("signup", {
-  name: "",
-  email: ""
-})
+const signup = state("signup", { name: "", email: "" })
 
-const SignupSignals = z.object({
+const Signup = z.object({
   name: z.string().trim().min(2, "Enter your name"),
   email: z.email("Enter a valid email address")
 })
+
 const app = new Hono()
 
 app.get("/", () =>
   reply.page(
-    <main data-signals={signup}>
+    <main>
       <h1>Signup</h1>
-      <form data-on:submit={mod(post("/signup"), { prevent: true })}>
+      <form
+        data-signals={signup}
+        data-on:submit={mod(post("/signup"), { prevent: true })}
+      >
         <p>
           <label>
             Name
@@ -73,7 +74,7 @@ app.get("/", () =>
 )
 
 app.post("/signup", async (c) => {
-  const result = await read.validate(c.req.raw, signup, SignupSignals)
+  const result = await read.validate(c.req.raw, signup, Signup)
 
   if (result.issues) {
     return reply.stream([
@@ -82,12 +83,11 @@ app.post("/signup", async (c) => {
     ])
   }
 
-  const input = result.value
   return reply.stream([
     event.signals(signup.reset()),
     event.patch(
       <p id="result">
-        Thanks {input.name}, check {input.email}.
+        Thanks {result.value.name}, check {result.value.email}.
       </p>
     )
   ])

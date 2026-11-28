@@ -10,6 +10,7 @@ This example starts from `examples/hono-live-counter` and replaces the in-memory
 - Hono route handlers returning native `Response` objects from Datastar Kit;
 - `data-init={get("/live")}` to open a long-lived Datastar SSE stream;
 - `reply.live(...)` and `event.patch(...)` for current-state live updates;
+- an `/increment` route that only records the change and returns `reply.done()`: the live stream renders the new count, in this tab too;
 - a Redis pub/sub invalidation hub that wakes every connected tab after a count change;
 - a backend-owned `count` stored in Redis, so every server process renders the same value.
 

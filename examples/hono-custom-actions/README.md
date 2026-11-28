@@ -8,11 +8,11 @@ The page is still server-rendered with Datastar Kit. For behavior that is easier
 
 - `action(name, ...args)` for calling app-defined Datastar actions from server-rendered TSX.
 - Native `data-*` TSX attributes for app-defined Datastar plugin attributes.
-- A custom `@setSignal(path, value)` action that patches Datastar signals from browser code.
+- A custom `@setSignal(path, value)` action that patches Datastar signals from browser code. The dialog's `_dialog.open` signal starts with `_`, so it stays in the browser.
 - A custom `@syncDialog(open)` action that calls `showModal()` / `close()` for a native dialog.
 - A custom `@closeDialogOnBackdrop(path)` action that uses Datastar's `evt` context.
 - A custom `data-focus-when` attribute plugin that reacts to signal changes and focuses an element.
-- A normal server action (`@post('/confirm')`) returning SSE signal and element patches.
+- A normal server action (`post("/confirm")`) returning SSE signal and element patches.
 
 ## Key files
 

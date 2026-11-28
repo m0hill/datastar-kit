@@ -18,7 +18,7 @@ const loadApp = async (): Promise<Hono> => {
 }
 
 const addTodo = async (app: Hono, title: string): Promise<Response> =>
-  app.fetch(datastarPost("/todos", { todoForm: { title } }))
+  app.fetch(datastarPost("/todos", { newTodo: { title } }))
 
 describe("Hono todos", () => {
   it("renders the initial page as ordinary HTML", async () => {
@@ -33,12 +33,12 @@ describe("Hono todos", () => {
 
   it("adds a todo by calling the Hono app with a Datastar signal request", async () => {
     const app = await loadApp()
-    const response = await app.fetch(datastarPost("/todos", { todoForm: { title: "Write tests" } }))
+    const response = await app.fetch(datastarPost("/todos", { newTodo: { title: "Write tests" } }))
 
     const [signals, ...patches] = await readEvents(response)
     expect(signals).toMatchObject({
       type: "patch-signals",
-      signals: { todoForm: { title: "", _errors: { title: "", _form: "" } } }
+      signals: { newTodo: { title: "", _errors: { title: "", _form: "" } } }
     })
     const html = patches.map((patch) => patch.type === "patch-elements" && patch.elements).join("")
     expect(html).toContain('<li id="todo-1" data-completed="false">')
@@ -48,11 +48,11 @@ describe("Hono todos", () => {
 
   it("returns signal validation errors without a browser or framework mock", async () => {
     const app = await loadApp()
-    const response = await app.fetch(datastarPost("/todos", { todoForm: { title: "   " } }))
+    const response = await app.fetch(datastarPost("/todos", { newTodo: { title: "   " } }))
 
     expect(await readEvents(response)).toEqual([
       expect.objectContaining({
-        signals: { todoForm: { _errors: { title: "Enter a todo title.", _form: "" } } }
+        signals: { newTodo: { _errors: { title: "Enter a todo title.", _form: "" } } }
       })
     ])
   })
