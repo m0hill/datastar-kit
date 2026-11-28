@@ -77,7 +77,6 @@ export type DatastarModifiable<Value, Keys extends DatastarModifierKey = Datasta
 
 type DatastarBindModifierKey = DatastarModifierKeysFor<"bind">
 type DatastarCaseModifierKey = DatastarModifierKeysFor<"case">
-type DatastarComputedModifierKey = DatastarModifierKeysFor<"computed">
 type DatastarIgnoreModifierKey = DatastarModifierKeysFor<"ignore">
 type DatastarInitModifierKey = DatastarModifierKeysFor<"init">
 type DatastarIntersectModifierKey = DatastarModifierKeysFor<"intersect">
@@ -93,22 +92,6 @@ type DatastarSignalPatchModifierKey = DatastarModifierKeysFor<"signalPatch">
  * kept raw for hand-authored values.
  */
 export type DatastarPresenceValue = string | boolean | null
-
-type DatastarComputedFunction = () => DatastarReadableValue
-
-type DatastarComputedResult = {
-  readonly [key: string]: DatastarComputedFunction | DatastarComputedResult
-}
-
-type DatastarComputedInputMap = {
-  readonly [key: string]: Expr<DatastarComputedFunction> | DatastarComputedInputMap
-}
-
-/**
- * Callable expression map accepted by the object form of `data-computed`. Every leaf must
- * evaluate to a function, because Datastar wraps those functions as computed signals.
- */
-export type DatastarComputedInput = Expr<DatastarComputedResult> | DatastarComputedInputMap
 
 /**
  * A readable and writable typed signal reference accepted by two-way binding attributes.
@@ -333,11 +316,10 @@ export interface DatastarAttributes<
     | Expr<Readonly<Record<string, boolean>>>
     | undefined
   /**
-   * Creates read-only computed signals. No typed ref reads them, so only `unsafeExpression(...)`
-   * fits; derive a value where it is read with a `client(...)` function instead.
-   * @see https://data-star.dev/reference/attributes#data-computed
+   * Not supported: its signals have no typed ref. Derive the value where it is read, with
+   * `client(...)`.
    */
-  "data-computed"?: DatastarComputedInput | undefined
+  "data-computed"?: never
   /** Runs an expression whenever its signal dependencies change. @see https://data-star.dev/reference/attributes#data-effect */
   "data-effect"?: DatastarEffectExpression | ClientSite<undefined, RefElement, unknown> | undefined
   /** Skips Datastar processing for this element and its descendants. @see https://data-star.dev/reference/attributes#data-ignore */
@@ -426,10 +408,8 @@ export interface DatastarAttributes<
         DatastarCaseModifierKey
       >
     | undefined
-  /** Creates a read-only computed signal named by the attribute key; see `data-computed`. */
-  [name: `data-computed:${string}`]:
-    | DatastarModifiable<Expr<DatastarReadableValue>, DatastarComputedModifierKey>
-    | undefined
+  /** Not supported; see `data-computed`. */
+  [name: `data-computed:${string}`]: never
   /** Runs an expression when the named event fires, e.g. `data-on:click`. */
   [name: `data-on:${string}`]:
     | DatastarModifiable<

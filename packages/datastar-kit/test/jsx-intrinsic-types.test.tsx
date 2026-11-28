@@ -425,23 +425,19 @@ typecheckOnly(() => {
   void nodes
 })
 
-// distinguishes computed values from computed maps
+// rejects data-computed, whose signals no typed ref reads
 typecheckOnly(() => {
   const count = signal<number>("count")
-  const effect = get("/refresh")
+  const keyed: DatastarAttributes = {
+    // @ts-expect-error data-computed is not supported; derive the value with client(...).
+    "data-computed:double": js<number>`${count} * 2`
+  }
   const nodes = [
-    <div data-computed:double={js<number>`${count} * 2`} />,
-    <div data-computed={{ double: js<() => number>`() => ${count} * 2` }} />,
-    // @ts-expect-error Strings are not code any more.
-    <div data-computed="{double: () => $count * 2}" />,
-    // @ts-expect-error Whole data-computed expressions must produce a computed map.
-    <div data-computed={effect} />,
-    // @ts-expect-error Computed-map leaves must be callable expressions.
-    <div data-computed={{ double: count }} />,
-    // @ts-expect-error Structured computed-map strings serialize as string values, not functions.
-    <div data-computed={{ double: "() => $count * 2" }} />
+    // @ts-expect-error data-computed is not supported; derive the value with client(...).
+    <div data-computed={{ double: js<() => number>`() => ${count} * 2` }} />
   ]
 
+  void keyed
   void nodes
 })
 

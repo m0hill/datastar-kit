@@ -67,6 +67,7 @@ const resolvedProblem = (name: string, resolved: ResolvedDatastarAttribute): str
   }
 
   const { definition } = resolved
+  if (definition.unsupported !== undefined) return definition.unsupported
   if (resolved.form === "exact") {
     return definition.key === "required"
       ? `${definition.name} needs a key, such as ${definition.name}:click.`

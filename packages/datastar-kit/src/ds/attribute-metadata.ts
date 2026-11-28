@@ -4,7 +4,6 @@ type DatastarAttributeKeyPolicy = "forbidden" | "optional" | "required"
 export type DatastarModifierTarget =
   | "bind"
   | "case"
-  | "computed"
   | "ignore"
   | "init"
   | "intersect"
@@ -22,6 +21,8 @@ type DatastarAttributeDefinition = {
   readonly keyedModifierTarget?: DatastarModifierTarget
   readonly signalNameValue?: boolean
   readonly signalFilterValue?: boolean
+  /** Why the kit rejects the attribute in every form, with the typed fix. */
+  readonly unsupported?: string
 }
 
 /** Canonical Datastar attribute names and key, expression, presence, and modifier behavior. */
@@ -37,8 +38,8 @@ export const datastarAttributeDefinitions = [
   {
     name: "data-computed",
     key: "optional",
-    expression: ["exact", "key"],
-    keyedModifierTarget: "computed"
+    unsupported:
+      "it creates signals no typed ref reads. Derive the value where it is read, such as data-text={client([cart], ({ $ }) => $.cart.items.length)}."
   },
   { name: "data-effect", key: "forbidden", expression: ["exact"] },
   {

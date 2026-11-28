@@ -55,6 +55,11 @@ describe("Datastar attribute names", () => {
     expect(name("data-ref:panel")).toThrow('ref("panel", "<tag>")')
   })
 
+  it("rejects data-computed in every form, whose signals no typed ref reads", () => {
+    expect(name("data-computed")).toThrow("Derive the value where it is read")
+    expect(name("data-computed:double")).toThrow("Derive the value where it is read")
+  })
+
   it("leaves Datastar's own longer names and custom attributes alone", () => {
     expect(name("data-on-intersect")).not.toThrow()
     expect(name("data-testid")).not.toThrow()

@@ -4,7 +4,7 @@ import { datastarCaseModifiers, type DatastarModifierKey } from "./modifiers.js"
 
 const compatibleModifierTargets = {
   capture: ["on"],
-  case: ["case", "computed", "on"],
+  case: ["case", "on"],
   debounce: ["on", "intersect", "signalPatch"],
   delay: ["on", "intersect", "signalPatch", "init"],
   document: ["on"],

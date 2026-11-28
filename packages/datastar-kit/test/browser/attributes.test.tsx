@@ -147,34 +147,17 @@ describe("Datastar attributes rendered by JSX", () => {
     }
   )
 
-  it("stores element refs and derives computed signals", async () => {
-    const count = signal<number, "count">("count")
-
+  it("stores element refs", async () => {
     await mount(
-      <main
-        data-signals={rawSignals({ count: 2 })}
-        data-computed:double={js`${count} * 2`}
-        data-computed={{ totals: { triple: js`() => ${count} * 3` } }}
-      >
+      <main>
         <canvas
           id="canvas"
           data-ref={signal<HTMLCanvasElement, "canvas">("canvas")}
-        />
-        <button
-          id="increment"
-          type="button"
-          data-on:click={js<void>`${count}++`}
         />
       </main>
     )
 
     expect(signalValue("canvas")).toBe(query("#canvas"))
-    expect(signalValue("double")).toBe(4)
-    expect(signalValue("totals.triple")).toBe(6)
-
-    query("#increment").click()
-    expect(signalValue("double")).toBe(6)
-    expect(signalValue("totals.triple")).toBe(9)
   })
 
   it("skips data-ignore subtrees and only the element itself with __self", async () => {
