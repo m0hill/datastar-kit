@@ -149,7 +149,10 @@ const readableStreamFrom = (
         }
         controller.enqueue(encodeChunk(result.value))
       } catch (error) {
+        // An errored stream is never cancelled, so release the source here.
         cleanup()
+        disconnected.abort()
+        void iterator.return?.()
         throw error
       }
     },

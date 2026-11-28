@@ -186,7 +186,7 @@ describe("reply.live", () => {
     await expect(stream.next()).rejects.toThrow("feed lost")
   })
 
-  it("ends the stream with the render's error", async () => {
+  it("ends the stream with the render's error and unsubscribes", async () => {
     const feed = changeFeed()
     const stream = reader(
       reply.live(
@@ -195,5 +195,6 @@ describe("reply.live", () => {
       )
     )
     await expect(stream.next()).rejects.toThrow("database down")
+    await expect.poll(() => feed.listeners()).toBe(0)
   })
 })
