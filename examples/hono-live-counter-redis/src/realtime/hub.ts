@@ -4,7 +4,7 @@ import { createClient } from "redis"
 const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379"
 const channel =
   process.env.REDIS_INVALIDATION_CHANNEL ?? "datastar-kit:hono-live-counter:invalidations"
-const countKey = process.env.REDIS_COUNT_KEY ?? "datastar-kit:hono-live-counter:count"
+const countKey = "datastar-kit:hono-live-counter:count"
 
 const events = new EventEmitter()
 events.setMaxListeners(0)
