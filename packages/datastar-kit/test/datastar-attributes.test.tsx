@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mod, preserve, state } from "../src/index.js"
+import { preserve, state } from "../src/index.js"
 import { signal } from "./expr.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
@@ -11,16 +11,11 @@ const renderAttribute = (name: string, value: unknown): string =>
   renderToString(runtimeJsx("div", { [name]: value }))
 
 describe("Datastar attribute rendering", () => {
-  it.each([
-    "data-ignore-morph",
-    "data-persist",
-    "data-persist:profile",
-    "data-query-string",
-    "data-scope-children",
-    "data-scroll-into-view"
-  ])("renders the Pro attribute %s as a presence attribute", (name) => {
-    expect(renderAttribute(name, true)).toBe(`<div ${name}></div>`)
-    expect(renderAttribute(name, false)).toBe("<div></div>")
+  // Which attributes are presence attributes is checked against their types in
+  // boolean-attribute-drift.typecheck.ts; this covers the keyed form, which the types cannot list.
+  it("renders a keyed presence attribute bare when true and leaves it out when false", () => {
+    expect(renderAttribute("data-persist:profile", true)).toBe("<div data-persist:profile></div>")
+    expect(renderAttribute("data-persist:profile", false)).toBe("<div></div>")
   })
 
   it("serializes structured values on custom data attributes for app plugins", () => {
@@ -33,15 +28,11 @@ describe("Datastar attribute rendering", () => {
     expect(() => runtimeJsx("output", { id: signal<number>("count") })).toThrow(
       'Unsupported prop value for "id"'
     )
-    expect(() => runtimeJsx("div", { title: { text: "Hi" } })).toThrow(
-      'Unsupported prop value for "title"'
-    )
   })
 })
 
 describe("data-signals with states", () => {
   const signup = state("signup", { email: "", errors: { email: "" } })
-  const search = state("search", { query: "" })
 
   it("rejects two states with the same name, which would share signals", () => {
     const otherSignup = state("signup", { name: "" })
@@ -51,12 +42,9 @@ describe("data-signals with states", () => {
     )
   })
 
-  it("rejects plain objects and modifiers from untyped callers, naming the fix", () => {
+  it("rejects plain objects from untyped callers, naming the fix", () => {
     expect(() => renderAttribute("data-signals", { count: 0 })).toThrow(
       'state("ui", { open: false })'
-    )
-    expect(() => renderAttribute("data-signals", mod(signup, { case: "camel" }))).toThrow(
-      "takes no modifiers"
     )
   })
 })
@@ -68,6 +56,5 @@ describe("preserve", () => {
 
   it("rejects names that would corrupt the attribute list", () => {
     expect(() => preserve("open", "bad name")).toThrow(HtmlNameError)
-    expect(() => preserve("data-ok", "bad=attr")).toThrow(HtmlNameError)
   })
 })

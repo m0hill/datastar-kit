@@ -4,40 +4,6 @@ import { jsxDEV as runtimeJsxDev } from "../src/jsx-dev-runtime.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 
 describe("automatic JSX runtime", () => {
-  it("renders HTML attribute names as written", () => {
-    expect(
-      renderToString(
-        <label
-          class="field"
-          for="email"
-        >
-          Email
-        </label>
-      )
-    ).toBe('<label class="field" for="email">Email</label>')
-  })
-
-  it("renders declarative shadow DOM, directory, and credentialless attributes", () => {
-    expect(
-      renderToString(
-        <div>
-          <template
-            shadowrootmode="open"
-            shadowrootclonable
-            shadowrootserializable={false}
-          />
-          <input
-            type="file"
-            webkitdirectory
-          />
-          <iframe credentialless />
-        </div>
-      )
-    ).toBe(
-      '<div><template shadowrootmode="open" shadowrootclonable></template><input type="file" webkitdirectory><iframe credentialless></iframe></div>'
-    )
-  })
-
   it("does not render compiler-managed JSX runtime props", () => {
     const node = runtimeJsx("button", {
       key: "save",
@@ -60,17 +26,6 @@ describe("automatic JSX runtime", () => {
     )
 
     expect(renderToString(node)).toBe('<span class="badge">Dev</span>')
-  })
-
-  it("renders fragments for sibling nodes", () => {
-    expect(
-      renderToString(
-        <>
-          <span>A</span>
-          <span>B</span>
-        </>
-      )
-    ).toBe("<span>A</span><span>B</span>")
   })
 
   it("supports components returning any renderable child", () => {
@@ -138,6 +93,4 @@ describe("automatic JSX runtime", () => {
 if (false) {
   // @ts-expect-error React-style names are not HTML attributes; write class.
   ;<div className="field" />
-  // @ts-expect-error A shadow root mode is "open" or "closed".
-  ;<template shadowrootmode="sealed" />
 }

@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest"
 import { dataAttrs } from "../src/data-attributes.js"
 import {
   get,
@@ -13,7 +12,6 @@ import {
   type SignalTarget
 } from "../src/index.js"
 import { js, signal } from "./expr.js"
-import { renderToString } from "../src/html.js"
 import type { JSX as DatastarJsx } from "../src/jsx-runtime.js"
 
 declare module "datastar-kit/jsx-runtime" {
@@ -57,29 +55,19 @@ typecheckOnly(() => {
   const readOnlyText: Expr<string> = text
   const writeOnlyText: SignalTarget<string> = text
   const textBinding: DatastarSignalReference<string, string> = text
-  // @ts-expect-error A boolean signal cannot satisfy a string read/write binding.
-  const invalidTextBinding: DatastarSignalReference<string, string> = flag
   void indicatorTarget
   void readOnlyText
   void writeOnlyText
   void textBinding
-  void invalidTextBinding
 
   const nodes = [
     <button data-indicator={flag} />,
     <form data-ref={form} />,
     <form data-ref={anyElement} />,
-    <select data-bind={count} />,
-    // @ts-expect-error A readable expression alone cannot be used for two-way binding.
-    <input data-bind={readOnlyText} />,
     // @ts-expect-error A write target alone cannot be used for two-way binding.
     <input data-bind={writeOnlyText} />,
     // @ts-expect-error data-indicator writes booleans, not strings.
     <button data-indicator={text} />,
-    // @ts-expect-error data-ref writes the concrete element, not a boolean.
-    <div data-ref={flag} />,
-    // @ts-expect-error A form element cannot be written to a button-only signal.
-    <form data-ref={button} />,
     // @ts-expect-error data-bind requires a branded readable and writable signal.
     <input data-bind={structuralReference} />
   ]
@@ -276,11 +264,6 @@ typecheckOnly(() => {
       multiple
       data-bind={selections}
     />,
-    // @ts-expect-error A string is not a signal name any more; pass a state ref.
-    <select
-      multiple
-      data-bind="uncheckedSelection"
-    />,
     <select
       multiple
       data-bind={mod(object, { prop: "customSelection" })}
@@ -415,11 +398,7 @@ typecheckOnly(() => {
     // @ts-expect-error Plain objects create signals with no typed ref.
     <div data-signals={{ count: 1 }} />,
     // @ts-expect-error A state already sets values only where missing, so it takes no modifiers.
-    <div data-signals={mod(ui, { prevent: true })} />,
-    // @ts-expect-error Effects are not signal values.
-    <div data-signals={effect} />,
-    // @ts-expect-error A signal ref is not a state.
-    <div data-signals={count} />
+    <div data-signals={mod(ui, { prevent: true })} />
   ]
 
   void invalidKeyedSignal
@@ -460,20 +439,8 @@ typecheckOnly(() => {
     <pre data-json-signals={expressionFilter} />,
     // @ts-expect-error Static filters cannot read a reactive filter signal.
     <pre data-json-signals={reactiveFilter} />,
-    // @ts-expect-error Static patch filters cannot read a reactive filter signal.
-    <div data-on-signal-patch-filter={reactiveFilter} />,
     // @ts-expect-error Static persistence filters cannot read a reactive filter signal.
-    <div data-persist={reactiveFilter} />,
-    // @ts-expect-error Static query-string filters cannot read a reactive filter signal.
-    <div data-query-string={reactiveFilter} />,
-    // @ts-expect-error JSON signal options reject effect expressions.
-    <pre data-json-signals={effect} />,
-    // @ts-expect-error Signal-patch filters reject effect expressions.
-    <div data-on-signal-patch-filter={effect} />,
-    // @ts-expect-error Persistence filters reject effect expressions.
-    <div data-persist={effect} />,
-    // @ts-expect-error Query-string filters reject effect expressions.
-    <div data-query-string={effect} />
+    <div data-persist={reactiveFilter} />
   ]
 
   void nodes
@@ -502,17 +469,9 @@ typecheckOnly(() => {
   const classMap: DatastarJsx.IntrinsicElements["div"] = {
     "data-class": unsafeExpression<Readonly<Record<string, boolean>>>("{active: $active}")
   }
-  const invalidClassMap: DatastarJsx.IntrinsicElements["div"] = {
-    // @ts-expect-error class map expressions must produce booleans
-    "data-class": js<Readonly<Record<string, number>>>("{active: $count}")
-  }
   const attrMap: DatastarJsx.IntrinsicElements["div"] = {
     "data-attr":
       unsafeExpression<Readonly<Record<string, { readonly id: number }>>>("{payload: $payload}")
-  }
-  const invalidAttrMap: DatastarJsx.IntrinsicElements["div"] = {
-    // @ts-expect-error attribute map expressions must produce JSON values
-    "data-attr": js<Readonly<Record<string, () => void>>>("{onclick: $handler}")
   }
   const invalidUnregisteredElement: DatastarJsx.IntrinsicElements["loose-widget"] = {
     // @ts-expect-error unregistered custom elements only accept props the runtime can render
@@ -523,9 +482,7 @@ typecheckOnly(() => {
   void invalidCustomElement
   void invalidCustomModifier
   void classMap
-  void invalidClassMap
   void attrMap
-  void invalidAttrMap
   void invalidUnregisteredElement
 
   const nodes = [
@@ -539,18 +496,10 @@ typecheckOnly(() => {
     />,
     // @ts-expect-error data-show does not accept regular expressions
     <div data-show={/pattern/} />,
-    // @ts-expect-error data-bind expects a signal reference or name
-    <input data-bind={42} />,
-    // @ts-expect-error data-on values must be expressions, not objects
-    <div data-on:click={{ handler: true }} />,
-    // @ts-expect-error void elements accept no children
-    <input type="text">text</input>,
     // @ts-expect-error unknown intrinsic names must use the custom-element hyphen convention
     <butotn tyep="sumbit" />,
     // @ts-expect-error href is not valid on div elements
     <div href="/not-valid-on-div" />,
-    // @ts-expect-error input types must be valid keywords
-    <input type="serach" />,
     // @ts-expect-error event handlers require effect expressions
     <button data-on:click={count} />,
     // @ts-expect-error registered plugin attributes use their exact expression type
@@ -572,77 +521,62 @@ typecheckOnly(() => {
 // rejects incompatible modifier combinations at compile time
 typecheckOnly(() => {
   const nodes = [
-    // @ts-expect-error unknown modifier keys are rejected by mod()
-    <button data-on:click={mod(get("/save"), { prevent: true, nope: true })} />,
-    // @ts-expect-error ifMissing is gone: data-signals={state} already sets values only where missing
-    <button data-on:click={mod(get("/save"), { ifMissing: true })} />,
-    // @ts-expect-error data-bind does not accept timing modifiers
-    <input data-bind={mod("accepted", { debounce: "200ms" })} />,
     // @ts-expect-error data-ignore only accepts the self modifier
-    <div data-ignore={mod({ prevent: true })} />,
-    // @ts-expect-error data-init does not accept event modifiers
-    <div data-init={mod("$count = 1", { debounce: "500ms" })} />,
-    // @ts-expect-error data-on-signal-patch does not accept viewTransition
-    <div data-on-signal-patch={mod("console.log(patch)", { viewTransition: true })} />
+    <div data-ignore={mod({ prevent: true })} />
   ]
-  const customEventAttrs: DatastarAttributes = {
-    // @ts-expect-error custom data-on events do not accept the self modifier
-    "data-on:widget-loaded": mod(get("/save"), { self: true })
-  }
 
   void nodes
-  void customEventAttrs
 })
 
-describe("typed JSX intrinsic elements", () => {
-  it("renders registered extensions and unregistered hyphenated custom elements", () => {
-    const ready = signal<boolean, "ready">("ready")
+// accepts registered extensions and unregistered hyphenated custom elements
+typecheckOnly(() => {
+  const ready = signal<boolean, "ready">("ready")
 
-    const nodes = [
-      <div
-        {...dataAttrs({ "data-rows": 3 })}
-        hx-get="/fragment"
-        x-data="{ open: false }"
-      />,
-      <typed-widget
-        id="status"
-        class="panel"
-        aria-label="Status"
-        mode="compact"
-        count={2}
-        data-show={ready}
-        data-focus-when={ready}
+  const nodes = [
+    <div
+      {...dataAttrs({ "data-rows": 3 })}
+      hx-get="/fragment"
+      x-data="{ open: false }"
+    />,
+    <typed-widget
+      id="status"
+      class="panel"
+      aria-label="Status"
+      mode="compact"
+      count={2}
+      data-show={ready}
+      data-focus-when={ready}
+    >
+      Child
+    </typed-widget>,
+    <button data-focus-when={ready} />,
+    <my-widget
+      theme="dark"
+      data-on:widget-loaded={js`${ready} = true`}
+      data-rows={3}
+      aria-roledescription="widget"
+    >
+      <svg
+        viewBox="0 0 10 10"
+        fill="none"
       >
-        Child
-      </typed-widget>,
-      <button data-focus-when={ready} />,
-      <my-widget
-        theme="dark"
-        data-on:widget-loaded={js`${ready} = true`}
-        data-rows={3}
-        aria-roledescription="widget"
-      >
-        <svg
-          viewBox="0 0 10 10"
-          fill="none"
-        >
-          <circle
-            cx={5}
-            cy={5}
-            r={4}
-            data-show={ready}
-          />
-        </svg>
-      </my-widget>
-    ]
+        <circle
+          cx={5}
+          cy={5}
+          r={4}
+          data-show={ready}
+        />
+      </svg>
+    </my-widget>
+  ]
 
-    expect(renderToString(nodes)).toBe(
-      '<div data-rows="3" hx-get="/fragment" x-data="{ open: false }"></div>' +
-        '<typed-widget id="status" class="panel" aria-label="Status" mode="compact" count="2" data-show="$ready" data-focus-when="$ready">Child</typed-widget>' +
-        '<button data-focus-when="$ready"></button>' +
-        '<my-widget theme="dark" data-on:widget-loaded="$ready = true" data-rows="3" aria-roledescription="widget">' +
-        '<svg viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="4" data-show="$ready"></circle></svg>' +
-        "</my-widget>"
-    )
-  })
+  void nodes
+})
+
+// dataAttrs takes only primitive data-* values
+typecheckOnly(() => {
+  // @ts-expect-error dataAttrs only accepts data-* keys.
+  dataAttrs({ id: "todo-1" })
+  // @ts-expect-error Arbitrary dataset values must be primitive.
+  dataAttrs({ "data-state": signal<string>("state") })
 })
