@@ -90,6 +90,21 @@ export const toJs = (value: ExprInput<unknown>): string => {
 }
 
 /**
+ * Raw Datastar expression source, for what typed values cannot express, such as an action from
+ * your own Datastar plugin. Nothing checks it: a typo fails only in the browser, and it is typed
+ * to fit any attribute. Prefer a state ref, `client(...)`, or `command(...)`.
+ *
+ * @example
+ * ```tsx
+ * <canvas data-init={unsafeExpression("@drawChart(el)")} />
+ * ```
+ *
+ * @typeParam T What the expression evaluates to, if you want to state it.
+ * @param code Datastar expression source, used as written.
+ */
+export const unsafeExpression = <T = never>(code: string): Expr<T> => raw<T>(code)
+
+/**
  * Wraps raw Datastar expression source.
  *
  * @typeParam T JavaScript value produced when Datastar evaluates the expression.

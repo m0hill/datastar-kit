@@ -38,7 +38,7 @@ export type { SignalFilter, SignalFilterPaths, SignalPath } from "./signal-filte
 
 export { preserve } from "./attributes.js"
 
-export { js, regex, RegexExpressionError } from "./expression.js"
+export { js, regex, RegexExpressionError, unsafeExpression } from "./expression.js"
 export { client, ClientFunctionError } from "./client.js"
 export type {
   AnyClientFn,
