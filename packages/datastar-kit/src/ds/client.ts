@@ -236,7 +236,9 @@ class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
  */
 export const client = <
   const States extends ReadonlyArray<ClientSignals>,
-  E = undefined,
+  // A function written inline gets its event type from the attribute. One stored in a variable
+  // has no attribute yet, so its event is unknown, which lets it go on any attribute.
+  E = unknown,
   El extends Element = Element,
   R = unknown,
   Args extends ClientArgs = Record<never, never>

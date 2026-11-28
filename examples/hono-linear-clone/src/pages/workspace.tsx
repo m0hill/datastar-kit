@@ -49,6 +49,10 @@ const newIssue = state("newIssue", {
   priority: "medium"
 })
 
+const closeIssueDialog = client([newIssue], ({ $ }) => {
+  $.newIssue._open = false
+})
+
 export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },
   { value: "todo", label: "Todo", dotClass: "bg-fg-secondary" },
@@ -295,9 +299,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn h-8 w-8 p-0"
-        data-on:click={client([newIssue], ({ $ }) => {
-          $.newIssue._open = false
-        })}
+        data-on:click={closeIssueDialog}
       >
         <svg
           width="14"
@@ -369,9 +371,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <button
         type="button"
         class="btn"
-        data-on:click={client([newIssue], ({ $ }) => {
-          $.newIssue._open = false
-        })}
+        data-on:click={closeIssueDialog}
       >
         Cancel
       </button>
@@ -393,9 +393,7 @@ const IssueModal = (props: { projects: Project[] }) => (
       if ($.newIssue._open && !el.open) el.showModal()
       if (!$.newIssue._open && el.open) el.close()
     })}
-    data-on:close={client([newIssue], ({ $ }) => {
-      $.newIssue._open = false
-    })}
+    data-on:close={closeIssueDialog}
   >
     {/* The overlay fills the dialog, so a click outside the form lands on the overlay itself. */}
     <div

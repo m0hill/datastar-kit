@@ -62,6 +62,11 @@ export const placed = (
 const onKey = client([form], ({ evt }: { evt: KeyboardEvent }) => evt.key)
 const onAnyEvent = client([form], ({ evt }: { evt: Event }) => evt.type)
 const needsDialog = client([menu], ({ el }: { el: HTMLDialogElement }) => el.open)
+// Unannotated, a stored function uses no event, so it fits any attribute.
+const close = client([menu], ({ $, evt }) => {
+  probe(evt).exact<unknown>()
+  $.menu.open = false
+})
 
 export const misplaced = (
   <main>
@@ -70,6 +75,14 @@ export const misplaced = (
       data-on:click={onAnyEvent}
     />
     <dialog data-effect={needsDialog} />
+    <button
+      data-on:click={close}
+      data-on:keydown={close}
+    />
+    <dialog
+      data-on:close={close}
+      data-effect={close}
+    />
     {/* @ts-expect-error a keydown handler on click */}
     <input data-on:click={onKey} />
     {/* @ts-expect-error a dialog function on a div */}
