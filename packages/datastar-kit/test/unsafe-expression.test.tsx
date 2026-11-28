@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DatastarAttributeError, mod, unsafeExpression } from "../src/ds/index.js"
+import { DatastarAttributeError, mod, unsafeExpression } from "../src/index.js"
 import { normalizeDatastarAttribute } from "../src/ds/attribute-authoring.js"
 import { renderToString } from "../src/html.js"
 

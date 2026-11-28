@@ -1,5 +1,5 @@
 // Type-only checks: client(...) inside h.<tag>(...) props is typed from the tag, as in JSX.
-import { client } from "../src/ds/index.js"
+import { client } from "../src/index.js"
 import { h } from "../src/element.js"
 
 export const viaTagFunction = h.input({

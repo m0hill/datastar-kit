@@ -1,7 +1,7 @@
 // Type-only checks for command(...): params come from the path, input from the schema.
 import { z } from "zod"
 import { command } from "../src/command.js"
-import { client, state } from "../src/ds/index.js"
+import { client, state } from "../src/index.js"
 
 const form = state("form", { title: "" })
 

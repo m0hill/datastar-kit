@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { mod } from "../../src/ds/index.js"
+import { mod } from "../../src/index.js"
 import { js, signal, rawSignals } from "../expr.js"
 import { mount, query, signalValue } from "./datastar.js"
 

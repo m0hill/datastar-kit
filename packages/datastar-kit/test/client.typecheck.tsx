@@ -1,5 +1,5 @@
 // Type-only checks for client(...): the attribute it is placed on types the function.
-import { client, mod, ref, state, type DatastarSignalPatch } from "../src/ds/index.js"
+import { client, mod, ref, state, type DatastarSignalPatch } from "../src/index.js"
 
 const form = state("form", { title: "", count: 0 })
 const menu = state("menu", { open: false })

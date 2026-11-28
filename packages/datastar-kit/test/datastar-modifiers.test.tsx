@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mod, post } from "../src/ds/index.js"
+import { mod, post } from "../src/index.js"
 import { renderToString } from "../src/html.js"
 import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
 

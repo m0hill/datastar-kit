@@ -1,8 +1,66 @@
 /** Type-safe primitive custom `data-*` attribute helpers. */
 export { dataAttrs } from "./data-attributes.js"
 export type { DataAttributes } from "./data-attributes.js"
-/** Datastar action, signal, expression, and modifier helpers. */
-export * from "./ds/index.js"
+export { ActionNameError, action, del, get, patch, post, put, query } from "./ds/actions.js"
+export type { FetchActionOptions } from "./ds/actions.js"
+
+export type {
+  DatastarAttributeExpression,
+  DatastarAttributes,
+  DatastarAttributeValue,
+  DatastarBindAttribute,
+  DatastarDynamicAttributeValue,
+  DatastarEffectExpression,
+  DatastarEventName,
+  DatastarSignalPatch,
+  DatastarFile,
+  DatastarModifiable,
+  DatastarReadableExpression,
+  DatastarReadableValue,
+  DatastarSignalFilterInput,
+  DatastarSignalReference,
+  DatastarStyleExpression,
+  DatastarStyleValue,
+  DatastarTextExpression,
+  DatastarTextValue,
+  DatastarTruthyExpression
+} from "./ds/attribute-types.js"
+export type { SignalFilter, SignalFilterPaths, SignalPath } from "./ds/signal-filter.js"
+
+export { preserve } from "./ds/attributes.js"
+export { DatastarAttributeError } from "./ds/attribute-authoring.js"
+
+export { ExpressionTextError, unsafeExpression } from "./ds/expression.js"
+export { UnplacedSignalError } from "./ds/page-signals.js"
+export { client, ClientFunctionError } from "./ds/client.js"
+export type {
+  AnyClientFn,
+  ClientArgs,
+  ClientArgsIn,
+  ClientContext,
+  ClientFetchOptions,
+  ClientFn,
+  ClientSignals,
+  CommandMethod,
+  CommandTarget,
+  SignalsOf
+} from "./ds/client.js"
+export type { Expr, ExprInput } from "./ds/expression.js"
+
+export { mod } from "./ds/modifiers.js"
+export type {
+  CaseModifier,
+  DatastarModifierOptions,
+  DebounceModifierOptions,
+  ThrottleModifierOptions,
+  TimingModifierOptions
+} from "./ds/modifiers.js"
+
+export { ref, Signal, SignalNameError } from "./ds/signals.js"
+export type { Ref, SignalStateInput, SignalTarget, SignalValueInput } from "./ds/signals.js"
+
+export { state } from "./ds/state.js"
+export type { AnyState, State, StateErrorRefs, StatePatch, StateSignalRefs } from "./ds/state.js"
 
 export { command, CommandRequestError } from "./command.js"
 export type {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SignalNameError, state } from "../src/ds/index.js"
+import { SignalNameError, state } from "../src/index.js"
 import * as reply from "../src/reply.js"
 
 if (false) {

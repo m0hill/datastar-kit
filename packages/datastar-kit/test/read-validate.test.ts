@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
-import { state } from "../src/ds/index.js"
+import { state } from "../src/index.js"
 import * as read from "../src/read.js"
 
 const counter = state("counter", { count: 0 })

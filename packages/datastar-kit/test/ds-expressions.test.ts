@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { action, ActionNameError } from "../src/ds/index.js"
+import { action, ActionNameError } from "../src/index.js"
 import { js } from "./expr.js"
 
 describe("expression builders", () => {

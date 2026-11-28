@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { del, get, patch, post, put, query as queryAction, state } from "../../src/ds/index.js"
+import { del, get, patch, post, put, query as queryAction, state } from "../../src/index.js"
 import { js, signal, rawSignals } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text } from "./datastar.js"
 

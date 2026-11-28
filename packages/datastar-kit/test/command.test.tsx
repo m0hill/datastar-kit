@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z } from "zod"
 import { command, CommandRequestError } from "../src/command.js"
-import { client, del, post as postAction, state } from "../src/ds/index.js"
+import { client, del, post as postAction, state } from "../src/index.js"
 import { renderToString } from "../src/html.js"
 
 const titleForm = state("titleForm", { title: "" })

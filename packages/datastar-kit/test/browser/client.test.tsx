@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 import { command } from "../../src/command.js"
-import { client, mod, ref, state } from "../../src/ds/index.js"
+import { client, mod, ref, state } from "../../src/index.js"
 import { mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 const menu = state("menu", { open: false })

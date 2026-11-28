@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ExpressionTextError, state } from "../src/ds/index.js"
+import { ExpressionTextError, state } from "../src/index.js"
 import { toJs } from "../src/ds/expression.js"
 import { renderToString } from "../src/html.js"
 

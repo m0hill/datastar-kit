@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { client, ClientFunctionError } from "../src/ds/index.js"
+import { client, ClientFunctionError } from "../src/index.js"
 
 // Source a bundler may produce, written out so the test does not depend on this file's build.
 // SAFETY: every source passed here is an arrow function expression.

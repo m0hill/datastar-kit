@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mod, state } from "../../src/ds/index.js"
+import { mod, state } from "../../src/index.js"
 import { js, local, signal, rawSignals } from "../expr.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
