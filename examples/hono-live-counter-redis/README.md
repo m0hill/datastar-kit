@@ -11,7 +11,7 @@ This example starts from `examples/hono-live-counter` and replaces the in-memory
 - `data-init={get("/live")}` to open a long-lived Datastar SSE stream;
 - `reply.stream(...)` and `event.patch(...)` for current-state live updates;
 - a Redis pub/sub invalidation hub that wakes every connected tab after a count change;
-- a backend-owned `count` value shared by all clients connected to this server process.
+- a backend-owned `count` stored in Redis, so every server process renders the same value.
 
 ## Run it
 
