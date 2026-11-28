@@ -7,6 +7,7 @@ import type {
   DatastarFile,
   DatastarSignalReference
 } from "./ds/attribute-types.js"
+import type { AnyClientFn } from "./ds/client.js"
 import type { HtmlChild, HtmlPropValue } from "./html.js"
 
 /**
@@ -14,7 +15,12 @@ import type { HtmlChild, HtmlPropValue } from "./html.js"
  */
 type Loose<Known extends string> = Known | (string & {})
 
-type HtmlAttributeValue = HtmlPropValue | HtmlChild | readonly HtmlChild[] | DatastarAttributeValue
+type HtmlAttributeValue =
+  | HtmlPropValue
+  | HtmlChild
+  | readonly HtmlChild[]
+  | DatastarAttributeValue
+  | AnyClientFn
 
 type AriaBoolean = boolean | "true" | "false" | undefined
 
@@ -1163,14 +1169,32 @@ type IntrinsicElementFor<Tag extends keyof HtmlElementAttributeDefinitions> =
       ? SVGElementTagNameMap[Tag]
       : never
 
+// Attributes whose `client(...)` function is typed by the element. The per-tag definitions carry
+// them without an element, so they are dropped there and declared once, element-aware, below.
+// Declaring them twice would make TypeScript fall back to the defaults inside `mod(...)`.
+type ClientSiteKey =
+  | `data-on:${string}`
+  | `data-attr:${string}`
+  | `data-class:${string}`
+  | "data-init"
+  | "data-effect"
+  | "data-show"
+  | "data-text"
+
+type WithoutClientSites<T> = T extends unknown
+  ? { [Key in keyof T as Key extends ClientSiteKey ? never : Key]: T[Key] }
+  : never
+
 type TypedHtmlElements = {
-  [Tag in keyof HtmlElementAttributeDefinitions]: (Tag extends "input"
-    ? TypedInputHtmlAttributes
-    : Tag extends "select"
-      ? TypedSelectHtmlAttributes
-      : Tag extends "textarea"
-        ? TypedTextareaHtmlAttributes
-        : HtmlElementAttributeDefinitions[Tag]) &
+  [Tag in keyof HtmlElementAttributeDefinitions]: WithoutClientSites<
+    Tag extends "input"
+      ? TypedInputHtmlAttributes
+      : Tag extends "select"
+        ? TypedSelectHtmlAttributes
+        : Tag extends "textarea"
+          ? TypedTextareaHtmlAttributes
+          : HtmlElementAttributeDefinitions[Tag]
+  > &
     DatastarAttributes<IntrinsicElementFor<Tag>>
 }
 

@@ -1,0 +1,101 @@
+// Type-only checks for client(...): the attribute it is placed on types the function.
+import { client, mod, state } from "../src/ds/index.js"
+
+const form = state("form", { title: "", count: 0 })
+const menu = state("menu", { open: false })
+
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+declare const probe: <T>(value: T) => {
+  exact<U>(this: void, ...ok: Equal<T, U> extends true ? [] : [never]): void
+}
+
+export const placed = (
+  <main>
+    <input
+      data-on:keydown={client([form], ({ evt, el, $ }) => {
+        probe(evt).exact<KeyboardEvent>()
+        probe(el).exact<HTMLInputElement>()
+        if (evt.key === "Enter") $.form.title = el.value
+      })}
+    />
+    <dialog
+      data-effect={client([menu], ({ $, el, evt }) => {
+        probe(el).exact<HTMLDialogElement>()
+        probe(evt).exact<undefined>()
+        if ($.menu.open && !el.open) el.showModal()
+      })}
+      data-on:click={client([menu], ({ evt, el, $ }) => {
+        probe(evt).exact<PointerEvent>()
+        if (evt.target === el) $.menu.open = false
+      })}
+    />
+    <form
+      data-on:submit={mod(
+        client([form], ({ evt, el }) => {
+          probe(evt).exact<SubmitEvent>()
+          probe(el).exact<HTMLFormElement>()
+        }),
+        { prevent: true }
+      )}
+    />
+    <div
+      data-on:picked={client([form], ({ evt, $ }) => {
+        probe(evt).exact<CustomEvent>()
+        $.form.title = String(evt.detail)
+      })}
+    />
+    <ul data-show={client([menu], ({ $ }) => $.menu.open)} />
+    <button data-attr:aria-expanded={client([menu], ({ $ }) => String($.menu.open))} />
+    <small
+      data-text={client([form], ({ $ }, { max }) => `${max - $.form.title.length} left`, {
+        max: 12
+      })}
+    />
+    <svg>
+      <circle data-on:click={client([], ({ el }) => probe(el).exact<SVGCircleElement>())} />
+    </svg>
+  </main>
+)
+
+// Written apart from its attribute: annotate it, and the attribute checks the placement.
+const onKey = client([form], ({ evt }: { evt: KeyboardEvent }) => evt.key)
+const onAnyEvent = client([form], ({ evt }: { evt: Event }) => evt.type)
+const needsDialog = client([menu], ({ el }: { el: HTMLDialogElement }) => el.open)
+
+export const misplaced = (
+  <main>
+    <input
+      data-on:keydown={onKey}
+      data-on:click={onAnyEvent}
+    />
+    <dialog data-effect={needsDialog} />
+    {/* @ts-expect-error a keydown handler on click */}
+    <input data-on:click={onKey} />
+    {/* @ts-expect-error a dialog function on a div */}
+    <div data-effect={needsDialog} />
+    {/* @ts-expect-error data-text needs a value, and this returns nothing */}
+    <ul
+      data-text={client([menu], ({ $ }) => {
+        $.menu.open = true
+      })}
+    />
+    {/* @ts-expect-error a state the function did not list */}
+    <ul data-show={client([menu], ({ $ }) => $.form.title)} />
+    {/* @ts-expect-error a click is a PointerEvent, which has no key */}
+    <button data-on:click={client([], ({ evt }) => evt.key)} />
+  </main>
+)
+
+// @ts-expect-error a field the state does not have
+client([form], ({ $ }) => $.form.missing)
+client([form], ({ $ }) => {
+  // @ts-expect-error a number field cannot hold a string
+  $.form.count = "1"
+})
+// @ts-expect-error a function that reads args needs them passed
+client([form], (_, { id }: { id: number }) => id)
+// @ts-expect-error args must be JSON values, not functions
+client([form], () => {}, { run: () => 1 })
+// @ts-expect-error post takes a URL string
+client([form], ({ post }) => post(42))

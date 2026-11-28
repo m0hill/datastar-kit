@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest"
+import { client, mod, state } from "../../src/ds/index.js"
+import { mount, query, signalValue, text, typeInto } from "./datastar.js"
+
+const menu = state("menu", { open: false })
+const form = state("form", { title: "Fix login", picked: "" })
+
+// Real Datastar running browser code written as TypeScript functions.
+describe("client(...)", () => {
+  it("runs a handler with branches, element calls and a server value", async () => {
+    await mount(
+      <main data-signals={[menu, form]}>
+        <input
+          id="title"
+          data-bind={form.refs.title}
+          data-on:keydown={client(
+            [form],
+            ({ evt, el, $, post }, { id }) => {
+              if (evt.key === "Escape") {
+                el.blur()
+                return
+              }
+              if (evt.key === "Enter" && $.form.title.trim() !== "") {
+                void post(`/fixtures/inspect/issues/${id}/rename`)
+              }
+            },
+            { id: 42 }
+          )}
+        />
+      </main>
+    )
+
+    const input = query("#title")
+    input.focus()
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+    expect(document.activeElement).not.toBe(input)
+
+    typeInto("#title", "   ")
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    typeInto("#title", "Fix signup")
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    await expect
+      .poll(() => signalValue("inspected.path"))
+      .toBe("/fixtures/inspect/issues/42/rename")
+  })
+
+  it("toggles state and derives visibility and ARIA from it", async () => {
+    await mount(
+      <main data-signals={[menu, form]}>
+        <button
+          id="toggle"
+          type="button"
+          data-on:click={client([menu], ({ $ }) => {
+            $.menu.open = !$.menu.open
+          })}
+          data-attr:aria-expanded={client([menu], ({ $ }) => String($.menu.open))}
+        />
+        <ul
+          id="list"
+          data-show={client([menu], ({ $ }) => $.menu.open)}
+        />
+      </main>
+    )
+
+    expect(query("#toggle").getAttribute("aria-expanded")).toBe("false")
+    expect(query("#list").style.display).toBe("none")
+    query("#toggle").click()
+    await expect.poll(() => query("#toggle").getAttribute("aria-expanded")).toBe("true")
+    expect(query("#list").style.display).toBe("")
+  })
+
+  it("keeps a multi-statement value function whole", async () => {
+    await mount(
+      <main data-signals={[menu, form]}>
+        <small
+          id="count"
+          data-text={client(
+            [form],
+            ({ $ }, { max }) => {
+              const used = $.form.title.length
+              const left = max - used
+              return left < 0 ? `${-left} over` : `${left} left`
+            },
+            { max: 12 }
+          )}
+        />
+        <input
+          id="title"
+          data-bind={form.refs.title}
+        />
+      </main>
+    )
+
+    typeInto("#title", "Fix login")
+    await expect.poll(() => text("#count")).toBe("3 left")
+    typeInto("#title", "Fix login and signup")
+    await expect.poll(() => text("#count")).toBe("8 over")
+  })
+
+  it("reads a custom event's detail, and runs inside mod(...)", async () => {
+    await mount(
+      <main data-signals={[menu, form]}>
+        <div
+          id="picker"
+          data-on:picked={mod(
+            client([form], ({ evt, $ }) => {
+              $.form.picked = String(evt.detail)
+            }),
+            { once: true }
+          )}
+        />
+        <span
+          id="picked"
+          data-text={client([form], ({ $ }) => $.form.picked)}
+        />
+      </main>
+    )
+
+    query("#picker").dispatchEvent(new CustomEvent("picked", { detail: "u7" }))
+    await expect.poll(() => text("#picked")).toBe("u7")
+    query("#picker").dispatchEvent(new CustomEvent("picked", { detail: "u8" }))
+    expect(text("#picked")).toBe("u7")
+  })
+
+  it("opens and closes a dialog from an effect", async () => {
+    // Its own state: signals outlive each test's markup.
+    const modal = state("modal", { open: false })
+    await mount(
+      <main data-signals={modal}>
+        <dialog
+          id="dialog"
+          data-effect={client([modal], ({ $, el }) => {
+            if ($.modal.open && !el.open) el.showModal()
+            if (!$.modal.open && el.open) el.close()
+          })}
+        />
+        <button
+          id="open"
+          type="button"
+          data-on:click={client([modal], ({ $ }) => {
+            $.modal.open = true
+          })}
+        />
+      </main>
+    )
+
+    const dialog = query("#dialog")
+    if (!(dialog instanceof HTMLDialogElement)) throw new Error("#dialog is not a dialog")
+    expect(dialog.open).toBe(false)
+    query("#open").click()
+    await expect.poll(() => dialog.open).toBe(true)
+  })
+})

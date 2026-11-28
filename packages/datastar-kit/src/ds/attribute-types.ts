@@ -10,6 +10,7 @@ import type { SignalValue } from "../types.js"
 import type { SignalStateInput, SignalTarget, SignalValueInput } from "./signals.js"
 import type { SignalFilter } from "./signal-filter.js"
 import type { AnyState } from "./state.js"
+import type { AnyClientFn, ClientFn } from "./client.js"
 
 /** JavaScript value that can be read from a Datastar expression without being an effect result. */
 export type DatastarReadableValue =
@@ -290,9 +291,24 @@ export type DatastarEventName =
  * Named `data-on:` attributes generated from {@link DatastarEventName} so common events appear in
  * editor autocomplete.
  */
-export type DatastarEventAttributes = {
+/**
+ * A `client(...)` function for an attribute on element `El` that supplies event `E` and expects
+ * result `R`. Without a known element (the attributes every element shares) any client function
+ * fits, and nothing is inferred from the placement.
+ */
+type ClientSite<E, El, R> = [El] extends [never] ? AnyClientFn : ClientFn<E, El, R>
+
+/** The event `data-on:<name>` handles: the DOM's type for a known name, else a `CustomEvent`. */
+type EventFor<Name extends string> = Name extends keyof HTMLElementEventMap
+  ? HTMLElementEventMap[Name]
+  : CustomEvent
+
+export type DatastarEventAttributes<El = never> = {
   [Event in DatastarEventName as `data-on:${Event}`]?:
-    | DatastarModifiable<DatastarEffectExpression, DatastarOnModifierKey>
+    | DatastarModifiable<
+        DatastarEffectExpression | ClientSite<EventFor<Event>, El, unknown>,
+        DatastarOnModifierKey
+      >
     | undefined
 }
 
@@ -307,7 +323,9 @@ export type DatastarEventAttributes = {
  * when no intrinsic-element context is available.
  * @see https://data-star.dev/reference/attributes
  */
-export interface DatastarAttributes<RefElement = never> extends DatastarEventAttributes {
+export interface DatastarAttributes<
+  RefElement = never
+> extends DatastarEventAttributes<RefElement> {
   /** Sets attributes from an object of attribute names to expressions. @see https://data-star.dev/reference/attributes#data-attr */
   "data-attr"?:
     | Readonly<Record<string, DatastarAttributeExpression>>
@@ -325,7 +343,7 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
   /** Creates read-only computed signals. @see https://data-star.dev/reference/attributes#data-computed */
   "data-computed"?: DatastarComputedInput | undefined
   /** Runs an expression whenever its signal dependencies change. @see https://data-star.dev/reference/attributes#data-effect */
-  "data-effect"?: DatastarEffectExpression | undefined
+  "data-effect"?: DatastarEffectExpression | ClientSite<undefined, RefElement, unknown> | undefined
   /** Skips Datastar processing for this element and its descendants. @see https://data-star.dev/reference/attributes#data-ignore */
   "data-ignore"?: DatastarModifiable<DatastarPresenceValue, DatastarIgnoreModifierKey> | undefined
   /** Preserves this element when morphing. @see https://data-star.dev/reference/attributes#data-ignore-morph */
@@ -333,7 +351,12 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
   /** Tracks in-flight fetch requests in a boolean signal. @see https://data-star.dev/reference/attributes#data-indicator */
   "data-indicator"?: SignalTarget<boolean> | string | null | undefined
   /** Runs an expression when the element is initialized. @see https://data-star.dev/reference/attributes#data-init */
-  "data-init"?: DatastarModifiable<DatastarEffectExpression, DatastarInitModifierKey> | undefined
+  "data-init"?:
+    | DatastarModifiable<
+        DatastarEffectExpression | ClientSite<undefined, RefElement, unknown>,
+        DatastarInitModifierKey
+      >
+    | undefined
   /** Renders matching signals as JSON text content. @see https://data-star.dev/reference/attributes#data-json-signals */
   "data-json-signals"?:
     | DatastarModifiable<
@@ -368,7 +391,10 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
   /** Scrolls the element into view. @see https://data-star.dev/reference/attributes#data-scroll-into-view */
   "data-scroll-into-view"?: DatastarPresenceValue | undefined
   /** Shows or hides the element based on expression truthiness. @see https://data-star.dev/reference/attributes#data-show */
-  "data-show"?: DatastarTruthyExpression | undefined
+  "data-show"?:
+    | DatastarTruthyExpression
+    | ClientSite<undefined, RefElement, DatastarReadableValue>
+    | undefined
   /**
    * Patches signals. Pass a `state(...)`, or a list of them, to set their initial values without
    * overwriting ones the browser already has; two states in a list cannot share a name.
@@ -389,17 +415,26 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
     | string
     | undefined
   /** Sets text content from an interpolatable expression. @see https://data-star.dev/reference/attributes#data-text */
-  "data-text"?: DatastarTextExpression | undefined
+  "data-text"?:
+    | DatastarTextExpression
+    | ClientSite<undefined, RefElement, DatastarTextValue>
+    | undefined
 
   /** Sets a single attribute from an expression, e.g. `data-attr:disabled`. */
-  [name: `data-attr:${string}`]: DatastarAttributeExpression | undefined
+  [name: `data-attr:${string}`]:
+    | DatastarAttributeExpression
+    | ClientSite<undefined, RefElement, DatastarReadableValue>
+    | undefined
   /** Two-way binds an element value to the signal named by the attribute key, e.g. `data-bind:value`. */
   [name: `data-bind:${string}`]:
     | DatastarModifiable<boolean | null, DatastarBindKeyModifierKey>
     | undefined
   /** Toggles a single class from a truthy expression, e.g. `data-class:hidden`. */
   [name: `data-class:${string}`]:
-    | DatastarModifiable<DatastarTruthyExpression, DatastarCaseModifierKey>
+    | DatastarModifiable<
+        DatastarTruthyExpression | ClientSite<undefined, RefElement, DatastarReadableValue>,
+        DatastarCaseModifierKey
+      >
     | undefined
   /** Creates a read-only computed signal named by the attribute key. */
   [name: `data-computed:${string}`]:
@@ -411,7 +446,10 @@ export interface DatastarAttributes<RefElement = never> extends DatastarEventAtt
     | undefined
   /** Runs an expression when the named event fires, e.g. `data-on:click`. */
   [name: `data-on:${string}`]:
-    | DatastarModifiable<DatastarEffectExpression, DatastarOnModifierKey>
+    | DatastarModifiable<
+        DatastarEffectExpression | AnyClientFn | ClientSite<CustomEvent, RefElement, unknown>,
+        DatastarOnModifierKey
+      >
     | undefined
   /** Persists matching signals under the storage key named by the attribute key. */
   [name: `data-persist:${string}`]: boolean | null | DatastarSignalFilterInput | undefined
