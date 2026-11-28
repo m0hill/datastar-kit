@@ -27,7 +27,7 @@ export type { SignalFilter, SignalFilterPaths, SignalPath } from "./signal-filte
 export { preserve } from "./attributes.js"
 export { DatastarAttributeError } from "./attribute-authoring.js"
 
-export { unsafeExpression } from "./expression.js"
+export { ExpressionTextError, unsafeExpression } from "./expression.js"
 export { client, ClientFunctionError } from "./client.js"
 export type {
   AnyClientFn,

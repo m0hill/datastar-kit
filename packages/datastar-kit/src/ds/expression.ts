@@ -20,13 +20,30 @@ export interface Expr<out T = unknown> {
  */
 export type ExprInput<T> = Expr<T> | T
 
+/**
+ * Error thrown when an expression is turned into a string, such as `${form.refs.name}` in a
+ * template literal or as a child element. The page would show the expression's source, not its
+ * value.
+ */
+export class ExpressionTextError extends Error {
+  constructor(readonly source: string) {
+    super(
+      `The expression ${source} was turned into a string, so the page would show its source instead of its value. Show a value with data-text={...}, build text in the browser with client(...), and put expressions only in data-* attributes.`
+    )
+  }
+}
+
 export abstract class ExprBase<T = unknown> implements Expr<T> {
   declare readonly [expressionValue]: T
 
   abstract toDatastarExpression(): string
 
-  toString(): string {
-    return this.toDatastarExpression()
+  toString(): never {
+    throw new ExpressionTextError(this.toDatastarExpression())
+  }
+
+  [Symbol.toPrimitive](): never {
+    throw new ExpressionTextError(this.toDatastarExpression())
   }
 }
 
@@ -44,6 +61,11 @@ export const raw = <T = unknown>(code: string): Expr<T> => new RawExpr<T>(code)
 
 export const isExpr = (value: unknown): value is Expr => value instanceof ExprBase
 
+const isPlainObject = (value: unknown): boolean => {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
 export const toJs = (value: ExprInput<unknown>): string => {
   if (isExpr(value)) {
     return value.toDatastarExpression()
@@ -53,11 +75,18 @@ export const toJs = (value: ExprInput<unknown>): string => {
     return "undefined"
   }
 
-  if (typeof value === "string") {
-    return JSON.stringify(value)
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new TypeError(
+      `Cannot serialize ${value} as a Datastar expression. Send a finite number or null.`
+    )
   }
 
-  if (typeof value === "number" || typeof value === "boolean" || value === null) {
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
     return JSON.stringify(value)
   }
 
@@ -70,6 +99,11 @@ export const toJs = (value: ExprInput<unknown>): string => {
   }
 
   if (typeof value === "object") {
+    if (!isPlainObject(value)) {
+      throw new TypeError(
+        `Cannot serialize a ${value.constructor.name} as a Datastar expression. Pass plain data or a state ref; convert dates and other objects to strings or numbers first.`
+      )
+    }
     return `{${Object.entries(value)
       .map(([key, item]) => `${JSON.stringify(key)}: ${toJs(item)}`)
       .join(", ")}}`
@@ -79,7 +113,11 @@ export const toJs = (value: ExprInput<unknown>): string => {
     return `${value}n`
   }
 
-  throw new TypeError(`Cannot serialize a ${typeof value} as a Datastar expression`)
+  throw new TypeError(
+    `Cannot serialize a ${typeof value} as a Datastar expression.${
+      typeof value === "function" ? " If you passed a state, pass one of its refs instead." : ""
+    }`
+  )
 }
 
 /**
