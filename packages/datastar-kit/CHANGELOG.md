@@ -33,6 +33,10 @@ State is now named, and there is one way to do each thing with it: declare it, p
 - A state exposes its `name`. `AnyState` is the type `data-signals` and the request readers accept.
 - The package ships its TypeScript source and declaration maps. Its source maps now resolve, and editors jump from a type to its real source.
 
+### Fixed
+
+- `popover={false}` leaves the attribute out, and `popover={true}` renders it bare. Before, they rendered `popover="false"` and `popover="true"`, which the browser reads as a popover.
+
 ## 0.8.0 - 2026-11-21
 
 ### Added

@@ -53,6 +53,9 @@ describe("HTML rendering boundary", () => {
     )
     expect(renderToString(node("details", { open: true }))).toBe("<details open></details>")
     expect(renderToString(node("details", { open: false }))).toBe("<details></details>")
+    expect(renderToString(node("div", { popover: true }))).toBe("<div popover></div>")
+    expect(renderToString(node("div", { popover: false }))).toBe("<div></div>")
+    expect(renderToString(node("div", { popover: "manual" }))).toBe('<div popover="manual"></div>')
     expect(renderToString(node("a", { download: true }, "Download"))).toBe(
       "<a download>Download</a>"
     )

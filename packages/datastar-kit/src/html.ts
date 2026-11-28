@@ -100,9 +100,13 @@ export const assertHtmlAttributeName = (name: string): void => {
   }
 }
 
-// Attributes that render bare when true and are left out when false. `capture` and `download` also
-// take string values, which render as usual.
-const booleanAttributes = new Set([
+/**
+ * Attributes that render bare when true and are left out when false. `capture`, `download`,
+ * `hidden`, and `popover` also take string values, which render as usual.
+ *
+ * @internal
+ */
+export const booleanAttributeNames = [
   "allowfullscreen",
   "async",
   "autofocus",
@@ -129,6 +133,7 @@ const booleanAttributes = new Set([
   "novalidate",
   "open",
   "playsinline",
+  "popover",
   "readonly",
   "required",
   "reversed",
@@ -138,7 +143,9 @@ const booleanAttributes = new Set([
   "shadowrootdelegatesfocus",
   "shadowrootserializable",
   "webkitdirectory"
-])
+] as const
+
+const booleanAttributes = new Set<string>(booleanAttributeNames)
 
 const isPresenceAttribute = (name: string): boolean =>
   booleanAttributes.has(name.toLowerCase()) || isDatastarPresenceAttribute(name)
