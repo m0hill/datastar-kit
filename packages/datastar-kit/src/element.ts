@@ -27,8 +27,7 @@ export type JsxInput = Readonly<Record<string, unknown>> & {
   readonly children?: HtmlChild | readonly HtmlChild[]
 }
 
-/** @internal */
-export type JsxComponent = (props: JsxInput) => HtmlChild
+type JsxComponent = (props: JsxInput) => HtmlChild
 
 /** @internal Props the compiler adds; they are not element attributes or component props. */
 export const compilerProps = new Set(["__self", "__source", "key"])

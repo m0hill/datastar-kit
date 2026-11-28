@@ -151,7 +151,7 @@ export const resolveDatastarAttribute = (name: string): ResolvedDatastarAttribut
 export const isDatastarAttribute = (name: string): boolean => name.startsWith("data-")
 
 /** Whether `true` renders the attribute bare, with no value. */
-export const isPresenceForm = (resolved: ResolvedDatastarAttribute): boolean =>
+const isPresenceForm = (resolved: ResolvedDatastarAttribute): boolean =>
   appliesToForm(resolved.definition.presence, resolved.form)
 
 /** Whether primitive values are Datastar expression source to serialize. */

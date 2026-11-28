@@ -1,15 +1,9 @@
 import path from "node:path"
 import ts from "typescript"
 
-/** Successfully loaded TypeScript project and its normalized configuration path. */
-export interface LoadedProject {
-  readonly configPath: string
-  readonly program: ts.Program
-}
-
 /** Result of loading a TypeScript project for Datastar JSX checking. */
-export type LoadProjectResult =
-  | { readonly _tag: "loaded"; readonly project: LoadedProject }
+type LoadProjectResult =
+  | { readonly _tag: "loaded"; readonly program: ts.Program }
   | { readonly _tag: "invalid"; readonly diagnostics: readonly ts.Diagnostic[] }
 
 /**
@@ -19,10 +13,9 @@ export type LoadProjectResult =
  * @returns A loaded program or TypeScript configuration diagnostics.
  */
 export const loadProject = (configPath: string): LoadProjectResult => {
-  const resolvedConfigPath = path.resolve(configPath)
   const diagnostics: ts.Diagnostic[] = []
   const parsed = ts.getParsedCommandLineOfConfigFile(
-    resolvedConfigPath,
+    path.resolve(configPath),
     {},
     {
       ...ts.sys,
@@ -41,13 +34,10 @@ export const loadProject = (configPath: string): LoadProjectResult => {
 
   return {
     _tag: "loaded",
-    project: {
-      configPath: resolvedConfigPath,
-      program: ts.createProgram({
-        rootNames: parsed.fileNames,
-        options: parsed.options,
-        projectReferences: parsed.projectReferences ?? []
-      })
-    }
+    program: ts.createProgram({
+      rootNames: parsed.fileNames,
+      options: parsed.options,
+      projectReferences: parsed.projectReferences ?? []
+    })
   }
 }

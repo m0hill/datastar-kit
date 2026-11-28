@@ -49,7 +49,7 @@ const run = (projectPaths: readonly string[]): number => {
       continue
     }
 
-    diagnostics.push(...checkProgram(result.project.program))
+    diagnostics.push(...checkProgram(result.program))
   }
 
   for (const item of diagnostics) process.stderr.write(`${formatDiagnostic(item)}\n`)

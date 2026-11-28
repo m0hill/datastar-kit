@@ -33,10 +33,7 @@ const allowedOrigins = (options: NavigationSafetyOptions): string[] =>
 /**
  * Normalizes navigation targets and rejects cross-origin or non-HTTP(S) URLs by default.
  */
-export const safeNavigationUrl = (
-  input: string | URL,
-  options: NavigationSafetyOptions = {}
-): string => {
+const safeNavigationUrl = (input: string | URL, options: NavigationSafetyOptions = {}): string => {
   const raw = input.toString()
   const allowed = allowedOrigins(options)
   if (/[\u0000-\u001F\u007F]/u.test(raw)) {

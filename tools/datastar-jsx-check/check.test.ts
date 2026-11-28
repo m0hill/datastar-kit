@@ -11,7 +11,7 @@ const fixtureProgram = () => {
   if (result._tag === "invalid") {
     throw new Error("Expected the checker fixture project to load")
   }
-  return result.project.program
+  return result.program
 }
 
 describe("Datastar JSX checker", () => {

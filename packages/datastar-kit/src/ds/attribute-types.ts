@@ -91,7 +91,7 @@ type DatastarSignalPatchModifierKey = DatastarModifierKeysFor<"signalPatch">
  * `true` renders the bare attribute, `false`, `null`, and `undefined` omit it, and strings are
  * kept raw for hand-authored values.
  */
-export type DatastarPresenceValue = string | boolean | null
+type DatastarPresenceValue = string | boolean | null
 
 /**
  * A readable and writable typed signal reference accepted by two-way binding attributes.
