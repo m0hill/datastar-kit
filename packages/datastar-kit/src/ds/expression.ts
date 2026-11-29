@@ -39,16 +39,17 @@ export abstract class ExprBase<T = unknown> implements Expr<T> {
   declare readonly [expressionValue]: T
 
   /**
-   * @param roots The top-level signals this expression reads, such as `form` for `$form.email`,
-   *   so a page can check that it puts each one on itself.
+   * @param reads The signals this expression reads, so a page can check itself against them:
+   *   each a signal's path, such as `form.email`, or only its top-level name, `form`, when the
+   *   expression does not say which field.
    */
-  constructor(private readonly roots: readonly string[]) {}
+  constructor(private readonly reads: readonly string[]) {}
 
   abstract toDatastarExpression(): string
 
-  /** @internal The top-level signals this expression reads. */
-  signalRoots(): readonly string[] {
-    return this.roots
+  /** @internal The signals this expression reads, as paths or top-level names. */
+  signalReads(): readonly string[] {
+    return this.reads
   }
 
   toString(): never {
@@ -63,9 +64,9 @@ export abstract class ExprBase<T = unknown> implements Expr<T> {
 class RawExpr<T = unknown> extends ExprBase<T> {
   constructor(
     private readonly code: string,
-    roots: readonly string[]
+    reads: readonly string[]
   ) {
-    super(roots)
+    super(reads)
   }
 
   toDatastarExpression(): string {
@@ -73,9 +74,9 @@ class RawExpr<T = unknown> extends ExprBase<T> {
   }
 }
 
-/** Expression source built from values that read the signals `roots`. */
-export const raw = <T = unknown>(code: string, roots: readonly string[]): Expr<T> =>
-  new RawExpr<T>(code, roots)
+/** Expression source built from values that read the signals `reads`. */
+export const raw = <T = unknown>(code: string, reads: readonly string[]): Expr<T> =>
+  new RawExpr<T>(code, reads)
 
 export const isExpr = (value: unknown): value is Expr => value instanceof ExprBase
 

@@ -225,9 +225,9 @@ export class ClientExpr<E = unknown, El = unknown, R = unknown>
   constructor(
     private readonly source: string,
     private readonly args: ClientArgs | undefined,
-    roots: readonly string[]
+    reads: readonly string[]
   ) {
-    super(roots)
+    super(reads)
   }
 
   toDatastarExpression(): string {

@@ -74,6 +74,9 @@ export const assertTopLevelSignalName = (name: string): void => {
   assertSignalName(name)
 }
 
+/** The top-level signal a path sits under: `form` for `form.email`. */
+export const rootOf = (path: string): string => path.split(".", 1)[0] ?? path
+
 /**
  * A typed reference to a Datastar signal.
  *
@@ -87,8 +90,13 @@ export class Signal<T, Name extends string = string>
   declare readonly [signalTargetValue]: (value: T) => void
 
   constructor(readonly name: Name) {
-    super([name.split(".", 1)[0] ?? name])
+    super([name])
     assertSignalName(name)
+  }
+
+  // An action writes the signal without showing it, so it reads only the signal's top-level name.
+  private written(): readonly string[] {
+    return [rootOf(this.name)]
   }
 
   toDatastarExpression(): string {
@@ -101,15 +109,12 @@ export class Signal<T, Name extends string = string>
    * so it has no `set`.
    */
   set(value: T extends Element ? never : T): Expr<void> {
-    return raw(`${this.toDatastarExpression()} = ${toJs(value)}`, this.signalRoots())
+    return raw(`${this.toDatastarExpression()} = ${toJs(value)}`, this.written())
   }
 
   /** An action that flips this boolean signal: `data-on:click={ui.refs.help.toggle()}`. */
   toggle(this: Signal<boolean, Name>): Expr<void> {
-    return raw(
-      `${this.toDatastarExpression()} = !${this.toDatastarExpression()}`,
-      this.signalRoots()
-    )
+    return raw(`${this.toDatastarExpression()} = !${this.toDatastarExpression()}`, this.written())
   }
 }
 

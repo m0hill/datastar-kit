@@ -15,6 +15,7 @@ describe("a page that reads a state or ref", () => {
             data-ref={search}
           />
           <p data-text={form.errors.title} />
+          <p data-text={form.errors._form} />
           <ul
             data-show={client(
               [menu, search],
@@ -84,5 +85,30 @@ describe("a page that reads a state or ref", () => {
         </main>
       )
     ).toThrow("$searchInput")
+  })
+
+  it("throws when it shows a state's field messages without errors._form", () => {
+    const page = () =>
+      reply.page(
+        <form data-signals={form}>
+          <input data-bind={form.refs.title} />
+          <small data-text={form.errors.title} />
+        </form>
+      )
+    expect(page).toThrow("never its errors._form")
+    expect(page).toThrow("data-text={form.errors._form}")
+  })
+
+  it("asks for no message on a page that shows none, or only clears one", () => {
+    expect(() =>
+      reply.page(
+        <form data-signals={form}>
+          <input
+            data-bind={form.refs.title}
+            data-on:input={form.errors.title.set("")}
+          />
+        </form>
+      )
+    ).not.toThrow()
   })
 })

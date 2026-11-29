@@ -14,7 +14,7 @@ import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
 import { isDatastarModifiedValue } from "./modifiers.js"
 import { noSignalUse, type SignalUse } from "./page-signals.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
-import { signalRootsOf } from "./signal-roots.js"
+import { signalReadsOf } from "./signal-reads.js"
 import { Signal } from "./signals.js"
 import { initialSignals } from "./state.js"
 import { isBoolean, isNumber, isObject, isText } from "../values.js"
@@ -148,7 +148,7 @@ export const normalizeDatastarAttribute = (
   const use: SignalUse =
     name === "data-ref" && value instanceof Signal
       ? { reads: [], places: [value.name] }
-      : { reads: signalRootsOf(value), places: [] }
+      : { reads: signalReadsOf(value), places: [] }
 
   if (isDatastarModifiedValue(value)) {
     const target = resolved === undefined ? undefined : modifierTargetOf(resolved)

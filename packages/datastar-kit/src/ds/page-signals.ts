@@ -1,8 +1,10 @@
 import { isHtmlNode, type HtmlChild, type HtmlNode } from "../html.js"
+import { rootOf } from "./signals.js"
+import { errorsKey, formErrorKey } from "./state.js"
 
 /** What Datastar attributes read, and the signals they put on the page. */
 export type SignalUse = {
-  /** Top-level signals read, such as `form` for `$form.email`. */
+  /** Signals read, as a path such as `form.email` or a top-level name such as `form`. */
   readonly reads: readonly string[]
   /** Top-level signals put on the page: states by `data-signals`, refs by `data-ref`. */
   readonly places: readonly string[]
@@ -41,11 +43,24 @@ export class UnplacedSignalError extends Error {
   }
 }
 
+// The states whose field messages a page shows without the message about the whole state.
+const statesMissingFormMessage = (reads: readonly string[]): readonly string[] => {
+  const shown = new Map<string, Set<string>>()
+  for (const read of reads) {
+    const [state, key, message] = read.split(".")
+    if (state === undefined || key !== errorsKey || message === undefined) continue
+    shown.set(state, (shown.get(state) ?? new Set()).add(message))
+  }
+  return [...shown].flatMap(([state, messages]) => (messages.has(formErrorKey) ? [] : [state]))
+}
+
 /**
- * Checks that a page puts every state and ref it reads on itself, and each one only once.
+ * Checks that a page puts every state and ref it reads on itself, each one only once, and that a
+ * page showing a state's field messages also shows its message about the whole state.
  *
  * @throws {@link UnplacedSignalError} When it reads one it never puts there.
- * @throws {TypeError} When it puts one there twice, since both would share one signal.
+ * @throws {TypeError} When it puts one there twice, since both would share one signal, or when it
+ *   shows a state's field messages without `errors._form`.
  */
 export const assertPagePlacesSignals = (page: HtmlChild): void => {
   const use = mergeSignalUses(usesIn(page))
@@ -58,6 +73,12 @@ export const assertPagePlacesSignals = (page: HtmlChild): void => {
       `The page puts ${listed} on itself more than once. Each placement names the same signal, so only one takes effect: a second data-signals sets no values, and a second data-ref replaces the first element. Put each state and ref on the page once. To change a state's values afterwards, send reply.signals(state.patch(values)).`
     )
   }
-  const unplaced = [...new Set(use.reads)].filter((name) => !placed.has(name))
+  const unplaced = [...new Set(use.reads.map(rootOf))].filter((name) => !placed.has(name))
   if (unplaced.length > 0) throw new UnplacedSignalError(unplaced)
+  const [unshown] = statesMissingFormMessage(use.reads)
+  if (unshown !== undefined) {
+    throw new TypeError(
+      `The page shows field messages of the state ${unshown}, but never its errors.${formErrorKey}. A message about no one field, such as one from a schema's refine or a request that sent none of the state's signals, goes there and would show nowhere. Add <small data-text={${unshown}.errors.${formErrorKey}} /> to the form.`
+    )
+  }
 }

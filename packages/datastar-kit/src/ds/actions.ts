@@ -1,6 +1,6 @@
 import { raw, toJs, type Expr } from "./expression.js"
 import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
-import { signalRootsOf } from "./signal-roots.js"
+import { signalReadsOf } from "./signal-reads.js"
 import type { SignalStateInput } from "./signals.js"
 
 /**
@@ -68,7 +68,7 @@ const fetchAction = (
     .filter((key) => rendered[key] !== undefined)
     .map((key) => `${key}: ${toJs(rendered[key])}`)
   const args = entries.length === 0 ? toJs(url) : `${toJs(url)}, {${entries.join(", ")}}`
-  return raw(`@${method}(${args})`, signalRootsOf(options))
+  return raw(`@${method}(${args})`, signalReadsOf(options))
 }
 
 /** Creates a Datastar `@get()` action expression. @see https://data-star.dev/reference/actions#get */

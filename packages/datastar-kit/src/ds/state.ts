@@ -73,10 +73,10 @@ type BrowserOnly = `_${string}`
 const isBrowserOnly = (name: string): boolean => name.startsWith("_")
 
 // Browser-only, so the messages are never sent back.
-const errorsKey = "_errors"
+export const errorsKey = "_errors"
 /** The key a state's validation messages live under, beside its fields. */
 export type ErrorsKey = typeof errorsKey
-const formErrorKey = "_form"
+export const formErrorKey = "_form"
 
 /** Fields of a state that the browser sends, and so the fields a validator reports on. */
 export type SentKey<T extends SignalState> = Exclude<keyof T & string, BrowserOnly>

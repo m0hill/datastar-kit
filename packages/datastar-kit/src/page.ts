@@ -32,7 +32,8 @@ export interface PageOptions {
  * @param options Document rendering options.
  * @returns Serialized HTML document markup, starting with `<!doctype html>`.
  * @throws {@link UnplacedSignalError} When the page reads a state or ref it never puts on itself.
- * @throws {TypeError} When the page puts a state or ref on itself twice.
+ * @throws {TypeError} When the page puts a state or ref on itself twice, or shows a state's field
+ *   messages without its `errors._form`.
  */
 export const renderPage = (
   body: HtmlChild | readonly HtmlChild[],
