@@ -1,3 +1,4 @@
+import type { HtmlChild, Signal } from "datastar-kit"
 import type { Hono } from "hono"
 import type { User } from "./db/schema.js"
 
@@ -41,3 +42,14 @@ export const pageHead = [
     src={DATASTAR_RUNTIME}
   />
 ]
+
+export const Field = (props: { label: string; error: Signal<string>; children: HtmlChild }) => (
+  <label class="flex flex-col gap-1.5 section-label">
+    {props.label}
+    {props.children}
+    <small
+      class="text-danger text-[13px] font-medium min-h-4"
+      data-text={props.error}
+    ></small>
+  </label>
+)

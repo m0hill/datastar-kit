@@ -52,16 +52,7 @@ example.get("/", () =>
 )
 
 example.get("/:index", (c) => {
-  const rawIndex = c.req.param("index")
-  const index = Number(rawIndex)
-
-  if (!Number.isInteger(index)) {
-    return c.text(`error parsing index: ${rawIndex}`, 400)
-  }
-
-  if (index < 0 || index >= tabText.length) {
-    return c.text(`invalid index: ${rawIndex}`, 400)
-  }
-
+  const index = Number(c.req.param("index"))
+  if (tabText[index] === undefined) return c.notFound()
   return reply.patch(<LazyTabs active={index} />)
 })

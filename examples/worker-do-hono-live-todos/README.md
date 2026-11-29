@@ -7,35 +7,34 @@ A Cloudflare Workers + Hono todo app using Datastar Kit for server-rendered UI a
 Use this mental model for Cloudflare apps that keep a small collaborative dataset inside one Durable Object:
 
 - **The Worker** owns HTTP routes, validation, and rendering Datastar patches.
-- **A named Durable Object** owns the SQLite table, mutation methods, active SSE subscribers, and fan-out.
-- **Datastar** applies the immediate action patch and live stream patches in the browser.
+- **A named Durable Object** owns the SQLite table and mutation methods, and each mutation tells open live streams that the todos changed.
+- **Datastar** applies the live stream's patches in the browser.
 
-The Worker does not talk to SQLite directly. It receives HTTP requests, gets the named Durable Object stub, calls RPC methods like `getTodos()` and `createTodo()`, renders the returned todos, and sends the HTTP response back to the browser.
+The Worker does not talk to SQLite directly. It receives HTTP requests, gets the named Durable Object stub, calls RPC methods like `getTodos()` and `createTodo()`, and renders the todos for the page and its live stream.
 
 ## Why this works
 
-A Durable Object is unique per ID. When the Worker calls `idFromName("todos")`, Cloudflare routes every request for that name to the same `TodoRoom` instance. That gives this example a single coordination point for the `todos` room:
+A Durable Object is unique per ID. When the Worker calls `getByName("todos")`, Cloudflare routes every request for that name to the same `TodoRoom` instance. That gives this example a single coordination point for the `todos` room:
 
 - SQLite rows live in `this.ctx.storage.sql`, so todos persist after the object goes idle.
-- Active live subscribers live in memory, so fan-out is fast while the object is awake.
+- Open live streams are held in memory, so change notices are fast while the object is awake.
 - RPC methods run inside the Durable Object, so mutations and reads share one serialized owner.
 
 Regular Worker instances stay stateless and can run anywhere. The named Durable Object is the tiny stateful server for this todo room.
 
 ## Room naming
 
-Use one Durable Object class for many named todo rooms. The name is the persistence and realtime boundary: everyone connected to the same name sees the same SQLite rows and the same rendered patches.
+Use one Durable Object class for many named todo rooms. The name is the persistence and realtime boundary: everyone connected to the same name sees the same SQLite rows.
 
 ```ts
-const id = env.TODO_ROOMS.idFromName(`workspace:${workspaceId}:todos`)
-const room = env.TODO_ROOMS.get(id)
+const room = env.TODO_ROOMS.getByName(`workspace:${workspaceId}:todos`)
 ```
 
 This example has one shared room:
 
 ```ts
-const TODOS_ROOM = "todos"
-const room = env.TODO_ROOMS.get(env.TODO_ROOMS.idFromName(TODOS_ROOM))
+const TODO_ROOM = "todos"
+const todoRoom = (env: CloudflareBindings) => env.TODO_ROOMS.getByName(TODO_ROOM)
 ```
 
 Choose room names by data and security boundaries. Everyone who can call or subscribe to a room can receive that room's rendered todo list.
@@ -43,9 +42,9 @@ Choose room names by data and security boundaries. Everyone who can call or subs
 For a real app, use names that match your ownership model:
 
 ```ts
-env.TODO_ROOMS.get(env.TODO_ROOMS.idFromName(`workspace:${workspaceId}:todos`))
-env.TODO_ROOMS.get(env.TODO_ROOMS.idFromName(`project:${projectId}:todos`))
-env.TODO_ROOMS.get(env.TODO_ROOMS.idFromName(`user:${userId}:inbox`))
+env.TODO_ROOMS.getByName(`workspace:${workspaceId}:todos`)
+env.TODO_ROOMS.getByName(`project:${projectId}:todos`)
+env.TODO_ROOMS.getByName(`user:${userId}:inbox`)
 ```
 
 ## Request flow
@@ -54,16 +53,17 @@ On page load:
 
 1. `GET /` calls `room.getTodos()` and returns the HTML page.
 2. `data-init={get("/live")}` opens a Datastar SSE stream.
-3. `GET /live` calls `room.getTodos()` for the initial patch, then subscribes the tab to the same Durable Object.
+3. `GET /live` is a `reply.live(...)` stream. It listens to the room with `room.changes()`, and renders the list from `room.getTodos()` now and after each change. It listens before its first render, so a write made while the tab connects still shows.
 
 On mutation:
 
 1. The Worker validates Datastar signals.
 2. The Worker calls a Durable Object RPC method such as `room.createTodo(title)`.
-3. The Durable Object writes SQLite through `this.ctx.storage.sql` and returns the latest todo snapshot.
-4. The Worker renders a Datastar patch and returns it immediately to the tab that made the request.
-5. The Worker also queues `room.publish(patch)` with `ctx.waitUntil(...)`.
-6. The Durable Object fans out the same rendered patch to every connected tab.
+3. The Durable Object writes SQLite through `this.ctx.storage.sql` and tells every open `/live` stream that the todos changed.
+4. The Worker replies with no list: only `newTodo.reset()` to clear the form, or `204` for a toggle or delete.
+5. Each `/live` stream, including the one in the tab that made the change, renders the latest list for its tab.
+
+The live stream is the only thing that redraws the list after the first render, so every tab shows the same result of the same code. Because the room both writes and notifies, a mutation cannot forget to tell the open tabs.
 
 ## SQLite in the Durable Object
 

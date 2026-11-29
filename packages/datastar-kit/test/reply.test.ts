@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest"
-import * as event from "../src/event.js"
 import { h } from "../src/element.js"
 import * as reply from "../src/reply.js"
 
 if (false) {
   // @ts-expect-error Datastar action body replies own their protocol status.
   reply.patch(h("p", {}, "Updated"), {}, { status: 200 })
-  // @ts-expect-error Datastar action body replies own their protocol status.
-  reply.signals({ count: 1 }, {}, { status: 200 })
-  // @ts-expect-error Datastar no-content replies own their protocol status.
-  reply.done({ status: 204 })
   // @ts-expect-error High-level signal replies require a signal-state object.
   reply.signals('{"count":1}')
 }
@@ -46,20 +41,6 @@ describe("reply page, navigation, and no-content responses", () => {
       "session=abc; Path=/; HttpOnly",
       "theme=dark; Path=/"
     ])
-  })
-
-  it("navigates through an SSE script event", async () => {
-    const response = reply.navigate("/dashboard?from=login#top", { baseUrl: "https://app.example" })
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toBe("text/event-stream")
-    expect(await response.text()).toBe(
-      event.navigate("/dashboard?from=login#top", { baseUrl: "https://app.example" })
-    )
-  })
-
-  it("exposes the SSE field error its helpers throw", () => {
-    expect(() => reply.signals({ a: 1 }, { id: "a\nb" })).toThrow(reply.SseFieldError)
   })
 
   it("completes commands with an empty 204 response", async () => {

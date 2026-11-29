@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, js, signal } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const orderInfo = signal<string>("orderInfo")
+const order = state("_order", { info: "Initial order" })
 
 export const example = new Hono()
 
@@ -17,18 +17,20 @@ example.get("/", () =>
       <div class="stack">
         <output
           class="event-output"
-          data-signals={{ [orderInfo.name]: "Initial order" }}
-          data-text={orderInfo}
+          data-signals={order}
+          data-text={order.refs.info}
         ></output>
-        <div
+        <sortable-list
           id="sortContainer"
           class="sortable-list"
-          data-on:reordered={js`${orderInfo} = evt.detail.orderInfo`}
+          data-on:reordered={client([order], ({ $, evt }) => {
+            $._order.info = evt.detail.orderInfo
+          })}
         >
           {Array.from({ length: 5 }, (_, index) => (
             <button type="button">Item {index + 1}</button>
           ))}
-        </div>
+        </sortable-list>
       </div>
     </ExampleLayout>,
     {
@@ -36,7 +38,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/sortable.js"
+          src="/public/build/sortable-list.js"
         />
       )
     }

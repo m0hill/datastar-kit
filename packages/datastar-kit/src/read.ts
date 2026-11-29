@@ -1,3 +1,4 @@
+import type { AnyState, SentKey } from "./ds/state.js"
 import type { StandardSchemaV1 } from "./standard-schema.js"
 import type { SignalState } from "./types.js"
 
@@ -73,8 +74,27 @@ export function parseSignals(source: SignalSource): SignalState {
   return input
 }
 
+// A body can be read once, so each request's body is kept here for the next reader. Every call
+// still parses its own copy, so one reader cannot change what another sees.
+const bodies = new WeakMap<Request, Promise<string>>()
+
+const bodyOf = (request: Request): Promise<string> => {
+  const known = bodies.get(request)
+  if (known !== undefined) return known
+  const body = request.text()
+  bodies.set(request, body)
+  return body
+}
+
 /**
- * Parses Datastar signals from a request.
+ * Parses every Datastar signal a request sent.
+ *
+ * To read the signals of one `state(...)`, use {@link validate}. Both can be called any number of
+ * times on one request, for example to read two states.
+ *
+ * Unless the method is `GET` or `DELETE`, this reads the request's body, which a `Request` gives
+ * out once: afterwards `request.text()`, `request.json()` and `request.clone()` fail. To use the
+ * body yourself as well, read it first and pass the text to {@link parseSignals}.
  *
  * @param request Native request received by a Datastar action handler.
  * @returns Parsed Datastar signal state.
@@ -82,24 +102,64 @@ export function parseSignals(source: SignalSource): SignalState {
  * @throws {@link SignalShapeError} When the parsed payload is not a JSON object signal tree.
  */
 export async function signals(request: Request): Promise<SignalState> {
-  const body = sendsSignalsInQuery(request.method) ? "" : await request.text()
+  const body = sendsSignalsInQuery(request.method) ? "" : await bodyOf(request)
   return parseSignals({ method: request.method, url: request.url, body })
 }
 
+/** What a reader's `schema` parameter shows when the schema reads fields the browser never sends. */
+export interface SchemaFieldsNotSent<Fields> {
+  readonly fieldsNotSent: Fields
+}
+
 /**
- * Decodes Datastar signals from a request and validates them with any Standard Schema validator.
+ * Accepts a schema only when every top-level field it reads is one the browser sends: a field of
+ * the state whose name does not start with `_`. A misspelled or local top-level key is a type
+ * error instead of a validation that can never pass.
+ */
+export type SchemaFieldCheck<T extends SignalState, Input> = [
+  Exclude<keyof Input, SentKey<T>>
+] extends [never]
+  ? unknown
+  : SchemaFieldsNotSent<Exclude<keyof Input, SentKey<T>>>
+
+/**
+ * Accepts a state only when the browser sends it: a state whose name starts with `_` stays in the
+ * browser, so reading it is a type error whose message names the rule, instead of a validation
+ * that can never pass.
+ */
+export type StateNameCheck<Name extends string> = Name extends `_${string}`
+  ? {
+      readonly [Message in `The state ${Name} starts with an underscore, so the browser never sends it. Rename it without the underscore to read it on the server.`]: never
+    }
+  : unknown
+
+/**
+ * Decodes the signals of one `state(...)` from a request and validates them with any Standard
+ * Schema validator. The schema describes the state's own fields, and issue paths are relative to
+ * the state, so they line up with its keys. When the request sent none of the state's signals,
+ * the schema receives `undefined` and reports that as an issue. The browser never sends a name
+ * starting with `_`, so the state's name must not start with one, and every top-level field the
+ * schema reads must be a field of the state that does not start with one either. Like
+ * {@link signals}, it reads the request's body, so nothing else can read the body afterwards.
  *
  * @param request Native request received by a Datastar action handler.
+ * @param state State whose signals to validate.
  * @param schema Any Standard Schema validator, such as a Zod, Valibot, or ArkType schema.
  * @returns The schema's result: the typed output as `value`, or its `issues`.
  * @throws {@link SignalParseError} When the Datastar signal payload is not valid JSON.
  * @throws {@link SignalShapeError} When the parsed payload is not a JSON object signal tree.
  */
-export async function validate<Schema extends StandardSchemaV1>(
+export async function validate<
+  T extends SignalState,
+  const Name extends string,
+  Schema extends StandardSchemaV1
+>(
   request: Request,
-  schema: Schema
+  state: AnyState<T> & { readonly name: Name } & StateNameCheck<Name>,
+  schema: Schema & SchemaFieldCheck<T, StandardSchemaV1.InferInput<Schema>>
 ): Promise<StandardSchemaV1.Result<StandardSchemaV1.InferOutput<Schema>>> {
-  return schema["~standard"].validate(await signals(request))
+  const all = await signals(request)
+  return schema["~standard"].validate(all[state.name])
 }
 
 /** Validation messages grouped by path, as returned by `flattenIssues()`. */

@@ -1,22 +1,29 @@
-import { h } from "../../src/element.js"
-import { renderToString, type HtmlChild } from "../../src/html.js"
-import { getPath } from "datastar-runtime"
+import {
+  h,
+  renderToString,
+  unsafeExpression,
+  type HtmlChild,
+  type SignalState
+} from "../../src/index.js"
+import { getPath, mergePatch } from "datastar-runtime"
 
 /** Reads a signal from the running Datastar instance. */
 export const signalValue = (path: string): unknown => getPath(path)
 
 /**
- * Renders `node` into the page and waits until Datastar has processed it.
+ * Sets `signals` in Datastar's store, then renders `node` into the page and waits until Datastar
+ * has processed it. Plain signals belong to tests of Datastar itself; apps place states.
  *
  * Datastar applies new elements from a MutationObserver callback, which runs before the awaited
  * microtask resumes. It applies attributes in document order, so a `data-init` sentinel rendered
  * after the node proves every attribute before it was applied. Not using timers keeps this safe
  * under fake timers.
  */
-export const mount = async (node: HtmlChild): Promise<void> => {
+export const mount = async (node: HtmlChild, signals: SignalState = {}): Promise<void> => {
+  mergePatch(signals)
   document.body.innerHTML = renderToString([
     node,
-    h("span", { id: "mounted", "data-init": "el.dataset.ready = 'true'" })
+    h("span", { id: "mounted", "data-init": unsafeExpression<void>("el.dataset.ready = 'true'") })
   ])
   await new Promise<void>((resolve) => queueMicrotask(resolve))
   if (query("#mounted").dataset.ready !== "true") {

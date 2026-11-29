@@ -71,13 +71,13 @@ See `examples/hono-todos` for a complete app with tests that cover the initial H
 
 ## What to test
 
-| Layer                     | Good coverage                                                               |
-| ------------------------- | --------------------------------------------------------------------------- |
-| Pure helpers              | Datastar attributes, expression rendering, HTML escaping, prop merging.     |
-| Request/response handlers | `read.signals`, auth and validation behavior, `reply.*` status and headers. |
-| Protocol helpers          | SSE encoding, patch options, signal patch options, stream chunks.           |
-| Examples                  | Runtime wiring and copyable application patterns.                           |
-| Browser behavior          | Assumptions that require the real Datastar browser runtime.                 |
+| Layer                     | Good coverage                                                                |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| Pure helpers              | Datastar attributes, expression rendering, HTML escaping, prop merging.      |
+| Request/response handlers | `read.validate`, auth and validation behavior, `reply.*` status and headers. |
+| Protocol helpers          | SSE encoding, patch options, signal patch options, stream chunks.            |
+| Examples                  | Runtime wiring and copyable application patterns.                            |
+| Browser behavior          | Assumptions that require the real Datastar browser runtime.                  |
 
 Use browser/runtime tests for behavior that unit tests cannot prove, such as how Datastar applies a patch in the DOM.
 

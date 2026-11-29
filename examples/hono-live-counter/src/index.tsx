@@ -49,14 +49,9 @@ app.get("/", () =>
 )
 
 app.get("/live", () =>
-  reply.stream(
-    async function* (signal) {
-      yield event.patch(<Count />)
-
-      for await (const _ of invalidations.subscribe(signal)) {
-        yield event.patch(<Count />)
-      }
-    },
+  reply.live(
+    (signal) => invalidations.subscribe(signal),
+    () => [event.patch(<Count />)],
     { heartbeat: { intervalMs: 15_000, comment: "live-counter" } }
   )
 )
@@ -64,7 +59,8 @@ app.get("/live", () =>
 app.post("/increment", () => {
   count += 1
   invalidations.publish()
-  return reply.patch(<Count />)
+  // The live stream renders the new count in every open tab, this one included.
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

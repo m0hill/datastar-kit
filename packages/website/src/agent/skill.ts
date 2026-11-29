@@ -35,10 +35,29 @@ For TSX, set the JSX runtime in \`tsconfig.json\`:
 }
 \`\`\`
 
+Add the lint plugin. It reports code that compiles and renders but fails in the
+browser: a server variable inside \`client(...)\`, JSX nesting the HTML parser
+rewrites, and a misspelled Datastar or ARIA attribute.
+
+\`\`\`sh
+npm i -D @datastar-kit/oxlint-plugin
+\`\`\`
+
+\`\`\`json
+{
+  "jsPlugins": [{ "name": "datastar-kit", "specifier": "@datastar-kit/oxlint-plugin" }],
+  "rules": {
+    "datastar-kit/no-server-capture": "error",
+    "datastar-kit/html-nesting": "error",
+    "datastar-kit/attribute-names": "error"
+  }
+}
+\`\`\`
+
 Most code imports from the root package:
 
 \`\`\`tsx
-import { get, js, mod, post, read, reply, state } from "datastar-kit"
+import { client, get, mod, post, read, ref, reply, state } from "datastar-kit"
 \`\`\`
 
 ## Mental model
@@ -50,43 +69,174 @@ page by returning HTML or signals as native \`Response\` objects (over SSE).
 
 ## Authoring attributes (server-rendered TSX)
 
-Write native Datastar attributes directly as TSX props. Build action expressions
-with \`get\`/\`post\`/\`put\`/\`patch\`/\`del\`, and typed signal refs with \`state\`.
+Write native Datastar attributes directly as TSX props. Attribute values are typed
+values, never strings. Build fetch actions with
+\`get\`/\`post\`/\`put\`/\`patch\`/\`del\`/\`query\`.
+
+- Every request sends every signal on the page except those whose name starts
+  with \`_\`. Do not list signals per request; the server reads the state it needs.
+- Wrap a value with \`mod(value, modifiers)\` when an attribute needs modifiers,
+  e.g. \`data-on:input={mod(get("/search"), { debounce: "200ms" })}\`. Never write
+  \`__modifier\` suffixes in the name.
+- For valueless presence modifiers use the one-argument form:
+  \`data-ignore={mod({ self: true })}\`.
+- \`unsafeExpression("...")\` passes raw Datastar source. Use it only for what a
+  typed value or \`client(...)\` cannot express.
+
+## Browser code: \`client(states?, fn, args?)\`
+
+When an attribute needs logic, write it as a TypeScript function. It runs in the
+browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
+\`KeyboardEvent\`, \`el\` is the element, and \`data-show\` checks the return type.
 
 \`\`\`tsx
-const form = state({ email: "", errors: { email: "" } })
+<input
+  data-bind={search.refs.q}
+  data-on:input={client([search], ({ $, get }, { min }) => {
+    if ($.search.q.length >= min) void get("/todos/search")
+  }, { min: 2 })}
+/>
+\`\`\`
+
+Pick the smallest tool that does the job:
+
+- One assignment: no function. \`menu.refs.open.toggle()\`,
+  \`form.refs.title.set("")\`.
+- A request: no function. \`post("/todos")\`, with \`mod(...)\` for debounce or
+  \`prevent\`.
+- A few lines of glue: \`client(...)\`. A condition before a request, a key
+  check, focus, a derived value for \`data-show\` or \`data-text\`.
+- Anything longer than about ten lines, anything with its own setup and
+  cleanup, and anything that uses a library: a custom element, described below.
+  A \`client\` function's source is sent inside every attribute that uses it, so
+  a long one on each row of a list is sent once per row, and its mistakes show
+  only in the browser.
+- If the server can decide it, let the server decide: send a request and patch
+  the result, and write no browser logic.
+
+Rules for a \`client\` function:
+
+- \`$\` holds the listed states, writable: \`$.search.q\`. List every state the
+  function reads or writes, and leave the list out when it uses none:
+  \`client(({ el }) => el.focus())\`.
+- The function cannot use server variables: the browser does not have them. Pass
+  server values in \`args\`, which travel as JSON. The lint rule
+  \`no-server-capture\` reports a captured variable. Without it, the mistake
+  shows only in the browser console, when the function runs.
+- It receives the fetch actions \`get\`, \`post\`, \`put\`, \`patch\`, \`del\` and
+  \`query\`, with the same options as the top-level ones.
+- A page that uses \`client(...)\` needs \`'unsafe-eval'\` in its
+  Content-Security-Policy \`script-src\`.
+- \`ref(name, tag)\` names an element: \`const box = ref("searchBox", "input")\`,
+  \`<input data-ref={box} />\`, then list \`box\` in \`client([box], ({ $ }) =>
+  $.searchBox.focus())\`.
+- A function cannot import modules. To use a browser library, such as a chart,
+  wrap it in a custom element in a browser module: set it up in
+  \`connectedCallback\`, clean up in \`disconnectedCallback\`, and dispatch DOM
+  events that \`data-on:<event>\` handles. Type it with \`CustomJsxElements\` and
+  \`CustomJsxEvents\`.
+
+## State: one named \`state(...)\` per piece of UI
+
+Every form, dialog, or widget gets its own \`state(name, fields)\`. All of its
+signals live under that name (\`$signup.email\`), so resetting or patching one
+piece of UI cannot touch another.
+
+\`\`\`tsx
+const signup = state("signup", { email: "" })
 
 const Signup = () => (
   <form
-    data-signals={mod(form.defaults, { ifMissing: true })}
+    data-signals={signup}
     data-on:submit={mod(post("/signup"), { prevent: true })}
   >
-    <input data-bind={form.refs.email} />
+    <input data-bind={signup.refs.email} />
     <small
-      data-show={form.refs.errors.email}
-      data-text={form.refs.errors.email}
+      data-show={signup.errors.email}
+      data-text={signup.errors.email}
     />
+    <small data-text={signup.errors._form} />
   </form>
 )
 \`\`\`
 
-- Wrap a value with \`mod(value, modifiers)\` when an attribute needs \`__modifier\`
-  suffixes, e.g. \`data-on:input={mod(get("/search"), { debounce: "200ms" })}\`.
-- For valueless presence modifiers use the one-argument form:
-  \`data-ignore={mod({ self: true })}\`.
-- Use the \`js\` tagged template for inline Datastar expressions; it safely
-  serializes signal refs and literals.
+- \`data-signals={signup}\` puts the state on the page. It sets initial values only
+  where the browser has none, so a re-rendered element never wipes user input.
+- When the first render needs backend values, such as a prefilled edit form, use
+  \`data-signals={profile.from({ name: user.name })}\`. It sets starting values only, so it
+  cannot change a value the browser already has; send \`reply.signals(profile.patch({...}))\`
+  for that.
+- \`signup.patch({...})\` and \`signup.reset({...})\` are complete signal payloads,
+  already under the state's name. Pass them straight to \`reply.signals(...)\` or
+  \`event.signals(...)\`.
+- You pass \`patch\` and \`reset\` the state's own fields, without the name:
+  \`signup.patch({ email: "" })\`.
+- \`signup.refs.email\` is the typed ref for attributes.
+- Names starting with \`_\` stay in the browser: the server can send them but never
+  receives them. Use that for UI state the server does not need, one field
+  (\`state("search", { q: "", _open: false })\`) or a whole state
+  (\`state("_menu", { open: false })\`). \`read.validate\` on a \`_\` state or
+  field is a type error.
+- Every state already holds one validation message per field the browser sends,
+  plus \`_form\` for messages about the whole state: \`signup.errors.email\`,
+  \`signup.errors._form\`. Never declare your own errors field; \`_errors\` throws.
+  A browser-only state (name starting with \`_\`) has no messages.
+- Never write a state's signal names by hand (\`event.signals({ email: "" })\`,
+  \`"$email"\`, a filter regex). A hand-written name silently misses the state.
+- Signal filters take refs and states:
+  \`filterSignals: { include: [signup.refs.email] }\`, \`{ include: signup }\`.
+  Each selects its own path and everything below it. Use a regex only for a
+  pattern no list of refs can express, such as every underscore signal.
+- The schema you pass to \`read.validate\` may only read fields the browser sends:
+  the state's fields, minus the ones starting with \`_\`. A misspelled or local
+  top-level schema key is a type error. Nested keys are not checked.
+- Field types come from the defaults. When a default cannot show the type, such as
+  an empty array, pass the fields and the name as type arguments:
+  \`state<{ tags: string[] }, "filters">("filters", { tags: [] })\`.
+- A page with several pieces of UI lists their states: \`data-signals={[a, b]}\`.
+  Two states on one page need different names; the same name twice throws at
+  render. For UI repeated per row, put the row in the name:
+  \`\`state(\`row\${id}\`, {...})\`\`.
+- \`reply.page(...)\` throws \`UnplacedSignalError\` when the page reads a state it
+  never puts on itself, or a \`ref(...)\` no element sets with \`data-ref\`. Fix it
+  by adding the state to a \`data-signals\` on the page, not by removing the reader.
+  It also throws when a state or ref is put on the page twice. Fragments sent
+  with \`reply.patch(...)\` are not checked: a state a fragment reads must
+  already be on the page.
 
 ## Reading signals at the request boundary
 
+Read one state at a time, with the schema for that state's own fields:
+
 \`\`\`ts
-const signals = await read.signals(c.req.raw)
+const Signup = z.object({ email: z.email("Enter a valid email") })
+
+const result = await read.validate(c.req.raw, signup, Signup)
+if (result.issues) return reply.signals(signup.invalid(result.issues))
+result.value.email
 \`\`\`
 
-\`read.signals(request)\` decodes Datastar's signal payload from a native
-\`Request\` (the \`datastar\` query param for GET/DELETE, the JSON body otherwise).
-Validate the result with your own layer (e.g. Zod). It throws
-\`read.SignalParseError\` / \`read.SignalShapeError\` on malformed input.
+- \`read.validate(request, state, schema)\` takes any Standard Schema (Zod,
+  Valibot, ArkType). Issue paths are relative to the state, so an issue at
+  \`email\` shows in \`signup.errors.email\`.
+- \`signup.invalid(issues)\` sets each field's first message, sends issues with
+  no path to \`_form\`, and clears every other message, so stale messages cannot
+  linger. \`signup.invalid([])\` clears them all; \`signup.reset()\` does too.
+- Render \`signup.errors._form\` in every form that shows field messages
+  (\`<small data-text={signup.errors._form} />\`): a message with no field, such
+  as one from a schema's \`.refine()\`, goes there and shows nowhere else.
+  \`reply.page\` throws when a page shows a field message without it.
+- For a server-side failure no schema reports, pass your own issue:
+  \`signup.invalid([{ message: "Taken", path: ["email"] }])\`, or omit \`path\`
+  for a whole-form message.
+- Use \`read.flattenIssues(issues)\` only when you need every message or full
+  nested paths, such as messages for each item of an array.
+- This is the only way to read a state. \`read.signals(request)\` returns every
+  signal the request sent, for signals that belong to no state.
+- Signals come from the \`datastar\` query param for GET/DELETE and the JSON body
+  otherwise. Malformed input throws \`read.SignalParseError\` /
+  \`read.SignalShapeError\`.
+- Every reply that finishes a flow resets its state: \`signup.reset()\`.
 
 ## Replying with native Responses
 
@@ -98,7 +248,8 @@ Validate the result with your own layer (e.g. Zod). It throws
 | \`reply.patch(elements, options?)\` | 200            | One SSE element patch.                           |
 | \`reply.signals(value, options?)\`  | 200            | One SSE signal patch.                            |
 | \`reply.stream(events, options?)\`  | 200            | SSE stream from (async) iterables of chunks. |
-| \`reply.done(init?)\`               | 204            | Complete a command with no body.                 |
+| \`reply.live(changes, render)\`     | 200            | A page's long-lived stream: render now and after each change. |
+| \`reply.done(init?)\`               | 204            | Finish an action with no body.                   |
 | \`reply.navigate(url, options?)\`   | 200            | Safe client navigation.                          |
 
 Action response helpers own their protocol status, so their \`init\` does not
@@ -108,22 +259,26 @@ ordinary HTTP status semantics.
 ## Minimal example (Hono)
 
 \`\`\`tsx
-import { reply } from "datastar-kit"
+import { post, reply } from "datastar-kit"
 import { Hono } from "hono"
 
-const Count = ({ n }: { n: number }) => <span id="count">{n}</span>
+let count = 0
+const Count = () => <span id="count">{count}</span>
 
 const app = new Hono()
 
 app.get("/", () =>
   reply.page(
     <button data-on:click={post("/inc")}>
-      Count: <Count n={0} />
+      Count: <Count />
     </button>
   )
 )
 
-app.post("/inc", (c) => reply.patch(<Count n={Number(c.req.query("n")) + 1} />))
+app.post("/inc", () => {
+  count += 1
+  return reply.patch(<Count />)
+})
 
 export default app
 \`\`\`
@@ -133,8 +288,10 @@ export default app
 - Datastar attributes are real \`data-*\` props; do not invent camelCase variants.
 - Element patches target by element \`id\` (or a \`selector\` option) — give patched
   elements stable ids.
-- Keep handlers stateless: read signals from the request, never from module
-  globals, so the same code works on edge runtimes.
+- Keep request state out of module globals: read signals from the request. The
+  example's \`count\` stands in for a database.
+- Patching an element that carries \`data-signals={state.from(...)}\` does not
+  change signals the browser already has. Send \`reply.signals(state.patch(...))\`.
 
 ## Reference
 

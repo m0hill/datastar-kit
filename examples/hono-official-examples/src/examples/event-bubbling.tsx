@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, mod } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const keyState = state({ key: "" })
+const keypad = state("_keypad", { pressed: "" })
 
 const keys = [
   "KEY ELSE",
@@ -31,15 +31,19 @@ example.get("/", () =>
     >
       <div
         id="demo"
-        data-signals={mod(keyState.defaults, { ifMissing: true })}
+        data-signals={keypad}
       >
         <p>
-          Key pressed: <span data-text={keyState.refs.key}></span>
+          Key pressed: <span data-text={keypad.refs.pressed}></span>
         </p>
         <div
           id="event-bubbling-container"
           class="keypad"
-          data-on:click={js`${keyState.refs.key} = evt.target.closest(${"button[data-id]"})?.dataset.id ?? ${keyState.refs.key}`}
+          data-on:click={client([keypad], ({ $, evt }) => {
+            if (!(evt.target instanceof Element)) return
+            const id = evt.target.closest<HTMLElement>("button[data-id]")?.dataset.id
+            if (id) $._keypad.pressed = id
+          })}
         >
           {keys.map((key) => (
             <button

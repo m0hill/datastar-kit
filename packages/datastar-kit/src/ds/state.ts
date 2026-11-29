@@ -1,5 +1,7 @@
+import type { StandardSchemaV1 } from "../standard-schema.js"
 import type { SignalState, SignalValue } from "../types.js"
-import { assertSignalName, Signal, SignalNameError } from "./signals.js"
+import { assertTopLevelSignalName, Signal } from "./signals.js"
+import { isObject, isText } from "../values.js"
 
 type IsUnion<T, Candidate = T> = [T] extends [never]
   ? false
@@ -43,11 +45,13 @@ type SignalRefFor<Value extends SignalValue, Name extends string> = [Value] exte
     ? StateSignalRefs<Value, Name>
     : Signal<Value, Name>
 
+// A patch holds a field's own type: `null` only where the field declares it. Datastar removes a
+// signal patched to `null`, and a removed field would no longer hold what its ref is typed as.
 type StatePatchValue<Value extends SignalValue> = [Value] extends [readonly SignalValue[]]
-  ? Value | null
+  ? Value
   : [Value] extends [SignalState]
-    ? StatePatch<Value> | null
-    : Value | null
+    ? StatePatch<Value>
+    : Value
 
 /** Nested typed Datastar signal references for a `state(...)` object. */
 export type StateSignalRefs<T extends SignalState, Prefix extends string = ""> = {
@@ -62,42 +66,148 @@ export type StatePatch<T extends SignalState> = {
   readonly [Key in keyof T & string]?: StatePatchValue<T[Key]>
 }
 
-/** A typed signal-state helper created by `state(...)`. */
-export interface State<T extends SignalState> {
-  /** Initial signal values supplied to `state(...)`. */
-  readonly defaults: T
-  /** Nested typed leaf signal refs. */
-  readonly refs: StateSignalRefs<T>
-  /** Returns a type-checked signal patch object for `event.signals(...)` or `reply.signals(...)`. */
+const stateDefaults: unique symbol = Symbol("datastar-kit.state-defaults")
+
+// Datastar leaves signals whose name starts with "_" out of requests: they stay in the browser.
+type BrowserOnly = `_${string}`
+const isBrowserOnly = (name: string): boolean => name.startsWith("_")
+
+// Browser-only, so the messages are never sent back.
+export const errorsKey = "_errors"
+/** The key a state's validation messages live under, beside its fields. */
+export type ErrorsKey = typeof errorsKey
+export const formErrorKey = "_form"
+
+/** Fields of a state that the browser sends, and so the fields a validator reports on. */
+export type SentKey<T extends SignalState> = Exclude<keyof T & string, BrowserOnly>
+
+/**
+ * Refs to a state's validation messages: one per field the browser sends, plus `_form` for
+ * messages about the whole state. Each holds `""` when there is no message.
+ */
+export type StateErrorRefs<T extends SignalState, Name extends string = string> = {
+  readonly [Key in SentKey<T> | typeof formErrorKey]: Signal<
+    string,
+    `${Name}.${typeof errorsKey}.${Key}`
+  >
+}
+
+/** Whether a state's name keeps the whole state in the browser. */
+export type IsBrowserOnly<Name extends string> = Name extends BrowserOnly ? true : false
+
+// What `errors` and `invalid` show on a browser-only state, so the type error says why.
+type NoMessages<Name extends string> =
+  `The state ${Name} starts with an underscore, so the server never reads it and it has no validation messages.`
+
+/** A named, typed signal-state helper created by `state(...)`. */
+export interface State<T extends SignalState, Name extends string = string> {
+  /** Top-level signal that holds this state. */
+  readonly name: Name
+  /** @internal Initial signal values, which `data-signals={state}` renders. */
+  readonly [stateDefaults]: T
+  /** Nested typed leaf signal refs, such as `$name.field`. */
+  readonly refs: StateSignalRefs<T, Name>
+  /**
+   * Returns a type-checked signal patch, under the state's name, for `event.signals(...)` or
+   * `reply.signals(...)`.
+   */
   patch(values: StatePatch<T>): SignalState
-  /** Returns the default state, optionally deep-merged with overrides. */
+  /**
+   * Returns the state's starting values, under the state's name, optionally deep-merged with
+   * overrides. It also clears validation messages. A state made with `from(values)` starts from
+   * those values, so it resets to them.
+   */
   reset(overrides?: StatePatch<T>): SignalState
+  /**
+   * Returns this state with other starting values, for `data-signals` on a page whose first
+   * render depends on backend data: `data-signals={profile.from({ name: user.name })}`. Like any
+   * starting value, they apply only where the browser has none, so they cannot change a value the
+   * page already holds; send `reply.signals(profile.patch(values))` for that.
+   */
+  from(values: StatePatch<T>): State<T, Name>
+  /**
+   * Validation message refs, filled by {@link State.invalid}:
+   * `<small data-text={signup.errors.email} />`.
+   */
+  readonly errors: IsBrowserOnly<Name> extends true
+    ? { readonly [Message in NoMessages<Name>]: never }
+    : StateErrorRefs<T, Name>
+  /**
+   * Returns a signal patch that shows these issues in {@link State.errors} and clears every other
+   * message. Pass the `issues` of a failed `read.validate`; pass `[]` to clear all messages.
+   *
+   * Each field shows its first message. An issue about a nested field, such as `address.city`,
+   * shows on its top-level field, `errors.address`. An issue about no field shows on `_form`.
+   *
+   * @example
+   * ```ts
+   * const result = await read.validate(request, signup, schema)
+   * if (result.issues) return reply.signals(signup.invalid(result.issues))
+   * ```
+   */
+  invalid(
+    issues: IsBrowserOnly<Name> extends true ? NoMessages<Name> : readonly StandardSchemaV1.Issue[]
+  ): SignalState
 }
 
-// Walking a JSON tree requires telling objects apart from primitives and arrays.
+/** Any `state(...)` helper, whatever its fields. `data-signals` and the request readers take it. */
+export type AnyState<T extends SignalState = SignalState> = Pick<
+  State<T>,
+  "name" | typeof stateDefaults
+>
+
+export const isState = (value: unknown): value is AnyState =>
+  isObject(value) && stateDefaults in value
+
+/**
+ * Returns the initial signals of a state, or of a list of states, each under its own name.
+ * Returns `undefined` for any other value.
+ *
+ * @throws {TypeError} When two states in the list share a name, since they would share signals.
+ */
+export const initialSignals = (value: unknown): SignalState | undefined => {
+  const states = isState(value) ? [value] : value
+  if (!Array.isArray(states) || !states.every(isState)) return undefined
+
+  const initial: Record<string, SignalValue> = {}
+  for (const item of states) {
+    if (Object.hasOwn(initial, item.name)) {
+      throw new TypeError(
+        `data-signals received two states named ${JSON.stringify(item.name)}. States on one page need different names, or they share signals.`
+      )
+    }
+    initial[item.name] = item[stateDefaults]
+  }
+  return initial
+}
+
+const errorKeys = (defaults: SignalState): readonly string[] => [
+  ...Object.keys(defaults).filter((key) => !isBrowserOnly(key)),
+  formErrorKey
+]
+
+const noErrors = (defaults: SignalState): SignalState =>
+  Object.fromEntries(errorKeys(defaults).map((key) => [key, ""]))
+
+const errorMessages = (
+  defaults: SignalState,
+  issues: readonly StandardSchemaV1.Issue[]
+): SignalState => {
+  const messages = new Map(Object.entries(noErrors(defaults)))
+  const seen = new Set<string>()
+  for (const issue of issues) {
+    const first = issue.path?.[0]
+    const segment = isObject(first) ? first.key : first
+    const key = isText(segment) && messages.has(segment) ? segment : formErrorKey
+    if (seen.has(key)) continue
+    seen.add(key)
+    messages.set(key, issue.message)
+  }
+  return Object.fromEntries(messages)
+}
+
 const isSignalObject = (value: SignalValue): value is SignalState =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
-const freezeSignalValue = (value: SignalValue): SignalValue => {
-  if (Array.isArray(value)) {
-    for (const item of value) freezeSignalValue(item)
-    return Object.freeze(value)
-  }
-
-  if (isSignalObject(value)) {
-    return freezeSignalState(value)
-  }
-
-  return value
-}
-
-const freezeSignalState = <T extends SignalState>(value: T): T => {
-  for (const item of Object.values(value)) {
-    freezeSignalValue(item)
-  }
-
-  return Object.freeze(value)
-}
+  isObject(value) && !Array.isArray(value)
 
 const mergeSignalValue = (base: SignalValue | undefined, override: SignalValue): SignalValue => {
   if (base !== undefined && isSignalObject(base) && isSignalObject(override)) {
@@ -117,50 +227,116 @@ const mergeSignalState = (base: SignalState, overrides: SignalState): SignalStat
   return merged
 }
 
-const assertStateKey = (key: string): void => {
-  if (key.includes(".")) {
-    throw new SignalNameError(key)
-  }
-
-  assertSignalName(key)
-}
-
 type SignalRefTree = { readonly [key: string]: Signal<SignalValue> | SignalRefTree }
 
 const buildRefs = (value: SignalState, prefix = ""): SignalRefTree =>
   Object.fromEntries(
     Object.entries(value).map(([key, item]) => {
-      assertStateKey(key)
+      assertTopLevelSignalName(key)
       const name = prefix.length === 0 ? key : `${prefix}.${key}`
       return [key, isSignalObject(item) ? buildRefs(item, name) : new Signal<SignalValue>(name)]
     })
   )
 
-/**
- * Creates a small typed helper around Datastar signal defaults.
- *
- * `state(...)` keeps initial values, signal refs, reset payloads, and partial signal patches
- * derived from one object. It does not read requests or perform schema validation.
- */
-export const state = <T extends SignalState>(defaults: T): State<WidenSignalObject<T>> => {
-  // SAFETY: WidenSignalObject<T> only widens literal types, so the cloned defaults still match it.
-  const clonedDefaults = freezeSignalState(structuredClone(defaults)) as WidenSignalObject<T>
+const buildState = <T extends SignalState, Name extends string>(
+  name: Name,
+  initial: T
+): State<T, Name> => {
   // SAFETY: buildRefs mirrors the defaults tree with a Signal per leaf and a subtree per object.
-  const refs = buildRefs(clonedDefaults) as StateSignalRefs<WidenSignalObject<T>>
+  const refs = buildRefs(initial, name) as StateSignalRefs<T, Name>
+  // A browser-only state never reaches the server, so nothing could fill messages for it.
+  const browserOnly = isBrowserOnly(name)
+  const clearedErrors: SignalState = browserOnly ? {} : { [errorsKey]: noErrors(initial) }
+  const initialWith = (values: StatePatch<T> | undefined): SignalState =>
+    values === undefined
+      ? structuredClone(initial)
+      : // SAFETY: every StatePatch value is a SignalValue; TypeScript cannot prove that for a
+        // generic mapped type.
+        mergeSignalState(initial, values as SignalState)
 
   return {
-    defaults: clonedDefaults,
+    name,
+    [stateDefaults]: { ...initial, ...clearedErrors },
     refs,
     patch(values) {
-      // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for a
-      // generic mapped type.
-      return structuredClone(values as SignalState)
+      // SAFETY: as in initialWith(), StatePatch values are always SignalValues.
+      return { [name]: structuredClone(values as SignalState) }
+    },
+    from(values) {
+      // SAFETY: a StatePatch<T> only holds T's keys with T's value types, so merging it keeps T.
+      return buildState(name, initialWith(values) as T)
     },
     reset(overrides) {
-      return overrides === undefined
-        ? structuredClone(clonedDefaults)
-        : // SAFETY: as in patch(), StatePatch values are always SignalValues or null.
-          mergeSignalState(clonedDefaults, overrides as SignalState)
-    }
+      return { [name]: { ...initialWith(overrides), ...clearedErrors } }
+    },
+    // SAFETY: errorKeys lists exactly the sent keys of T plus "_form", each a string leaf. A
+    // browser-only state's type has no message keys, so it gets none.
+    errors: (browserOnly ? {} : buildRefs(noErrors(initial), `${name}.${errorsKey}`)) as State<
+      T,
+      Name
+    >["errors"],
+    // SAFETY: a browser-only state's type takes a message string here, which no caller can
+    // pass without a type error, and this throws before reading it; any other state takes issues.
+    invalid: ((issues: readonly StandardSchemaV1.Issue[]) => {
+      if (browserOnly) {
+        throw new TypeError(
+          `The state ${name} starts with an underscore, so the server never reads it and it has no validation messages.`
+        )
+      }
+      return { [name]: { [errorsKey]: errorMessages(initial, issues) } }
+    }) as State<T, Name>["invalid"]
   }
+}
+
+/**
+ * Creates a typed helper for one named piece of signal state.
+ *
+ * Every signal in the state lives under `name`, so `state("signup", { email: "" })` owns
+ * `$signup.email` and nothing else. Put a state on the page with `data-signals={state}`, which
+ * sets its initial values without overwriting ones the browser already has; when those values
+ * come from backend data, use `data-signals={state.from(values)}`. Read it back from a
+ * request with `read.validate(request, state, schema)`, show what failed with `invalid`, and
+ * change it with `patch` or `reset`. A state holds one validation message per field the browser
+ * sends, under `errors`; do not declare an errors field yourself. A browser-only state, whose name
+ * starts with `_`, has no messages, since the server never reads it.
+ *
+ * Names starting with `_` stay in the browser: the server can send them, but never receives them.
+ * Use that for UI state the server does not need, either for one field, as in
+ * `state("search", { query: "", _open: false })`, or for the whole state, as in
+ * `state("_menu", { open: false })`.
+ *
+ * @example
+ * ```tsx
+ * const signup = state("signup", { email: "" })
+ *
+ * <form data-signals={signup}>
+ *   <input data-bind={signup.refs.email} />
+ *   <small data-text={signup.errors.email} />
+ * </form>
+ *
+ * const result = await read.validate(request, signup, schema)
+ * if (result.issues) return reply.signals(signup.invalid(result.issues))
+ * return reply.signals(signup.reset())
+ * ```
+ *
+ * When you pass the field types explicitly, pass the name as the second type argument:
+ * `state<{ tags: string[] }, "filters">("filters", { tags: [] })`.
+ *
+ * @param name Top-level signal name that holds the state. It cannot contain a dot.
+ * @param defaults Initial signal values.
+ * @throws {@link SignalNameError} When the name or a key in `defaults` is not a valid signal name.
+ * @throws {TypeError} When `defaults` declares `_errors`, which every state already holds.
+ */
+export const state = <T extends SignalState, const Name extends string>(
+  name: Name,
+  defaults: T & { readonly [errorsKey]?: never }
+): State<WidenSignalObject<T>, Name> => {
+  assertTopLevelSignalName(name)
+  if (Object.hasOwn(defaults, errorsKey)) {
+    throw new TypeError(
+      `state(${JSON.stringify(name)}) declares ${errorsKey}. A state already holds its validation messages: read them with ${name}.errors and fill them with ${name}.invalid(issues).`
+    )
+  }
+  // SAFETY: WidenSignalObject<T> only widens literal types, so the cloned defaults still match it.
+  return buildState(name, structuredClone(defaults) as WidenSignalObject<T>)
 }

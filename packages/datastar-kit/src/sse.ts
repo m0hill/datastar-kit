@@ -232,32 +232,32 @@ export const patchElements = (elements: string, options: PatchElementsOptions = 
   return serializeEvent(PATCH_ELEMENTS_EVENT, options, lines)
 }
 
-/** Options for a remove-mode patch-elements event; `removeElements` sets the selector and mode. */
-export type RemoveElementsOptions = Omit<PatchElementsOptions, "selector" | "mode" | "namespace">
+/** Options for a remove-mode patch-elements event; `remove` sets the selector and mode. */
+export type RemoveOptions = Omit<PatchElementsOptions, "selector" | "mode" | "namespace">
 
 /**
  * Encodes a Datastar `datastar-patch-elements` SSE event that removes every element matching
  * `selector`.
  */
-export const removeElements = (selector: string, options: RemoveElementsOptions = {}): string =>
+export const remove = (selector: string, options: RemoveOptions = {}): string =>
   patchElements("", { ...options, selector, mode: "remove" })
 
 /**
  * Encodes a Datastar `datastar-patch-signals` SSE event.
  *
- * @param signals Signal state to patch.
+ * @param state Signal state to patch.
  * @param options Datastar patch-signals event options.
  * @returns A complete SSE event string.
  * @see https://data-star.dev/reference/sse_events#datastar-patch-signals
  */
-export const patchSignals = (signals: SignalState, options: PatchSignalsOptions = {}): string => {
+export const signals = (state: SignalState, options: PatchSignalsOptions = {}): string => {
   const lines: Array<EventLine> = []
 
   if (options.onlyIfMissing === true) {
     lines.push({ key: "onlyIfMissing", value: "true" })
   }
 
-  lines.push(...dataLines("signals", JSON.stringify(signals)))
+  lines.push(...dataLines("signals", JSON.stringify(state)))
 
   return serializeEvent(PATCH_SIGNALS_EVENT, options, lines)
 }
@@ -270,12 +270,12 @@ export const patchSignals = (signals: SignalState, options: PatchSignalsOptions 
  * application code. Do not include unsanitized user input in generated scripts. Prefer structured
  * element or signal patches when possible.
  *
- * @param script JavaScript source to execute in the browser.
+ * @param source JavaScript source to execute in the browser.
  * @param options Script execution event options.
  * @returns A complete SSE event string.
  */
-export const executeScript = (script: string, options: ExecuteScriptOptions = {}): string => {
-  const elements = `<script${scriptAttributes(options)}>${escapeScriptBody(script)}</script>`
+export const script = (source: string, options: ExecuteScriptOptions = {}): string => {
+  const elements = `<script${scriptAttributes(options)}>${escapeScriptBody(source)}</script>`
   return serializeEvent(PATCH_ELEMENTS_EVENT, options, [
     { key: "mode", value: "append" },
     { key: "selector", value: "body" },

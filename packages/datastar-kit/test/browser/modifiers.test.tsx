@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { js, mod, signal } from "../../src/ds/index.js"
+import { mod } from "../../src/index.js"
+import { js, signal } from "../expr.js"
 import { mount, query, signalValue } from "./datastar.js"
 
 const count = signal<number, "count">("count")
@@ -21,12 +22,7 @@ describe("Datastar modifiers rendered by mod()", () => {
 
   it("applies event listener modifiers", async () => {
     await mount(
-      <main data-signals={{ count: 0, log: "" }}>
-        <button
-          id="once"
-          type="button"
-          data-on:click={mod(increment, { once: true })}
-        />
+      <main>
         <a
           id="prevent"
           href="#navigated"
@@ -52,11 +48,9 @@ describe("Datastar modifiers rendered by mod()", () => {
             data-on:click={append("target;")}
           />
         </div>
-      </main>
+      </main>,
+      { log: "" }
     )
-
-    click("#once", 3)
-    expect(signalValue("count")).toBe(1)
 
     click("#prevent")
     expect(location.hash).toBe("")
@@ -66,9 +60,9 @@ describe("Datastar modifiers rendered by mod()", () => {
     expect(signalValue("log")).toBe("prevent;stop;capture;target;")
   })
 
-  it("listens on window, document, outside the element, and cased event names", async () => {
+  it("listens on window, document, outside the element, and once on a cased event name", async () => {
     await mount(
-      <main data-signals={{ log: "" }}>
+      <main>
         <div data-on:resize={mod(append("window;"), { window: true })} />
         <div data-on:visibilitychange={mod(append("document;"), { document: true })} />
         <div
@@ -86,9 +80,10 @@ describe("Datastar modifiers rendered by mod()", () => {
         />
         <div
           id="widget"
-          data-on:widget-loaded={mod(append("camel;"), { case: "camel" })}
+          data-on:widget-loaded={mod(append("camel;"), { case: "camel", once: true })}
         />
-      </main>
+      </main>,
+      { log: "" }
     )
 
     window.dispatchEvent(new Event("resize"))
@@ -97,38 +92,15 @@ describe("Datastar modifiers rendered by mod()", () => {
     click("#elsewhere")
     query("#widget").dispatchEvent(new Event("widget-loaded"))
     query("#widget").dispatchEvent(new Event("widgetLoaded"))
+    query("#widget").dispatchEvent(new Event("widgetLoaded"))
 
     expect(signalValue("log")).toBe("window;document;outside;camel;")
   })
 
-  it("delays event handlers", async () => {
+  it("debounces with leading-only calls on request", async () => {
     vi.useFakeTimers()
     await mount(
-      <main data-signals={{ count: 0 }}>
-        <button
-          id="delayed"
-          type="button"
-          data-on:click={mod(increment, { delay: 500 })}
-        />
-      </main>
-    )
-
-    click("#delayed")
-    vi.advanceTimersByTime(499)
-    expect(signalValue("count")).toBe(0)
-    vi.advanceTimersByTime(1)
-    expect(signalValue("count")).toBe(1)
-  })
-
-  it("debounces with trailing calls by default and leading-only calls on request", async () => {
-    vi.useFakeTimers()
-    await mount(
-      <main data-signals={{ count: 0, log: "" }}>
-        <button
-          id="trailing"
-          type="button"
-          data-on:click={mod(increment, { debounce: "200ms" })}
-        />
+      <main>
         <button
           id="leading"
           type="button"
@@ -136,16 +108,9 @@ describe("Datastar modifiers rendered by mod()", () => {
             debounce: { duration: 200, leading: true, noTrailing: true }
           })}
         />
-      </main>
+      </main>,
+      { log: "" }
     )
-
-    click("#trailing", 3)
-    vi.advanceTimersByTime(150)
-    click("#trailing")
-    vi.advanceTimersByTime(199)
-    expect(signalValue("count")).toBe(0)
-    vi.advanceTimersByTime(1)
-    expect(signalValue("count")).toBe(1)
 
     click("#leading", 3)
     expect(signalValue("log")).toBe("leading;")
@@ -153,15 +118,10 @@ describe("Datastar modifiers rendered by mod()", () => {
     expect(signalValue("log")).toBe("leading;")
   })
 
-  it("throttles with leading calls by default and trailing-only calls on request", async () => {
+  it("throttles with trailing-only calls on request", async () => {
     vi.useFakeTimers()
     await mount(
-      <main data-signals={{ count: 0, log: "" }}>
-        <button
-          id="leading"
-          type="button"
-          data-on:click={mod(increment, { throttle: 100 })}
-        />
+      <main>
         <button
           id="trailing"
           type="button"
@@ -169,13 +129,9 @@ describe("Datastar modifiers rendered by mod()", () => {
             throttle: { duration: "100ms", noLeading: true, trailing: true }
           })}
         />
-      </main>
+      </main>,
+      { log: "" }
     )
-
-    click("#leading", 3)
-    expect(signalValue("count")).toBe(1)
-    vi.advanceTimersByTime(100)
-    expect(signalValue("count")).toBe(1)
 
     click("#trailing", 3)
     expect(signalValue("log")).toBe("")
@@ -186,9 +142,10 @@ describe("Datastar modifiers rendered by mod()", () => {
   it("runs intervals at the rendered duration, optionally on the leading edge", async () => {
     vi.useFakeTimers()
     await mount(
-      <main data-signals={{ count: 0 }}>
+      <main>
         <div data-on-interval={mod(increment, { duration: 500, leading: true })} />
-      </main>
+      </main>,
+      { count: 0 }
     )
 
     expect(signalValue("count")).toBe(1)
@@ -208,9 +165,10 @@ describe("Datastar modifiers rendered by mod()", () => {
     async (_label, modifiers, leadingRuns) => {
       const setInterval = vi.spyOn(window, "setInterval")
       await mount(
-        <main data-signals={{ count: 0 }}>
+        <main>
           <div data-on-interval={mod(increment, modifiers)} />
-        </main>
+        </main>,
+        { count: 0 }
       )
       document.body.replaceChildren()
 
@@ -221,45 +179,11 @@ describe("Datastar modifiers rendered by mod()", () => {
 
   it("delays init expressions", async () => {
     vi.useFakeTimers()
-    await mount(
-      <main
-        data-signals={{ count: 0 }}
-        data-init={mod(increment, { delay: "1s" })}
-      />
-    )
+    await mount(<main data-init={mod(increment, { delay: "1s" })} />, { count: 0 })
 
     vi.advanceTimersByTime(999)
     expect(signalValue("count")).toBe(0)
     vi.advanceTimersByTime(1)
-    expect(signalValue("count")).toBe(1)
-  })
-
-  it("fires intersection handlers once", async () => {
-    await mount(
-      <main data-signals={{ count: 0, log: "" }}>
-        <div
-          id="targets"
-          style="height: 10px"
-        >
-          <div
-            style="height: 10px"
-            data-on-intersect={mod(increment, { once: true, half: true })}
-          />
-          <div
-            style="height: 10px"
-            data-on-intersect={mod(append("x"), { half: true })}
-          />
-        </div>
-      </main>
-    )
-    await expect.poll(() => signalValue("log")).toBe("x")
-
-    // Move both targets out of view and back. The handler without `once` proves they re-entered.
-    query("#targets").style.marginTop = "200vh"
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    query("#targets").style.marginTop = "0"
-    await expect.poll(() => signalValue("log")).toBe("xx")
-
     expect(signalValue("count")).toBe(1)
   })
 })

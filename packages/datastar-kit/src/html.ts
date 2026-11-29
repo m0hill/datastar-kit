@@ -1,4 +1,5 @@
 import { isDatastarPresenceAttribute } from "./ds/attribute-metadata.js"
+import { isBoolean, isObject } from "./values.js"
 
 /**
  * A primitive value that can be serialized as an HTML attribute value.
@@ -52,7 +53,12 @@ export class HtmlNameError extends Error {
   }
 }
 
-const voidTags = new Set([
+/**
+ * Elements with no closing tag and no children.
+ *
+ * @internal
+ */
+export const voidTagNames = [
   "area",
   "base",
   "br",
@@ -63,21 +69,19 @@ const voidTags = new Set([
   "input",
   "link",
   "meta",
-  "param",
   "source",
   "track",
   "wbr"
-])
+] as const
+
+const voidTags = new Set<string>(voidTagNames)
 
 const isRawHtml = (value: unknown): value is RawHtml =>
-  typeof value === "object" && value !== null && "_tag" in value && value._tag === "RawHtml"
+  isObject(value) && "_tag" in value && value._tag === "RawHtml"
 
-const isHtmlNode = (value: unknown): value is HtmlNode =>
-  typeof value === "object" &&
-  value !== null &&
-  "tag" in value &&
-  "props" in value &&
-  "children" in value
+/** @internal */
+export const isHtmlNode = (value: unknown): value is HtmlNode =>
+  isObject(value) && "tag" in value && "props" in value && "children" in value
 
 const escapeHtmlText = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -100,9 +104,13 @@ export const assertHtmlAttributeName = (name: string): void => {
   }
 }
 
-// Attributes that render bare when true and are left out when false. `capture` and `download` also
-// take string values, which render as usual.
-const booleanAttributes = new Set([
+/**
+ * Attributes that render bare when true and are left out when false. `capture`, `download`,
+ * `hidden`, and `popover` also take string values, which render as usual.
+ *
+ * @internal
+ */
+export const booleanAttributeNames = [
   "allowfullscreen",
   "async",
   "autofocus",
@@ -129,6 +137,7 @@ const booleanAttributes = new Set([
   "novalidate",
   "open",
   "playsinline",
+  "popover",
   "readonly",
   "required",
   "reversed",
@@ -138,7 +147,9 @@ const booleanAttributes = new Set([
   "shadowrootdelegatesfocus",
   "shadowrootserializable",
   "webkitdirectory"
-])
+] as const
+
+const booleanAttributes = new Set<string>(booleanAttributeNames)
 
 const isPresenceAttribute = (name: string): boolean =>
   booleanAttributes.has(name.toLowerCase()) || isDatastarPresenceAttribute(name)
@@ -221,7 +232,7 @@ export const renderToString = (child: HtmlChild): string => {
     return child.map(renderToString).join("")
   }
 
-  if (child === null || child === undefined || typeof child === "boolean") {
+  if (child === null || child === undefined || isBoolean(child)) {
     return ""
   }
 
@@ -242,49 +253,3 @@ export const renderToString = (child: HtmlChild): string => {
 
   return `<${child.tag}${renderedProps}>${child.children.map(renderToString).join("")}</${child.tag}>`
 }
-
-/**
- * Options for the full HTML document rendered by `reply.page()`.
- */
-export interface PageOptions {
-  /** Language rendered on the root `<html>` element. @defaultValue `"en"` */
-  readonly lang?: string
-  /** Children rendered into the document `<head>`. */
-  readonly head?: HtmlChild | readonly HtmlChild[]
-  /** Optional document title rendered before additional head children. */
-  readonly title?: string
-  /**
-   * Per-request CSP nonce rendered as `data-nonce` on the root `<html>` element, which turns on
-   * Datastar's CSP mode so expressions run without `unsafe-eval`. Send a matching
-   * `Content-Security-Policy` `script-src` directive, and generate a new nonce for every page.
-   * Requires Datastar 1.0.3 or newer; older runtimes ignore it.
-   *
-   * @see https://data-star.dev/reference/security#csp-mode
-   */
-  readonly nonce?: string
-}
-
-/**
- * Renders a full HTML document, as `reply.page()` sends it.
- *
- * @param body Children rendered inside the document `<body>`.
- * @param options Document rendering options.
- * @returns Serialized HTML document markup, starting with `<!doctype html>`.
- */
-export const renderPage = (
-  body: HtmlChild | readonly HtmlChild[],
-  options: PageOptions = {}
-): string =>
-  `<!doctype html>${renderToString(
-    htmlNode(
-      "html",
-      { lang: options.lang ?? "en", "data-nonce": options.nonce },
-      htmlNode(
-        "head",
-        {},
-        options.title === undefined ? null : htmlNode("title", {}, options.title),
-        options.head
-      ),
-      htmlNode("body", {}, body)
-    )
-  )}`

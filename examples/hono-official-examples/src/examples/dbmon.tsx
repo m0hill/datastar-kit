@@ -1,11 +1,11 @@
 import { Hono } from "hono"
-import { event, reply, read, get, js, local, mod, put } from "datastar-kit"
+import { client, event, reply, read, state, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const schema = z.object({
-  mutationRate: z.coerce.number().min(0).max(100).optional(),
-  fps: z.coerce.number().min(1).max(144).optional()
+  mutationRate: z.number().min(0).max(100),
+  fps: z.number().min(1).max(144)
 })
 
 interface Database {
@@ -20,7 +20,17 @@ interface Database {
 const queryTexts = ["SELECT blah from something", "<IDLE> in transaction", "vacuum"] as const
 
 let config = { mutationRate: 20, fps: 60 }
-const editing = local<boolean>("editing")
+
+// The inputs edit `mutationRate` and `fps`, which a blur sends. The stream keeps the server's
+// values in `_mutationRate` and `_fps`, which stay in the browser, and they show in the inputs
+// unless one is being edited.
+const settings = state("settings", {
+  mutationRate: 0,
+  fps: 0,
+  _mutationRate: 0,
+  _fps: 0,
+  _editing: false
+})
 
 const randomDatabase = (name: string): Database => ({
   name,
@@ -40,7 +50,16 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
   <div
     id="demo"
     data-init={get("/examples/dbmon/updates")}
-    data-signals={mod({ [editing.name]: false }, { ifMissing: true })}
+    data-signals={settings.from({
+      ...config,
+      _mutationRate: config.mutationRate,
+      _fps: config.fps
+    })}
+    data-effect={client([settings], ({ $ }) => {
+      if ($.settings._editing) return
+      $.settings.mutationRate = $.settings._mutationRate
+      $.settings.fps = $.settings._fps
+    })}
   >
     <p>
       Average render time for entire page: {renderTime === 0 ? "0s" : `${renderTime.toFixed(3)}µs`}
@@ -53,10 +72,14 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="0"
           max="100"
           value={config.mutationRate}
-          data-on:focus={js`${editing} = true`}
-          data-on:blur={js`${put("/examples/dbmon/inputs")}; ${editing} = false`}
-          {...{ "data-attr:data-bind:mutation-rate": editing }}
-          {...{ "data-attr:data-bind:_mutation-rate": js`!${editing}` }}
+          data-bind={settings.refs.mutationRate}
+          data-on:focus={settings.refs._editing.set(true)}
+          data-on:blur={client([settings], async ({ $, put }) => {
+            // Datastar reads the signals after this function returns, so keep editing until the
+            // request is sent; otherwise the effect puts the server's value back first.
+            await put("/examples/dbmon/inputs")
+            $.settings._editing = false
+          })}
         />
       </label>
       <label>
@@ -66,10 +89,14 @@ const DbmonDemo = ({ renderTime }: { renderTime: number }) => (
           min="1"
           max="144"
           value={config.fps}
-          data-on:focus={js`${editing} = true`}
-          data-on:blur={js`${put("/examples/dbmon/inputs")}; ${editing} = false`}
-          {...{ "data-attr:data-bind:fps": editing }}
-          {...{ "data-attr:data-bind:_fps": js`!${editing}` }}
+          data-bind={settings.refs.fps}
+          data-on:focus={settings.refs._editing.set(true)}
+          data-on:blur={client([settings], async ({ $, put }) => {
+            // Datastar reads the signals after this function returns, so keep editing until the
+            // request is sent; otherwise the effect puts the server's value back first.
+            await put("/examples/dbmon/inputs")
+            $.settings._editing = false
+          })}
         />
       </label>
     </div>
@@ -121,15 +148,10 @@ example.get("/", () =>
 )
 
 example.put("/inputs", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, settings, schema)
+  if (result.issues) return new Response("Invalid settings", { status: 400 })
 
-  if (result.success) {
-    config = {
-      mutationRate: result.data.mutationRate ?? config.mutationRate,
-      fps: result.data.fps ?? config.fps
-    }
-  }
-
+  config = result.value
   return reply.done()
 })
 
@@ -147,7 +169,9 @@ example.get("/updates", (c) =>
         const patch = event.patch(<DbmonDemo renderTime={renderTime} />)
         renderTime = (performance.now() - start) * 1000
 
-        yield event.signals({ _mutationRate: config.mutationRate, _fps: config.fps })
+        yield event.signals(
+          settings.patch({ _mutationRate: config.mutationRate, _fps: config.fps })
+        )
         yield patch
         await new Promise((resolve) => setTimeout(resolve, 1000 / config.fps))
       }

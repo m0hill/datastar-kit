@@ -1,17 +1,11 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js, local, mod } from "datastar-kit"
+import { client, event, reply, read, state } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const pageSize = 10
 
-const schema = z.object({
-  offset: z.number().default(0),
-  limit: z.number().default(pageSize)
-})
-
-const loadState = state({ offset: 0, limit: pageSize })
-const fetching = local<boolean>("fetching")
+const pagination = state("pagination", { offset: 0, limit: pageSize, _fetching: false })
 
 const agents = Array.from({ length: 50 }, (_, index) => ({
   name: `Agent Smith ${index}`,
@@ -61,7 +55,7 @@ example.get("/", () =>
     >
       <div
         id="demo"
-        data-signals={mod(loadState.defaults, { ifMissing: true })}
+        data-signals={pagination}
       >
         <table>
           <thead>
@@ -80,9 +74,11 @@ example.get("/", () =>
         </table>
         <button
           class="info wide"
-          data-indicator={fetching}
-          data-attr:aria-disabled={js`\`${fetching}\``}
-          data-on:click={js`if (!${fetching}) { ${get("/examples/click_to_load/more")} }`}
+          data-indicator={pagination.refs._fetching}
+          data-attr:aria-disabled={client([pagination], ({ $ }) => String($.pagination._fetching))}
+          data-on:click={client([pagination], ({ $, get }) => {
+            if (!$.pagination._fetching) void get("/examples/click_to_load/more")
+          })}
         >
           Load More
         </button>
@@ -96,15 +92,19 @@ example.get("/", () =>
 )
 
 example.get("/more", async (c) => {
-  const { offset, limit } = schema.parse(await read.signals(c.req.raw))
+  const result = await read.validate(
+    c.req.raw,
+    pagination,
+    z.object({ offset: z.number(), limit: z.number() })
+  )
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
+  const { offset, limit } = result.value
+
+  if (offset >= agents.length) return reply.patch(<EnoughClicking />)
+
   const nextOffset = offset + limit
-
-  if (offset >= agents.length) {
-    return reply.patch(<EnoughClicking />)
-  }
-
   return reply.stream([
-    event.signals(loadState.patch({ offset: nextOffset, limit })),
+    event.signals(pagination.patch({ offset: nextOffset })),
     event.patch(
       <AgentRows
         offset={nextOffset}

@@ -88,10 +88,10 @@ export const createIssue = async (
   user: User,
   input: {
     projectId: number
-    issueTitle: string
-    issueDescription?: string | undefined
-    issueStatus: IssueStatus
-    issuePriority: IssuePriority
+    title: string
+    description?: string | undefined
+    status: IssueStatus
+    priority: IssuePriority
   }
 ) => {
   const [last] = await db
@@ -105,10 +105,10 @@ export const createIssue = async (
     .values({
       projectId: input.projectId,
       number: nextNumber,
-      title: input.issueTitle,
-      description: input.issueDescription ?? "",
-      status: input.issueStatus,
-      priority: input.issuePriority,
+      title: input.title,
+      description: input.description ?? "",
+      status: input.status,
+      priority: input.priority,
       createdById: user.id,
       assigneeId: user.id,
       updatedAt: new Date()

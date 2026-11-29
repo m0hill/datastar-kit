@@ -1,9 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, local, mod } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const componentState = state({ _name: "Your Name" })
-const reversed = local<string>("reversed")
+const reverser = state("_reverser", { name: "Your Name", reversed: "" })
 
 export const example = new Hono()
 
@@ -17,22 +16,21 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(componentState.defaults, { ifMissing: true })}
+        data-signals={reverser}
       >
         <label>
           Reversed
           <input
             type="text"
-            data-bind={componentState.refs._name}
+            data-bind={reverser.refs.name}
           />
         </label>
-        <span
-          data-signals={{ [reversed.name]: "" }}
-          data-text={reversed}
-        ></span>
+        <span data-text={reverser.refs.reversed}></span>
         <reverse-component
-          data-on:reverse={js`${reversed} = evt.detail.value`}
-          data-attr:name={componentState.refs._name}
+          data-on:reverse={client([reverser], ({ $, evt }) => {
+            $._reverser.reversed = evt.detail.value
+          })}
+          data-attr:name={reverser.refs.name}
         ></reverse-component>
       </div>
     </ExampleLayout>,
@@ -41,7 +39,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/reverse-component.js"
+          src="/public/build/reverse-component.js"
         />
       )
     }

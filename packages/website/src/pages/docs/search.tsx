@@ -1,4 +1,4 @@
-import { get, js, mod, read, reply, state } from "datastar-kit"
+import { client, get, mod, read, reply, state } from "datastar-kit"
 import type { JSX } from "datastar-kit/jsx-runtime"
 import type { Context } from "hono"
 import { z } from "zod"
@@ -6,7 +6,7 @@ import { docPages } from "../../generated/docs"
 import type { Env } from "../../server"
 import type { DocPage, DocSection } from "./types"
 
-export const searchState = state({ q: "" })
+export const searchState = state("search", { q: "" })
 
 const SearchSignals = z.object({
   q: z.string().optional().default("")
@@ -86,7 +86,7 @@ const SearchResultsShell = (): JSX.Element => (
   <div
     class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[60vh] overflow-y-auto border border-border bg-paper shadow-[0_18px_50px_rgba(23,24,18,0.14)] md:left-auto md:w-md"
     style="display:none"
-    data-show={js`${searchState.refs.q} !== ''`}
+    data-show={client([searchState], ({ $ }) => $.search.q !== "")}
   >
     <div id="search-results" />
   </div>
@@ -95,7 +95,7 @@ const SearchResultsShell = (): JSX.Element => (
 export const DocSearch = (): JSX.Element => (
   <div
     class="relative w-full md:w-64"
-    data-on:click__outside={js`${searchState.refs.q} = ''`}
+    data-on:click={mod(searchState.refs.q.set(""), { outside: true })}
   >
     <input
       type="search"
@@ -104,7 +104,15 @@ export const DocSearch = (): JSX.Element => (
       aria-label="Search docs"
       data-bind={searchState.refs.q}
       data-on:input={mod(get("/docs/search"), { debounce: "150ms" })}
-      data-on:keydown__window={js`evt.key === '/' && document.activeElement !== el && (evt.preventDefault(), el.focus())`}
+      data-on:keydown={mod(
+        client(({ evt, el }) => {
+          if (evt.key === "/" && document.activeElement !== el) {
+            evt.preventDefault()
+            el.focus()
+          }
+        }),
+        { window: true }
+      )}
     />
     <SearchResultsShell />
   </div>
@@ -148,8 +156,8 @@ const SearchResults = (props: { query: string; hits: SearchHit[] }): JSX.Element
 )
 
 export const search = async (c: Context<Env>) => {
-  const result = SearchSignals.safeParse(await read.signals(c.req.raw))
-  const query = result.success ? result.data.q.trim() : ""
+  const result = await read.validate(c.req.raw, searchState, SearchSignals)
+  const query = result.issues ? "" : result.value.q.trim()
   if (query === "") {
     return reply.patch(<div id="search-results" />)
   }

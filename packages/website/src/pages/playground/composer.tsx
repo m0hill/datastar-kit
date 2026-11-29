@@ -1,6 +1,6 @@
-import { js, state } from "datastar-kit"
+import { client, state } from "datastar-kit"
 
-export const composerState = state({ note: "" })
+export const composerState = state("composer", { note: "" })
 
 const COMPOSER_LIMIT = 140
 
@@ -15,15 +15,21 @@ export const ComposerDemo = () => (
     <div class="flex items-center justify-between text-xs">
       <span
         class="font-mono text-fg-muted"
-        data-text={js`(${COMPOSER_LIMIT} - ${composerState.refs.note}.length) + ' characters left'`}
-        data-class={{
-          "text-danger": js`${composerState.refs.note}.length > ${COMPOSER_LIMIT}`
-        }}
+        data-text={client(
+          [composerState],
+          ({ $ }, { limit }) => `${limit - $.composer.note.length} characters left`,
+          { limit: COMPOSER_LIMIT }
+        )}
+        data-class:text-danger={client(
+          [composerState],
+          ({ $ }, { limit }) => $.composer.note.length > limit,
+          { limit: COMPOSER_LIMIT }
+        )}
       />
       <button
         type="button"
         class="btn-secondary px-3 py-1.5 text-xs"
-        data-on:click={js`${composerState.refs.note} = ''`}
+        data-on:click={composerState.refs.note.set("")}
       >
         Clear
       </button>

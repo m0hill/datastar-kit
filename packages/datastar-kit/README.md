@@ -42,6 +42,27 @@ and render the same HTML. For TSX views, set `jsxImportSource`:
 }
 ```
 
+Add the lint rules. They report, while you type, code that compiles and renders but then fails in
+the browser: a server variable inside a `client(...)` function, JSX nesting the HTML parser
+rewrites, and a misspelled Datastar or ARIA attribute.
+
+```sh
+npm i -D @datastar-kit/oxlint-plugin
+```
+
+In `.oxlintrc.json` (the plugin also works in ESLint; see its README):
+
+```json
+{
+  "jsPlugins": [{ "name": "datastar-kit", "specifier": "@datastar-kit/oxlint-plugin" }],
+  "rules": {
+    "datastar-kit/no-server-capture": "error",
+    "datastar-kit/html-nesting": "error",
+    "datastar-kit/attribute-names": "error"
+  }
+}
+```
+
 ## Example
 
 ```tsx

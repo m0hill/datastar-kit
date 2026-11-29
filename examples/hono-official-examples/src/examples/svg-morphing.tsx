@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, get, local } from "datastar-kit"
+import { event, reply, state, get } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const colors = [
@@ -141,64 +141,58 @@ const AnimatedSvg = ({ radius = 20, fill = "green" }: { radius?: number; fill?: 
   </svg>
 )
 
-const fetching = local<boolean>("fetching")
+const request = state("_request", { fetching: false })
+
+const MorphButton = ({
+  url,
+  variant = "info",
+  children
+}: {
+  url: string
+  variant?: string
+  children: string
+}) => (
+  <button
+    class={variant}
+    data-indicator={request.refs.fetching}
+    data-attr:disabled={request.refs.fetching}
+    data-on:click={get(url)}
+  >
+    {children}
+  </button>
+)
 
 const SvgMorphingDemo = () => (
-  <div class="grid morph-grid">
+  <div
+    class="grid morph-grid"
+    data-signals={request}
+  >
     <section class="subdemo">
       <ColorSvg />
-      <button
-        class="info"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
-        data-on:click={get("/examples/svg_morphing/circle_color")}
-      >
-        Change Color
-      </button>
+      <MorphButton url="/examples/svg_morphing/circle_color">Change Color</MorphButton>
     </section>
     <section class="subdemo">
       <SizeSvg />
-      <button
-        class="info"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
-        data-on:click={get("/examples/svg_morphing/circle_size")}
-      >
-        Change Radius
-      </button>
+      <MorphButton url="/examples/svg_morphing/circle_size">Change Radius</MorphButton>
     </section>
     <section class="subdemo">
       <ShapeSvg />
-      <button
-        class="info"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
-        data-on:click={get("/examples/svg_morphing/shape_transform")}
-      >
-        Random Shape
-      </button>
+      <MorphButton url="/examples/svg_morphing/shape_transform">Random Shape</MorphButton>
     </section>
     <section class="subdemo">
       <MultiSvg />
-      <button
-        class="info"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
-        data-on:click={get("/examples/svg_morphing/multiple_elements")}
-      >
+      <MorphButton url="/examples/svg_morphing/multiple_elements">
         Randomize All Circles
-      </button>
+      </MorphButton>
     </section>
     <section class="subdemo">
       <AnimatedSvg />
-      <button
-        class="success"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
-        data-on:click={get("/examples/svg_morphing/animated_morph")}
+      <MorphButton
+        url="/examples/svg_morphing/animated_morph"
+        variant="success"
       >
         Start Animation Sequence
-      </button>
+      </MorphButton>
     </section>
   </div>
 )

@@ -1,42 +1,36 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, local, mod, patch, put } from "datastar-kit"
+import { event, reply, read, state, get, patch, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({
+const Contact = z.object({
   name: z.string().trim().min(1, "Name is required."),
   email: z.email("Enter a valid email address.")
 })
 
-type EditableRow = z.infer<typeof schema>
+type Contact = z.infer<typeof Contact>
 
-const editFormState = state({
-  name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
-})
+const contact = state("contact", { name: "", email: "" })
+const request = state("_request", { fetching: false })
+const fetching = request.refs.fetching
 
-const initialRows: EditableRow[] = [
+const initialRows: Contact[] = [
   { name: "Joe Smith", email: "joe@smith.org" },
   { name: "Angie MacDowell", email: "angie@macdowell.org" },
   { name: "Fuqua Tarkenton", email: "fuqua@tarkenton.org" },
   { name: "Kim Yee", email: "kim@yee.org" }
 ]
 
-let rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
-const fetching = local<boolean>("fetching")
+let rows = [...initialRows]
 
 const DisplayRow = ({
   row,
   index,
-  disabled = false
+  disabled
 }: {
-  row: EditableRow
+  row: Contact
   index: number
-  disabled?: boolean
+  disabled: boolean
 }) => (
   <tr>
     <td>{row.name}</td>
@@ -69,28 +63,34 @@ const EditingRow = ({ index }: { index: number }) => (
       <input
         type="text"
         required
-        data-bind={editFormState.refs.name}
+        data-bind={contact.refs.name}
         data-attr:disabled={fetching}
       />
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.name}
-        data-text={editFormState.refs.errors.name}
+        data-show={contact.errors.name}
+        data-text={contact.errors.name}
       ></small>
     </td>
     <td>
       <input
         type="email"
         required
-        data-bind={editFormState.refs.email}
+        data-bind={contact.refs.email}
         data-attr:disabled={fetching}
       />
       <small
         class="field-error"
         style="display: none"
-        data-show={editFormState.refs.errors.email}
-        data-text={editFormState.refs.errors.email}
+        data-show={contact.errors.email}
+        data-text={contact.errors.email}
+      ></small>
+      <small
+        class="field-error"
+        style="display: none"
+        data-show={contact.errors._form}
+        data-text={contact.errors._form}
       ></small>
     </td>
     <td>
@@ -114,11 +114,8 @@ const EditingRow = ({ index }: { index: number }) => (
   </tr>
 )
 
-const EditRowTable = ({ editingIndex }: { editingIndex?: number } = {}) => (
-  <div
-    id="demo"
-    data-signals={mod({ [fetching.name]: false }, { ifMissing: true })}
-  >
+const EditRowTable = ({ editingIndex }: { editingIndex?: number }) => (
+  <div id="demo">
     <table>
       <thead>
         <tr>
@@ -164,7 +161,9 @@ example.get("/", () =>
       summary="Replaces a single table row with an inline edit row and patches the saved result."
       source="https://data-star.dev/examples/edit_row"
     >
-      <EditRowTable />
+      <div data-signals={[contact, request]}>
+        <EditRowTable />
+      </div>
     </ExampleLayout>,
     {
       title: "Edit Row - Datastar Kit",
@@ -174,50 +173,32 @@ example.get("/", () =>
 )
 
 example.get("/cancel", () =>
-  reply.stream([event.signals(editFormState.reset()), event.patch(<EditRowTable />)])
+  reply.stream([event.signals(contact.reset()), event.patch(<EditRowTable />)])
 )
 
 example.get("/:index", (c) => {
-  const param = c.req.param("index")
-  const index = Number(param)
+  const index = Number(c.req.param("index"))
   const row = rows[index]
-  if (!Number.isInteger(index) || row === undefined) {
-    return c.text(`invalid index: ${param}`, 400)
-  }
+  if (row === undefined) return c.notFound()
 
   return reply.stream([
-    event.signals(editFormState.reset(row)),
+    event.signals(contact.reset(row)),
     event.patch(<EditRowTable editingIndex={index} />)
   ])
 })
 
 example.put("/reset", () => {
-  rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
-  return reply.stream([event.signals(editFormState.reset()), event.patch(<EditRowTable />)])
+  rows = [...initialRows]
+  return reply.stream([event.signals(contact.reset()), event.patch(<EditRowTable />)])
 })
 
 example.patch("/:index", async (c) => {
-  const param = c.req.param("index")
-  const index = Number(param)
-  if (!Number.isInteger(index) || rows[index] === undefined) {
-    return c.text(`invalid index: ${param}`, 400)
-  }
+  const index = Number(c.req.param("index"))
+  if (rows[index] === undefined) return c.notFound()
 
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, contact, Contact)
+  if (result.issues) return reply.signals(contact.invalid(result.issues))
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
-
-    return reply.signals(
-      editFormState.patch({
-        errors: {
-          name: fieldErrors.name?.[0] ?? "",
-          email: fieldErrors.email?.[0] ?? ""
-        }
-      })
-    )
-  }
-
-  rows[index] = result.data
-  return reply.stream([event.signals(editFormState.reset()), event.patch(<EditRowTable />)])
+  rows[index] = result.value
+  return reply.stream([event.signals(contact.reset()), event.patch(<EditRowTable />)])
 })

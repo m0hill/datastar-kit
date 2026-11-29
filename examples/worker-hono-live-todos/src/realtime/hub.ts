@@ -1,83 +1,37 @@
 import { DurableObject } from "cloudflare:workers"
-import { reply } from "datastar-kit"
 
-type LiveIteratorResult = IteratorResult<string, undefined>
+// Workers RPC streams carry bytes, so each change is one byte. Its value is unused.
+const CHANGE = new Uint8Array([10])
 
-interface LiveSubscriber {
-  closed: boolean
-  queued: string[]
-  resolve?: ((result: LiveIteratorResult) => void) | undefined
-}
-
+/**
+ * Tells open live streams that the todos changed. It carries no rendered HTML: each stream
+ * renders the latest todos itself, so a stream never shows a patch older than its own view.
+ */
 export class LiveRoom extends DurableObject<CloudflareBindings> {
-  readonly #subscribers = new Set<LiveSubscriber>()
+  readonly #listeners = new Set<ReadableStreamDefaultController<Uint8Array>>()
 
-  subscribe(initialEvents: string): Response {
-    const subscriber: LiveSubscriber = { closed: false, queued: [initialEvents] }
+  /**
+   * A stream of changes. Its first byte arrives once the stream is listening, so a render after
+   * that byte cannot miss a change.
+   */
+  changes(): ReadableStream<Uint8Array> {
+    const listeners = this.#listeners
+    let listener: ReadableStreamDefaultController<Uint8Array> | undefined
 
-    this.#subscribers.add(subscriber)
-
-    return reply.stream(this.#events(subscriber), {
-      heartbeat: { intervalMs: 15_000, comment: "live-room" }
-    })
-  }
-
-  publish(events: string): number {
-    for (const subscriber of this.#subscribers) {
-      this.#send(subscriber, events)
-    }
-
-    return this.#subscribers.size
-  }
-
-  #events(subscriber: LiveSubscriber): AsyncIterableIterator<string> {
-    return {
-      [Symbol.asyncIterator]() {
-        return this
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        listener = controller
+        listeners.add(controller)
+        controller.enqueue(CHANGE)
       },
-      next: () => this.#next(subscriber),
-      return: () => {
-        this.#close(subscriber)
-        return Promise.resolve({ done: true, value: undefined })
+      cancel() {
+        if (listener !== undefined) listeners.delete(listener)
       }
-    }
-  }
-
-  #next(subscriber: LiveSubscriber): Promise<LiveIteratorResult> {
-    if (subscriber.closed) return Promise.resolve({ done: true, value: undefined })
-
-    const value = subscriber.queued.shift()
-    if (value !== undefined) return Promise.resolve({ done: false, value })
-
-    return new Promise<LiveIteratorResult>((resolve) => {
-      subscriber.resolve = resolve
     })
   }
 
-  #send(subscriber: LiveSubscriber, chunk: string) {
-    if (subscriber.closed) return
-
-    subscriber.queued.push(chunk)
-    const resolve = subscriber.resolve
-    if (resolve === undefined) return
-
-    subscriber.resolve = undefined
-    resolve(this.#nextQueued(subscriber))
-  }
-
-  #nextQueued(subscriber: LiveSubscriber): LiveIteratorResult {
-    const value = subscriber.queued.shift()
-    return value === undefined || subscriber.closed
-      ? { done: true, value: undefined }
-      : { done: false, value }
-  }
-
-  #close(subscriber: LiveSubscriber) {
-    if (subscriber.closed) return
-    subscriber.closed = true
-    const resolve = subscriber.resolve
-    subscriber.resolve = undefined
-    resolve?.({ done: true, value: undefined })
-    this.#subscribers.delete(subscriber)
+  /** Tells every open stream to render again. */
+  publish(): void {
+    for (const listener of this.#listeners) listener.enqueue(CHANGE)
   }
 }

@@ -1,15 +1,11 @@
-import { event, js, mod, post, read, reply, state, type Expr } from "datastar-kit"
+import { event, mod, post, read, reply, state, type Expr } from "datastar-kit"
 import type { Context } from "hono"
 import { z } from "zod"
 import type { Env } from "../../server"
 
-export const validationState = state({
+export const validationState = state("validation", {
   name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
+  email: ""
 })
 
 const SignupSignals = z.object({
@@ -32,7 +28,7 @@ const FieldError = (props: { signal: Expr<string> }) => (
   <p
     class="mt-1.5 text-xs text-danger"
     data-text={props.signal}
-    data-show={js`${props.signal} !== ''`}
+    data-show={props.signal}
   />
 )
 
@@ -54,7 +50,7 @@ export const ValidationDemo = () => (
         placeholder="Ada Lovelace"
         data-bind={validationState.refs.name}
       />
-      <FieldError signal={validationState.refs.errors.name} />
+      <FieldError signal={validationState.errors.name} />
     </div>
     <div>
       <label
@@ -69,8 +65,9 @@ export const ValidationDemo = () => (
         placeholder="ada@example.com"
         data-bind={validationState.refs.email}
       />
-      <FieldError signal={validationState.refs.errors.email} />
+      <FieldError signal={validationState.errors.email} />
     </div>
+    <FieldError signal={validationState.errors._form} />
     <div class="flex items-center justify-between gap-4">
       <button
         type="submit"
@@ -86,25 +83,17 @@ export const ValidationDemo = () => (
 )
 
 export const signup = async (c: Context<Env>) => {
-  const result = SignupSignals.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, validationState, SignupSignals)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
     return reply.stream([
-      event.signals(
-        validationState.patch({
-          errors: {
-            name: fieldErrors.name?.[0] ?? "",
-            email: fieldErrors.email?.[0] ?? ""
-          }
-        })
-      ),
+      event.signals(validationState.invalid(result.issues)),
       event.patch(<SignupStatus ok={false} />)
     ])
   }
 
   return reply.stream([
-    event.signals(validationState.patch({ errors: validationState.defaults.errors })),
+    event.signals(validationState.invalid([])),
     event.patch(<SignupStatus ok />)
   ])
 }

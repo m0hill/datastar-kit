@@ -1,10 +1,10 @@
-const signup = state({ email: "", error: "", joined: false })
+const signup = state("signup", { email: "", error: "", joined: false })
 
 const SignupInput = z.object({ email: z.email("Enter a valid email") })
 
 const SignupForm = () => (
   <form
-    data-signals={mod(signup.defaults, { ifMissing: true })}
+    data-signals={signup}
     data-on:submit={mod(post("/signup"), { prevent: true })}
   >
     <input data-bind={signup.refs.email} />
@@ -15,7 +15,7 @@ const SignupForm = () => (
 )
 
 app.post("/signup", async (c) => {
-  const result = await read.validate(c.req.raw, SignupInput)
+  const result = await read.validate(c.req.raw, signup, SignupInput)
   if (result.issues) {
     return reply.signals(signup.patch({ error: result.issues[0]?.message ?? "" }))
   }

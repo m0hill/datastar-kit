@@ -21,12 +21,13 @@ const items: Item[] = [
   { id: 6, name: "Release checklist" }
 ]
 
-const listState = state({ query: "", name: "" })
+const search = state("search", { query: "" })
+const newItem = state("newItem", { name: "" })
 
-const ListSignals = z.object({
-  query: z.string().optional().default(""),
-  name: z.string().optional().default("")
-})
+const Search = z.object({ query: z.string().trim() })
+const NewItem = z.object({ name: z.string().trim() })
+
+const matches = (item: Item, query: string) => item.name.toLowerCase().includes(query.toLowerCase())
 
 const ItemRow = (props: { item: Item }) => (
   <li
@@ -68,7 +69,7 @@ const routes: Route[] = [
       reply.page(
         <main
           class="min-h-screen bg-slate-100 px-6 py-12"
-          data-signals={mod(listState.defaults, { ifMissing: true })}
+          data-signals={[search, newItem]}
         >
           <section class="mx-auto max-w-2xl">
             <div>
@@ -85,7 +86,7 @@ const routes: Route[] = [
               <input
                 class="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-950 outline-none focus:border-blue-600"
                 placeholder="Search items"
-                data-bind={listState.refs.query}
+                data-bind={search.refs.query}
                 data-on:input={mod(get("/items/search"), { debounce: "200ms" })}
               />
 
@@ -96,7 +97,7 @@ const routes: Route[] = [
                 <input
                   class="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-3 text-slate-950 outline-none focus:border-blue-600"
                   placeholder="New item"
-                  data-bind={listState.refs.name}
+                  data-bind={newItem.refs.name}
                 />
                 <button
                   type="submit"
@@ -130,37 +131,36 @@ const routes: Route[] = [
     method: "GET",
     pattern: new URLPattern({ pathname: "/items/search" }),
     handler: async (request) => {
-      const signals = ListSignals.parse(await read.signals(request))
-      const query = signals.query.trim().toLowerCase()
-      const results =
-        query.length === 0 ? items : items.filter((item) => item.name.toLowerCase().includes(query))
+      const result = await read.validate(request, search, Search)
+      if (result.issues) return new Response("Invalid signals", { status: 400 })
+      const { query } = result.value
 
-      return reply.patch(<ItemList items={results} />)
+      return reply.patch(<ItemList items={items.filter((item) => matches(item, query))} />)
     }
   },
   {
     method: "POST",
     pattern: new URLPattern({ pathname: "/items" }),
     handler: async (request) => {
-      const signals = ListSignals.parse(await read.signals(request))
-      const itemName = signals.name.trim()
+      // Adding reads the search too, to tell whether the new item belongs in the list on screen.
+      const added = await read.validate(request, newItem, NewItem)
+      const searched = await read.validate(request, search, Search)
+      if (added.issues || searched.issues) return new Response("Invalid signals", { status: 400 })
+      const { name } = added.value
+      const { query } = searched.value
 
-      if (itemName.length === 0) {
-        return reply.signals(listState.patch({ name: "" }))
-      }
+      if (name.length === 0) return reply.signals(newItem.reset())
 
-      const item = { id: nextItemId, name: itemName }
+      const item = { id: nextItemId, name }
       nextItemId += 1
       items.push(item)
 
-      if (!item.name.toLowerCase().includes(signals.query.trim().toLowerCase())) {
-        return reply.signals(listState.patch({ name: "" }))
-      }
+      if (!matches(item, query)) return reply.signals(newItem.reset())
 
       return reply.stream([
         event.remove("#empty-state"),
         event.patch(<ItemRow item={item} />, { selector: "#item-list", mode: "append" }),
-        event.signals(listState.patch({ name: "" }))
+        event.signals(newItem.reset())
       ])
     }
   }

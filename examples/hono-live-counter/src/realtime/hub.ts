@@ -1,7 +1,20 @@
+/** What one subscriber is doing. */
+type SubscriberState =
+  /** Between reads: `pending` changes arrived that it has not rendered for yet. */
+  | { readonly _tag: "counting"; readonly pending: number }
+  /** Waiting for the next change; `wake` resumes it. */
+  | { readonly _tag: "waiting"; readonly wake: () => void }
+  /** Left, or the bus closed: it gets no more changes. */
+  | { readonly _tag: "closed" }
+
 interface Subscriber {
-  queued: number
-  closed: boolean
-  resolve?: (() => void) | undefined
+  state: SubscriberState
+}
+
+const closeSubscriber = (subscriber: Subscriber): void => {
+  const before = subscriber.state
+  subscriber.state = { _tag: "closed" }
+  if (before._tag === "waiting") before.wake()
 }
 
 export class InvalidationBus {
@@ -12,14 +25,12 @@ export class InvalidationBus {
     if (this.#closed) return
 
     for (const subscriber of this.#subscribers) {
-      if (subscriber.closed) continue
-
-      if (subscriber.resolve !== undefined) {
-        const resolve = subscriber.resolve
-        subscriber.resolve = undefined
-        resolve()
-      } else {
-        subscriber.queued += 1
+      const { state } = subscriber
+      if (state._tag === "waiting") {
+        subscriber.state = { _tag: "counting", pending: 0 }
+        state.wake()
+      } else if (state._tag === "counting") {
+        subscriber.state = { _tag: "counting", pending: state.pending + 1 }
       }
     }
   }
@@ -28,10 +39,7 @@ export class InvalidationBus {
     if (this.#closed) return
     this.#closed = true
 
-    for (const subscriber of this.#subscribers) {
-      subscriber.closed = true
-      subscriber.resolve?.()
-    }
+    for (const subscriber of this.#subscribers) closeSubscriber(subscriber)
   }
 
   subscribe(signal?: AbortSignal): AsyncIterable<void> {
@@ -41,39 +49,37 @@ export class InvalidationBus {
       }
     }
 
-    const subscriber: Subscriber = { queued: 0, closed: false }
+    const subscriber: Subscriber = { state: { _tag: "counting", pending: 0 } }
     const subscribers = this.#subscribers
-    const closeSubscriber = () => {
-      subscriber.closed = true
-      const resolve = subscriber.resolve
-      subscriber.resolve = undefined
-      resolve?.()
-    }
+    const leave = () => closeSubscriber(subscriber)
 
-    signal?.addEventListener("abort", closeSubscriber, { once: true })
+    signal?.addEventListener("abort", leave, { once: true })
     subscribers.add(subscriber)
 
     return {
       async *[Symbol.asyncIterator]() {
         try {
-          while (!subscriber.closed) {
-            if (subscriber.queued > 0) {
-              subscriber.queued -= 1
+          for (;;) {
+            const { state } = subscriber
+            if (state._tag === "closed") return
+
+            if (state._tag === "counting" && state.pending > 0) {
+              subscriber.state = { _tag: "counting", pending: state.pending - 1 }
               yield
               continue
             }
 
-            // eslint-disable-next-line no-await-in-loop -- Async iterators wait for the next publish before yielding again.
-            await new Promise<void>((resolve) => {
-              subscriber.resolve = resolve
+            // Whoever wakes this, publish() or a close, sets the next state first.
+            // oxlint-disable-next-line no-await-in-loop
+            await new Promise<void>((wake) => {
+              subscriber.state = { _tag: "waiting", wake }
             })
-            subscriber.resolve = undefined
 
-            if (!subscriber.closed) yield
+            if (subscriber.state._tag !== "closed") yield
           }
         } finally {
-          signal?.removeEventListener("abort", closeSubscriber)
-          closeSubscriber()
+          signal?.removeEventListener("abort", leave)
+          leave()
           subscribers.delete(subscriber)
         }
       }

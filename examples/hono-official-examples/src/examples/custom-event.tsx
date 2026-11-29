@@ -1,8 +1,8 @@
 import { Hono } from "hono"
-import { reply, state, js, mod } from "datastar-kit"
+import { client, reply, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const eventState = state({ _eventDetails: "Waiting for event..." })
+const lastEvent = state("_lastEvent", { details: "Waiting for event..." })
 
 export const example = new Hono()
 
@@ -15,13 +15,15 @@ example.get("/", () =>
       source="https://data-star.dev/examples/custom_event"
     >
       <div class="stack">
-        <p
+        <event-clock
           id="custom-event-target"
           class="event-output"
-          data-signals={mod(eventState.defaults, { ifMissing: true })}
-          data-on:myevent={js`${eventState.refs._eventDetails} = evt.detail`}
-          data-text={js`${"Last Event Details: "} + ${eventState.refs._eventDetails}`}
-        ></p>
+          data-signals={lastEvent}
+          data-on:myevent={client([lastEvent], ({ $, evt }) => {
+            $._lastEvent.details = evt.detail
+          })}
+          data-text={client([lastEvent], ({ $ }) => `Last Event Details: ${$._lastEvent.details}`)}
+        ></event-clock>
       </div>
     </ExampleLayout>,
     {
@@ -29,7 +31,7 @@ example.get("/", () =>
       head: pageHead(
         <script
           type="module"
-          src="/public/custom-event.js"
+          src="/public/build/event-clock.js"
         />
       )
     }

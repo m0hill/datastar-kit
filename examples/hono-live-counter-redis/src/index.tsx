@@ -1,25 +1,23 @@
 import { serve } from "@hono/node-server"
 import { Hono } from "hono"
 import { event, reply, get, post } from "datastar-kit"
-import { invalidations } from "./realtime/hub.js"
+import { count, invalidations } from "./realtime/hub.js"
 
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-let count = 0
-
 const app = new Hono()
 
-const Count = () => (
+const Count = ({ value }: { readonly value: number }) => (
   <output
     id="count"
     aria-live="polite"
   >
-    {count}
+    {value}
   </output>
 )
 
-const Counter = () => (
+const Counter = ({ value }: { readonly value: number }) => (
   <main
     id="counter"
     data-init={get("/live")}
@@ -32,12 +30,12 @@ const Counter = () => (
     >
       Increment
     </button>{" "}
-    <Count />
+    <Count value={value} />
   </main>
 )
 
-app.get("/", () =>
-  reply.page(<Counter />, {
+app.get("/", async () =>
+  reply.page(<Counter value={await count.read()} />, {
     title: "Hono Redis live counter",
     head: [
       <script
@@ -49,22 +47,18 @@ app.get("/", () =>
 )
 
 app.get("/live", () =>
-  reply.stream(
-    async function* (signal) {
-      yield event.patch(<Count />)
-
-      for await (const _ of invalidations.subscribe(signal)) {
-        yield event.patch(<Count />)
-      }
-    },
+  reply.live(
+    (signal) => invalidations.subscribe(signal),
+    async () => [event.patch(<Count value={await count.read()} />)],
     { heartbeat: { intervalMs: 15_000, comment: "redis-live-counter" } }
   )
 )
 
 app.post("/increment", async () => {
-  count += 1
+  await count.increment()
   await invalidations.publish()
-  return reply.patch(<Count />)
+  // The live stream renders the new count in every open tab, this one included.
+  return reply.done()
 })
 
 app.notFound((c) => c.text("Not Found", 404))

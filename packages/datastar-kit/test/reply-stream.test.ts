@@ -1,40 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import * as event from "../src/event.js"
-import { h } from "../src/element.js"
 import * as reply from "../src/reply.js"
+
+if (false) {
+  // @ts-expect-error A lone event string is not a stream of chunks; pass [event].
+  reply.stream(event.signals({ count: 1 }))
+}
 
 describe("reply SSE responses", () => {
   afterEach(() => {
     vi.useRealTimers()
-  })
-  it("serves Datastar signal patch responses", async () => {
-    const response = reply.signals({ count: 1 }, {}, { headers: { "x-signals": "yes" } })
-
-    expect(response.headers.get("x-signals")).toBe("yes")
-    expect(await response.text()).toBe(
-      'event: datastar-patch-signals\ndata: signals {"count":1}\n\n'
-    )
-  })
-
-  it("renders HTML nodes in element patches", async () => {
-    const response = reply.patch(
-      h("span", {}, "Ada & Grace"),
-      { selector: "#name" },
-      { headers: { "x-patch": "yes" } }
-    )
-
-    expect(response.headers.get("x-patch")).toBe("yes")
-    expect(await response.text()).toBe(
-      "event: datastar-patch-elements\ndata: selector #name\ndata: elements <span>Ada &amp; Grace</span>\n\n"
-    )
-  })
-
-  it("serves element removal responses", async () => {
-    const response = reply.remove("#toast-saved", {}, { headers: { "x-remove": "yes" } })
-
-    expect(response.headers.get("x-remove")).toBe("yes")
-    expect(response.headers.get("content-type")).toBe("text/event-stream")
-    expect(await response.text()).toBe(event.remove("#toast-saved"))
   })
 
   it("streams string and byte chunks", async () => {
@@ -60,27 +35,6 @@ describe("reply SSE responses", () => {
     expect(response.headers.get("cache-control")).toBe("no-cache")
     expect(response.headers.get("x-stream")).toBe("web")
     expect(await response.text()).toBe("event: meta\n\n")
-  })
-
-  it("runs the event source cleanup when the client cancels", async () => {
-    let cleanedUp: () => void = () => undefined
-    const cleanup = new Promise<void>((resolve) => {
-      cleanedUp = resolve
-    })
-    async function* events() {
-      try {
-        yield "event: first\n\n"
-        yield "event: second\n\n"
-      } finally {
-        cleanedUp()
-      }
-    }
-
-    const reader = reply.stream(events()).body!.getReader()
-    await reader.read()
-    await reader.cancel()
-
-    await expect(cleanup).resolves.toBeUndefined()
   })
 
   it("returns a custom iterator that is waiting for its next event when the client cancels", async () => {

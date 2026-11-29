@@ -72,9 +72,8 @@ const encode = (golden: GoldenEvent): string => {
 
 // The SDK side of the conformance server: read the signals, answer with the described events.
 const respond = async (request: Request): Promise<string> => {
-  const input = await read.validate(request, GoldenInput)
-  if (input.issues) throw new Error(`Invalid golden input: ${JSON.stringify(input.issues)}`)
-  return reply.stream(input.value.events.map(encode)).text()
+  const input = GoldenInput.parse(await read.signals(request))
+  return reply.stream(input.events.map(encode)).text()
 }
 
 // Parses SSE text the way Datastar's golden runner compares it: events in order, each field's
