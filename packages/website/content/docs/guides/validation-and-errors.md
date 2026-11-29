@@ -48,7 +48,7 @@ Every state the server reads already holds its validation messages, so you never
 
 - Each field shows its first message.
 - An issue on a nested field, such as `address.city`, shows on its top-level field, `errors.address`.
-- An issue with no path shows on `errors._form`.
+- An issue with no path, or with a path that is not a field of the state, shows on `errors._form`. Render it in every form, with `<small data-text={contact.errors._form} />`: a message that lands there shows nowhere else.
 
 Pass your own issues for failures no schema reports, such as an email that is already registered:
 

@@ -101,6 +101,8 @@ const Page = () => (
         value={note.refs.title}
         error={note.errors.title}
       />
+      {/* Messages about no one field land here, so every form shows it. */}
+      <small data-text={note.errors._form}></small>
       <button type="submit">Add</button>
     </form>
     <input

@@ -201,7 +201,9 @@ result.value.email
   \`email\` shows in \`signup.errors.email\`.
 - \`signup.invalid(issues)\` sets each field's first message, sends issues with
   no path to \`_form\`, and clears every other message, so stale messages cannot
-  linger. \`signup.invalid([])\` clears them all; \`signup.reset()\` does too.
+  linger. Render \`signup.errors._form\` in every form
+  (\`<small data-text={signup.errors._form} />\`): a message with no field, such
+  as one from a schema's \`.refine()\`, goes there and shows nowhere else. \`signup.invalid([])\` clears them all; \`signup.reset()\` does too.
 - For a server-side failure no schema reports, pass your own issue:
   \`signup.invalid([{ message: "Taken", path: ["email"] }])\`, or omit \`path\`
   for a whole-form message.
