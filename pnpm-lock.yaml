@@ -239,7 +239,7 @@ importers:
         specifier: ^4.12.19
         version: 4.12.21
       sortablejs:
-        specifier: 1.15.6
+        specifier: ^1.15.6
         version: 1.15.6
       zod:
         specifier: ^4.4.3
@@ -249,10 +249,10 @@ importers:
         specifier: ^24.10.1
         version: 24.12.4
       '@types/sortablejs':
-        specifier: 1.15.8
+        specifier: ^1.15.8
         version: 1.15.8
       esbuild:
-        specifier: 0.28.2
+        specifier: ^0.28.2
         version: 0.28.2
       tsx:
         specifier: ^4.22.3
