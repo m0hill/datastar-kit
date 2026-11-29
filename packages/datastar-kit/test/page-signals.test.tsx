@@ -42,7 +42,7 @@ describe("a page that reads a state or ref", () => {
   it("throws for a ref no element sets", () => {
     expect(() =>
       reply.page(<button data-on:click={client([search], ({ $ }) => $.searchInput.focus())} />)
-    ).toThrow("data-ref={searchInput}")
+    ).toThrow("The page reads $searchInput")
   })
 
   it("counts the states a fetch action's filter sends and the signal a set writes", () => {

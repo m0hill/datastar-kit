@@ -38,7 +38,7 @@ export class UnplacedSignalError extends Error {
   constructor(readonly names: readonly string[]) {
     const listed = names.map((name) => `$${name}`).join(", ")
     super(
-      `The page reads ${listed}, but never puts ${names.length === 1 ? "it" : "them"} on itself, so Datastar would read undefined. Put each state on an element with data-signals={${names[0]}}, such as <main>, and set each ref with data-ref={${names[0]}} on its element.`
+      `The page reads ${listed}, but never puts ${names.length === 1 ? "it" : "them"} on itself, so Datastar would read undefined. Put a state on the page with data-signals={state} on an element such as <main>, and a ref with data-ref={ref} on the element it names.`
     )
   }
 }
