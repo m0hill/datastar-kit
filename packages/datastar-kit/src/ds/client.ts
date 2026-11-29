@@ -8,7 +8,10 @@
  * runtime is stock Datastar.
  *
  * The one rule: the function runs in the browser, so it cannot use variables from the server code
- * around it. Pass server values in through `args`, which are serialized as JSON.
+ * around it. Pass server values in through `args`, which are serialized as JSON. Nothing on the
+ * server can see what a function captured, so one that breaks the rule fails in the browser, when
+ * it runs, with a `ReferenceError` that names the variable and this fix. The lint rule
+ * `datastar-kit/no-server-capture` reports it while you type.
  *
  * The browser builds each function from its source with `Function(...)`, so a page that uses one
  * needs `'unsafe-eval'` in its Content-Security-Policy `script-src`, even in Datastar's CSP mode.
@@ -188,9 +191,25 @@ type EventParameter = "evt" | "patch"
 // Keyed by a registered symbol, which no element id or global name can shadow.
 const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
 
+// Appended to the browser's ReferenceError, which already names the variable.
+const captureHint =
+  ". If it is a variable from your server code: a client(...) function runs in the browser, so pass the value in its args object, as client((context, { value }) => ..., { value })."
+
+// What the browser builds once per function. Nothing on the server can see which variables a
+// function captured, so a captured server variable fails here, when the function runs; the wrapper
+// makes that error say why. `__name` is the one bundler helper a function may call.
+const browserSource = (source: string): string =>
+  [
+    "const __name = (target) => target;",
+    `const __explain = (error) => { throw error instanceof ReferenceError ? new ReferenceError(error.message + ${JSON.stringify(captureHint)}, { cause: error }) : error };`,
+    `const __fn = ${source};`,
+    "return (...params) => { try { const result = __fn(...params); return result instanceof Promise ? result.catch(__explain) : result } catch (error) { return __explain(error) } }",
+    `//# sourceURL=${sourceName(source)}`
+  ].join("\n")
+
 const call = (source: string, args: ClientArgs | undefined, event: EventParameter): string =>
-  `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
-    `${source}\n//# sourceURL=${sourceName(source)}`
+  `return ((fns, code) => fns.get(code) ?? fns.set(code, Function(decodeURIComponent(code))()).get(code))(${cache}, ${encode(
+    browserSource(source)
   )})({ $, el, evt: ${event}, ${actions} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})
   )})))`

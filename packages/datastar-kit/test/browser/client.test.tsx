@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { client, ref, state } from "../../src/index.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
@@ -247,5 +247,43 @@ describe("client(...) on data-on-signal-patch", () => {
 
     query("#bump").click()
     await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":1}}')
+  })
+})
+
+// Last in the file: before 1.0.3, Datastar stops applying signal changes after a handler throws.
+describe("client(...) that uses a server variable", () => {
+  const explained = (error: unknown): string | undefined =>
+    error instanceof ReferenceError ? error.message : undefined
+
+  it("says to pass the value in args when the handler runs", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const serverLimit = 3
+    await mount(
+      <button
+        id="capture"
+        type="button"
+        // oxlint-disable-next-line datastar-kit/no-server-capture -- the mistake under test.
+        data-on:click={client(({ el }) => {
+          el.dataset.limit = String(serverLimit)
+        })}
+      />
+    )
+
+    const failed = new Promise<ErrorEvent>((resolve) => {
+      window.addEventListener(
+        "error",
+        (event) => {
+          event.preventDefault()
+          resolve(event)
+        },
+        { once: true }
+      )
+    })
+    query("#capture").click()
+    await failed
+
+    const messages = logged.mock.calls.flat().map(explained)
+    logged.mockRestore()
+    expect(messages.join()).toMatch(/serverLimit.*pass the value in its args object/)
   })
 })

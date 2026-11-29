@@ -105,7 +105,8 @@ browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
   \`client(({ el }) => el.focus())\`.
 - The function cannot use server variables: the browser does not have them. Pass
   server values in \`args\`, which travel as JSON. The lint rule
-  \`no-server-capture\` reports a captured variable.
+  \`no-server-capture\` reports a captured variable. Without it, the mistake
+  shows only in the browser console, when the function runs.
 - It receives the fetch actions \`get\`, \`post\`, \`put\`, \`patch\`, \`del\` and
   \`query\`, with the same options as the top-level ones.
 - A page that uses \`client(...)\` needs \`'unsafe-eval'\` in its
