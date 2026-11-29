@@ -45,11 +45,13 @@ type SignalRefFor<Value extends SignalValue, Name extends string> = [Value] exte
     ? StateSignalRefs<Value, Name>
     : Signal<Value, Name>
 
+// A patch holds a field's own type: `null` only where the field declares it. Datastar removes a
+// signal patched to `null`, and a removed field would no longer hold what its ref is typed as.
 type StatePatchValue<Value extends SignalValue> = [Value] extends [readonly SignalValue[]]
-  ? Value | null
+  ? Value
   : [Value] extends [SignalState]
-    ? StatePatch<Value> | null
-    : Value | null
+    ? StatePatch<Value>
+    : Value
 
 /** Nested typed Datastar signal references for a `state(...)` object. */
 export type StateSignalRefs<T extends SignalState, Prefix extends string = ""> = {
@@ -248,8 +250,8 @@ const buildState = <T extends SignalState, Name extends string>(
   const initialWith = (values: StatePatch<T> | undefined): SignalState =>
     values === undefined
       ? structuredClone(initial)
-      : // SAFETY: every StatePatch value is a SignalValue or null; TypeScript cannot prove that for
-        // a generic mapped type.
+      : // SAFETY: every StatePatch value is a SignalValue; TypeScript cannot prove that for a
+        // generic mapped type.
         mergeSignalState(initial, values as SignalState)
 
   return {
@@ -257,7 +259,7 @@ const buildState = <T extends SignalState, Name extends string>(
     [stateDefaults]: { ...initial, ...clearedErrors },
     refs,
     patch(values) {
-      // SAFETY: as in initialWith(), StatePatch values are always SignalValues or null.
+      // SAFETY: as in initialWith(), StatePatch values are always SignalValues.
       return { [name]: structuredClone(values as SignalState) }
     },
     from(values) {

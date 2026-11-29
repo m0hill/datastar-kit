@@ -76,15 +76,21 @@ describe("state helpers", () => {
     expect(form.refs.errors.name.toDatastarExpression()).toBe("$form.errors.name")
   })
 
-  it("allows null patches to remove signals", () => {
-    const form = state("form", { name: "", errors: { name: "", email: "" } })
+  it("takes null only for a field that declares it", () => {
+    const form = state<{ name: string; due: string | null; address: { city: string } }, "form">(
+      "form",
+      { name: "", due: null, address: { city: "" } }
+    )
 
-    expect(form.patch({ name: null, errors: { email: null } })).toEqual({
-      form: { name: null, errors: { email: null } }
-    })
-    expect(form.reset({ errors: null })).toEqual({
-      form: { name: "", errors: null, _errors: { name: "", errors: "", _form: "" } }
-    })
+    expect(form.patch({ due: null })).toEqual({ form: { due: null } })
+
+    // Datastar removes a signal patched to null, which a ref typed as a string would then miss.
+    // @ts-expect-error -- name is a string
+    form.patch({ name: null })
+    // @ts-expect-error -- address is an object
+    form.from({ address: null })
+    // @ts-expect-error -- city is a string
+    form.reset({ address: { city: null } })
   })
 
   it("resets defaults with optional nested overrides", () => {
