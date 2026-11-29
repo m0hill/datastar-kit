@@ -16,7 +16,7 @@ pnpm --filter datastar-kit exec playwright install chromium
 
 The second command downloads the headless Chromium used by the SDK's browser tests, which run in [Vitest Browser Mode](https://vitest.dev/guide/browser/).
 
-This is a pnpm workspace. The SDK lives in `packages/datastar-kit`, the docs site in `packages/website`, and runnable integrations in `examples/*`.
+This is a pnpm workspace. The SDK lives in `packages/datastar-kit`, its Effect bindings in `packages/effect`, its lint rules in `packages/oxlint-plugin`, the docs site in `packages/website`, and runnable integrations in `examples/*`.
 
 ## Common commands
 
@@ -47,6 +47,8 @@ See the `dev:*` scripts in the root `package.json` for the full list (Hono, Elys
 
 ```
 packages/datastar-kit   # the published SDK
+packages/effect         # @datastar-kit/effect: read and reply as Effects
+packages/oxlint-plugin  # @datastar-kit/oxlint-plugin: lint rules for apps
 packages/website        # docs site (datastar-kit.dev)
 examples/*              # standalone workspace packages, one integration each
 ```
@@ -61,34 +63,43 @@ Documentation pages live in `packages/website/content/docs/*.md` and are compile
 
 - `sse.ts` — low-level Datastar SSE event and comment encoders.
 - `event.ts` — renders HTML nodes into Datastar SSE chunks for streams.
-- `reply.ts` — turns rendered HTML and SSE chunks into native `Response` objects.
+- `reply.ts` — turns rendered HTML and SSE chunks into native `Response` objects, including the long-lived `reply.live` stream.
+- `page.ts` — renders the full HTML document `reply.page` sends, and runs the page checks.
 - `navigation.ts` — builds safe navigation scripts used by the navigation helpers.
 
 ### HTML, JSX, and h()
 
 - `html.ts` — the internal HTML node model plus `renderToString` and `unsafeHtml`.
-- `html-attributes.ts` — attribute typing, React-style attribute aliases, and the list of known tags.
+- `html-attributes.ts` — per-element attribute types and the list of known tags.
+- `data-attributes.ts` — `dataAttrs`, for plain custom `data-*` attributes.
 - `element.ts` — the element core shared by `h()` and JSX: prop normalization, components, `Fragment`, and `h`.
 - `jsx-runtime.ts` / `jsx-dev-runtime.ts` — automatic JSX runtime entrypoints and the intrinsic element types.
 
 ### Datastar authoring (`src/ds`)
 
-- `index.ts` — internal barrel re-exported by the root package.
-- `actions.ts` — Datastar action expressions (`get`, `post`, ...).
+- `actions.ts` — the fetch actions (`get`, `post`, ...).
 - `expression.ts` — Datastar expression serialization, and `unsafeExpression`.
 - `client.ts` — `client(...)`: browser code written as TypeScript functions.
-- `signals.ts` — signal refs, `ref(...)`, and name validation.
-- `state.ts` — named, typed signal state for one piece of UI.
+- `signals.ts` — signal refs, `ref(...)`, `set` and `toggle`, and name validation.
+- `state.ts` — named, typed signal state for one piece of UI, with its validation messages.
+- `signal-filter.ts` — signal filters built from states, refs, or a `RegExp`.
+- `signal-reads.ts` — which signals a value reads, for the page checks.
+- `page-signals.ts` — the page checks: every signal read is placed, placed once, and field messages come with `errors._form`.
+- `attribute-names.ts` — which attribute names Datastar accepts, and the fix for each one it would ignore.
 - `attributes.ts`, `attribute-metadata.ts`, `attribute-types.ts`, `modifiers.ts`, `modifier-rendering.ts` — `data-*` attribute typing and modifier rendering.
 - `attribute-authoring.ts` — turns signal refs, `mod()` values, and expressions into rendered `data-*` attributes for the element core.
 
 ### Request boundary
 
 - `read.ts` — decodes Datastar signal payloads from native `Request` values. Generic query params, form posts, multipart uploads, JSON APIs, auth, and request context stay in the consuming app.
+- `standard-schema.ts` — the Standard Schema types `read.validate` accepts.
 
 ### Other
 
-- `index.ts` / `types.ts` — public root exports and shared types.
+- `index.ts` / `types.ts` — public root exports and shared types. There is no internal barrel: `index.ts` lists every export.
+- `values.ts` — the runtime type guards; lint allows `typeof` nowhere else.
+- `lint.ts` — the `datastar-kit/lint` entry: the attribute-name rules, for the oxlint plugin.
+- `testing.ts` — the `datastar-kit/testing` entry: decodes SSE responses in app tests.
 
 ## Design constraints
 
