@@ -99,6 +99,19 @@ const sseResponse = (body: BodyInit, init: StreamResponseInit): Response =>
 const encodeChunk = (chunk: SseChunkInput): Uint8Array =>
   chunk instanceof Uint8Array ? chunk : textEncoder.encode(chunk)
 
+/** Where a response stream is in its life. A heartbeat state holds the timer it must clear. */
+type StreamState =
+  /** Created; the browser has not asked for a chunk yet. */
+  | { readonly _tag: "unread" }
+  /** Being read, with no heartbeat. */
+  | { readonly _tag: "open" }
+  /** Being read; the first heartbeat goes out when its delay passes. */
+  | { readonly _tag: "firstHeartbeatDue"; readonly timer: Timer }
+  /** Being read; a heartbeat goes out every interval. */
+  | { readonly _tag: "heartbeating"; readonly timer: Timer }
+  /** Finished, failed, or cancelled: no timer runs and nothing more is sent. */
+  | { readonly _tag: "closed" }
+
 const readableStreamFrom = (
   events: SseStreamInput | SseStreamSource,
   heartbeat?: SseHeartbeatOptions
@@ -112,54 +125,60 @@ const readableStreamFrom = (
   // pending next(), so an idle source would not hear about the disconnect until its next event.
   const iterator =
     Symbol.asyncIterator in source ? source[Symbol.asyncIterator]() : source[Symbol.iterator]()
-  let closed = false
-  let started = false
-  let initial: Timer | undefined
-  let interval: Timer | undefined
+  let state: StreamState = { _tag: "unread" }
+  const isClosed = (): boolean => state._tag === "closed"
 
-  const cleanup = () => {
-    closed = true
-    clearTimeout(initial)
-    clearInterval(interval)
+  const close = () => {
+    if (state._tag === "firstHeartbeatDue") clearTimeout(state.timer)
+    if (state._tag === "heartbeating") clearInterval(state.timer)
+    state = { _tag: "closed" }
+  }
+
+  // Closes the stream and tells the source to stop.
+  const release = () => {
+    close()
+    disconnected.abort()
+    void iterator.return?.()
+  }
+
+  // The state a stream enters at its first read, which is when its heartbeat starts.
+  const opened = (controller: ReadableStreamDefaultController<Uint8Array>): StreamState => {
+    if (heartbeat === undefined) return { _tag: "open" }
+    const comment = encodeChunk(event.comment(heartbeat.comment ?? "heartbeat"))
+    const intervalMs = heartbeat.intervalMs ?? 15_000
+    const beat = () => {
+      if ((controller.desiredSize ?? 0) > 0) controller.enqueue(comment)
+    }
+    return {
+      _tag: "firstHeartbeatDue",
+      timer: setTimeout(() => {
+        beat()
+        state = { _tag: "heartbeating", timer: setInterval(beat, intervalMs) }
+      }, heartbeat.initialDelayMs ?? intervalMs)
+    }
   }
 
   return new ReadableStream({
     async pull(controller) {
-      if (heartbeat !== undefined && !started) {
-        started = true
-        const comment = event.comment(heartbeat.comment ?? "heartbeat")
-        const intervalMs = heartbeat.intervalMs ?? 15_000
-        const tick = () => {
-          if (!closed && (controller.desiredSize ?? 0) > 0) controller.enqueue(encodeChunk(comment))
-        }
-        initial = setTimeout(() => {
-          initial = undefined
-          tick()
-          if (!closed) interval = setInterval(tick, intervalMs)
-        }, heartbeat.initialDelayMs ?? intervalMs)
-      }
+      if (state._tag === "unread") state = opened(controller)
 
       try {
         const result = await iterator.next()
-        if (closed) return
+        if (isClosed()) return
         if (result.done === true) {
-          cleanup()
+          close()
           controller.close()
           return
         }
         controller.enqueue(encodeChunk(result.value))
       } catch (error) {
         // An errored stream is never cancelled, so release the source here.
-        cleanup()
-        disconnected.abort()
-        void iterator.return?.()
+        release()
         throw error
       }
     },
     cancel() {
-      cleanup()
-      disconnected.abort()
-      void iterator.return?.()
+      release()
     }
   })
 }
@@ -270,6 +289,21 @@ export type LiveRender = readonly SseChunkInput[]
 /** Changes to the resource a live stream shows. Each item means "render again"; its value is unused. */
 export type LiveChanges = (signal: AbortSignal) => AsyncIterable<unknown>
 
+/** What the change feed of a live stream has done. */
+type LiveFeed =
+  | { readonly _tag: "open" }
+  /** No more changes will come: the feed finished, or the browser left. */
+  | { readonly _tag: "ended" }
+  | { readonly _tag: "failed"; readonly error: unknown }
+
+/** What a live stream does next. */
+type LiveStep =
+  | { readonly _tag: "send"; readonly chunk: SseChunkInput }
+  | { readonly _tag: "fail"; readonly error: unknown }
+  | { readonly _tag: "render" }
+  | { readonly _tag: "wait" }
+  | { readonly _tag: "finish" }
+
 // A hand-written iterator rather than a generator, so a disconnect ends an idle stream at once
 // instead of waiting behind a pending next().
 const liveEvents = (
@@ -278,19 +312,22 @@ const liveEvents = (
   signal: AbortSignal
 ): AsyncIterator<SseChunkInput> => {
   const source = changes[Symbol.asyncIterator]()
+  // Rendered events not yet sent.
   const queue: SseChunkInput[] = []
-  let stale = true
-  let ended = false
-  let failure: { readonly error: unknown } | undefined
-  let waiting: (() => void) | undefined
+  let feed: LiveFeed = { _tag: "open" }
+  // Whether the browser has the latest data. Nothing is rendered at first, so it starts stale.
+  let view: "stale" | "current" = "stale"
+  // Set while next() waits for a change, or for the feed to end.
+  let wakeReader: (() => void) | undefined
 
   const wake = () => {
-    const current = waiting
-    waiting = undefined
+    const current = wakeReader
+    wakeReader = undefined
     current?.()
   }
-  const end = () => {
-    ended = true
+  // A failed feed stays failed, so ending it afterwards cannot hide the error.
+  const endFeed = () => {
+    if (feed._tag === "open") feed = { _tag: "ended" }
     wake()
   }
 
@@ -300,38 +337,56 @@ const liveEvents = (
         // oxlint-disable-next-line no-await-in-loop
         const result = await source.next()
         if (result.done === true) break
-        stale = true
+        view = "stale"
         wake()
       }
     } catch (error) {
-      failure = { error }
+      feed = { _tag: "failed", error }
     } finally {
-      end()
+      endFeed()
     }
   }
   void pump()
 
+  // Rendered events go out first, then a failure. A stale view is rendered even after the feed
+  // ended, so its last change still reaches the browser.
+  const nextStep = (): LiveStep => {
+    const chunk = queue.shift()
+    if (chunk !== undefined) return { _tag: "send", chunk }
+    if (feed._tag === "failed") return { _tag: "fail", error: feed.error }
+    if (signal.aborted) return { _tag: "finish" }
+    if (view === "stale") return { _tag: "render" }
+    if (feed._tag === "ended") return { _tag: "finish" }
+    return { _tag: "wait" }
+  }
+
   return {
     async next() {
       for (;;) {
-        const chunk = queue.shift()
-        if (chunk !== undefined) return { done: false, value: chunk }
-        if (failure !== undefined) throw failure.error
-        if (signal.aborted || (ended && !stale)) return { done: true, value: undefined }
-        if (stale) {
-          stale = false
-          // oxlint-disable-next-line no-await-in-loop
-          queue.push(...(await render()))
-          continue
+        const step = nextStep()
+        switch (step._tag) {
+          case "send":
+            return { done: false, value: step.chunk }
+          case "fail":
+            throw step.error
+          case "finish":
+            return { done: true, value: undefined }
+          case "render":
+            view = "current"
+            // oxlint-disable-next-line no-await-in-loop
+            queue.push(...(await render()))
+            break
+          case "wait":
+            // oxlint-disable-next-line no-await-in-loop
+            await new Promise<void>((resolve) => {
+              wakeReader = resolve
+            })
+            break
         }
-        // oxlint-disable-next-line no-await-in-loop
-        await new Promise<void>((resolve) => {
-          waiting = resolve
-        })
       }
     },
     async return() {
-      end()
+      endFeed()
       // Ends a source that ignores the abort signal at its next change, instead of never.
       await source.return?.()
       return { done: true, value: undefined }
