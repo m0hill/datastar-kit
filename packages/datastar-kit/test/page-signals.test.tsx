@@ -67,4 +67,22 @@ describe("a page that reads a state or ref", () => {
       reply.page([], { head: <meta data-init={client([form], ({ $ }) => void $.form.title)} /> })
     ).toThrow("$form")
   })
+
+  it("throws when it puts a state or ref on itself twice", () => {
+    expect(() =>
+      reply.page(
+        <main data-signals={form}>
+          <section data-signals={form.from({ title: "Draft" })} />
+        </main>
+      )
+    ).toThrow("The page puts $form on itself more than once")
+    expect(() =>
+      reply.page(
+        <main>
+          <input data-ref={search} />
+          <input data-ref={search} />
+        </main>
+      )
+    ).toThrow("$searchInput")
+  })
 })

@@ -42,13 +42,22 @@ export class UnplacedSignalError extends Error {
 }
 
 /**
- * Checks that a page puts every state and ref it reads on itself.
+ * Checks that a page puts every state and ref it reads on itself, and each one only once.
  *
  * @throws {@link UnplacedSignalError} When it reads one it never puts there.
+ * @throws {TypeError} When it puts one there twice, since both would share one signal.
  */
 export const assertPagePlacesSignals = (page: HtmlChild): void => {
   const use = mergeSignalUses(usesIn(page))
-  const placed = new Set(use.places)
+  const placed = new Set<string>()
+  const repeated = new Set<string>()
+  for (const name of use.places) (placed.has(name) ? repeated : placed).add(name)
+  if (repeated.size > 0) {
+    const listed = [...repeated].map((name) => `$${name}`).join(", ")
+    throw new TypeError(
+      `The page puts ${listed} on itself more than once. Each placement names the same signal, so only one takes effect: a second data-signals sets no values, and a second data-ref replaces the first element. Put each state and ref on the page once. To change a state's values afterwards, send reply.signals(state.patch(values)).`
+    )
+  }
   const unplaced = [...new Set(use.reads)].filter((name) => !placed.has(name))
   if (unplaced.length > 0) throw new UnplacedSignalError(unplaced)
 }
