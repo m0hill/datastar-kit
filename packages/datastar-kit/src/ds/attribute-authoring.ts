@@ -8,6 +8,7 @@ import {
   takesSignalName,
   type ResolvedDatastarAttribute
 } from "./attribute-metadata.js"
+import { ClientExpr } from "./client.js"
 import { isExpr, toJs } from "./expression.js"
 import { renderDatastarModifierSuffixes } from "./modifier-rendering.js"
 import { isDatastarModifiedValue } from "./modifiers.js"
@@ -79,6 +80,10 @@ const normalizeDatastarValue = (
 
   if (authored instanceof Signal && resolved !== undefined && takesSignalName(resolved)) {
     return authored.name
+  }
+
+  if (authored instanceof ClientExpr && resolved?.definition.name === "data-on-signal-patch") {
+    return authored.toSignalPatchExpression()
   }
 
   const value =

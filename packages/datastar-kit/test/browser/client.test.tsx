@@ -202,6 +202,27 @@ describe("ref(...)", () => {
   })
 })
 
+describe("client(...) beside page globals", () => {
+  // A browser exposes each element with an id as a global of that name.
+  it("receives the event when an element's id is patch", async () => {
+    await mount(
+      <main>
+        <section id="patch">Patch notes</section>
+        <button
+          id="clicked"
+          type="button"
+          data-on:click={client(({ evt, el }) => {
+            el.dataset.received = evt.type
+          })}
+        />
+      </main>
+    )
+
+    query("#clicked").click()
+    expect(query("#clicked").dataset.received).toBe("click")
+  })
+})
+
 const patchLog = state("patchLog", { seen: "", count: 0 })
 
 describe("client(...) on data-on-signal-patch", () => {

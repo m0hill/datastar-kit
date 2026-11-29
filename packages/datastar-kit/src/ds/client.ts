@@ -180,33 +180,44 @@ const sourceName = (source: string): string => {
   return `datastar-kit/client-${(hash >>> 0).toString(36)}.js`
 }
 
-// Datastar hands data-on-signal-patch its patch as `patch` and leaves `evt` undefined there; no
-// other attribute declares `patch`, so `typeof` tells the two apart without a ReferenceError.
-const eventOrPatch = 'typeof patch === "undefined" ? evt : patch'
+// Where Datastar puts what the function receives as `evt`. It hands data-on-signal-patch its patch
+// as `patch` and leaves `evt` undefined there. The attribute decides which one is read when it
+// renders: `patch` anywhere else would be a page global, such as an element with that id.
+type EventParameter = "evt" | "patch"
 
 // Keyed by a registered symbol, which no element id or global name can shadow.
 const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
 
-const call = (source: string, args: ClientArgs | undefined): string =>
+const call = (source: string, args: ClientArgs | undefined, event: EventParameter): string =>
   `return ((fns, code) => fns.get(code) ?? fns.set(code, Function("const __name = (target) => target; return " + decodeURIComponent(code))()).get(code))(${cache}, ${encode(
     `${source}\n//# sourceURL=${sourceName(source)}`
-  )})({ $, el, evt: ${eventOrPatch}, ${actions} }, JSON.parse(decodeURIComponent(${encode(
+  )})({ $, el, evt: ${event}, ${actions} }, JSON.parse(decodeURIComponent(${encode(
     JSON.stringify(args ?? {})
   )})))`
 
-class ClientExpr<E, El, R> extends ExprBase implements ClientFn<E, El, R> {
+/** @internal A `client(...)` function, as the attribute it is placed on renders it. */
+export class ClientExpr<E = unknown, El = unknown, R = unknown>
+  extends ExprBase
+  implements ClientFn<E, El, R>
+{
   declare readonly [clientBase]: true
   declare readonly [clientSite]: (evt: E, el: El) => R
 
   constructor(
-    private readonly code: string,
+    private readonly source: string,
+    private readonly args: ClientArgs | undefined,
     roots: readonly string[]
   ) {
     super(roots)
   }
 
   toDatastarExpression(): string {
-    return this.code
+    return call(this.source, this.args, "evt")
+  }
+
+  /** The expression for `data-on-signal-patch`, where `evt` is the patch Datastar applied. */
+  toSignalPatchExpression(): string {
+    return call(this.source, this.args, "patch")
   }
 }
 
@@ -281,6 +292,7 @@ const clientExpr = (
   args: ClientArgs | undefined
 ): AnyClientFn =>
   new ClientExpr(
-    call(sourceOf(fn), args),
+    sourceOf(fn),
+    args,
     states.map((item) => item.name)
   )
