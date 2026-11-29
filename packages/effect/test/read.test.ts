@@ -39,6 +39,9 @@ if (false) {
   const draft = state("draft", { title: "", _local: "" })
   // @ts-expect-error Datastar never sends "_local", so this schema could never pass.
   void read.decode(draft, Schema.Struct({ title: Schema.String, _local: Schema.String }))
+  const menu = state("_menu", { open: false })
+  // @ts-expect-error Datastar never sends a state whose name starts with "_".
+  void read.decode(menu, Schema.Struct({ open: Schema.Boolean }))
 }
 
 const valid = { email: "ada@example.com", address: { city: "London" } }
