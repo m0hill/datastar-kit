@@ -92,6 +92,10 @@ const bodyOf = (request: Request): Promise<string> => {
  * To read the signals of one `state(...)`, use {@link validate}. Both can be called any number of
  * times on one request, for example to read two states.
  *
+ * Unless the method is `GET` or `DELETE`, this reads the request's body, which a `Request` gives
+ * out once: afterwards `request.text()`, `request.json()` and `request.clone()` fail. To use the
+ * body yourself as well, read it first and pass the text to {@link parseSignals}.
+ *
  * @param request Native request received by a Datastar action handler.
  * @returns Parsed Datastar signal state.
  * @throws {@link SignalParseError} When the Datastar signal payload is not valid JSON.
@@ -135,7 +139,8 @@ export type StateNameCheck<Name extends string> = Name extends `_${string}`
  * the state, so they line up with its keys. When the request sent none of the state's signals,
  * the schema receives `undefined` and reports that as an issue. The browser never sends a name
  * starting with `_`, so the state's name must not start with one, and every top-level field the
- * schema reads must be a field of the state that does not start with one either.
+ * schema reads must be a field of the state that does not start with one either. Like
+ * {@link signals}, it reads the request's body, so nothing else can read the body afterwards.
  *
  * @param request Native request received by a Datastar action handler.
  * @param state State whose signals to validate.

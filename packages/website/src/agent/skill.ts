@@ -184,6 +184,9 @@ const Signup = () => (
 - \`reply.page(...)\` throws \`UnplacedSignalError\` when the page reads a state it
   never puts on itself, or a \`ref(...)\` no element sets with \`data-ref\`. Fix it
   by adding the state to a \`data-signals\` on the page, not by removing the reader.
+  It also throws when a state or ref is put on the page twice. Fragments sent
+  with \`reply.patch(...)\` are not checked: a state a fragment reads must
+  already be on the page.
 
 ## Reading signals at the request boundary
 

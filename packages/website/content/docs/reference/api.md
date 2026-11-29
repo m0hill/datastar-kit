@@ -108,7 +108,7 @@ raw Datastar source.
 | `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.                                                                                                           |
 | `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.                                                                                               |
 
-`GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON.
+`GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON, which leaves it unreadable for anything else; to use the body yourself too, read it first and pass the text to `read.parseSignals`.
 
 `read.validate` accepts any [Standard Schema](https://standardschema.dev) validator, such as Zod, Valibot, or ArkType. It resolves to the schema's result: `{ value }` with the typed output on success, or `{ issues }` on failure. Validation failures are returned, not thrown; malformed payloads still throw `SignalParseError` or `SignalShapeError`. Show them with `reply.signals(state.invalid(result.issues))`.
 

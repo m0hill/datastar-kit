@@ -86,7 +86,7 @@ A page with several pieces of UI lists their states:
 <main data-signals={[signup, search]} />
 ```
 
-`reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a command or fetch action that sends it is bound. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. Fragments sent with `reply.patch(...)` are not checked, since they land on a page that already holds its states.
+`reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a command or fetch action that sends it is bound. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. It also throws when the page puts one state or ref on itself twice, since both placements name one signal, and when it shows a state's field messages without `errors._form`. Fragments sent with `reply.patch(...)` get none of these checks, since they land on a page the server cannot see: a fragment that reads a state the page never placed reads `undefined` in the browser.
 
 Two states on one page need different names, because states with the same name share signals. Listing two with the same name throws when the page renders. When the same piece of UI appears several times, such as an edit form per row, put the row in the name: ``state(`row${id}`, { ... })``.
 
@@ -207,7 +207,7 @@ result.value.email
 
 Datastar Kit decodes the transport and verifies that the payload is a JSON object signal tree. Your application still owns schema validation and domain validation. See [Validation and errors](validation-and-errors.md).
 
-`GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON. For ordinary HTML forms, multipart uploads, and non-Datastar APIs, use platform or framework readers instead.
+`GET` and `DELETE` actions read the `datastar` query parameter. Other methods read the request body as JSON. A request gives its body out once, so after `read.validate` or `read.signals` nothing else can read it: `request.json()`, `request.clone()` and a framework's own body helpers fail. If you need the body text too, read it first and pass it to `read.parseSignals({ method, url, body })`. For ordinary HTML forms, multipart uploads, and non-Datastar APIs, use platform or framework readers instead.
 
 ## Signal names
 
