@@ -98,8 +98,24 @@ browser, and the attribute types it: \`data-on:keydown\` gives \`evt\` a
 />
 \`\`\`
 
-- To set or flip one signal, skip the function: \`menu.refs.open.toggle()\`,
-  \`form.refs.title.set("")\`. Use \`client\` when there is real logic.
+Pick the smallest tool that does the job:
+
+- One assignment: no function. \`menu.refs.open.toggle()\`,
+  \`form.refs.title.set("")\`.
+- A request: no function. \`post("/todos")\`, with \`mod(...)\` for debounce or
+  \`prevent\`.
+- A few lines of glue: \`client(...)\`. A condition before a request, a key
+  check, focus, a derived value for \`data-show\` or \`data-text\`.
+- Anything longer than about ten lines, anything with its own setup and
+  cleanup, and anything that uses a library: a custom element, described below.
+  A \`client\` function's source is sent inside every attribute that uses it, so
+  a long one on each row of a list is sent once per row, and its mistakes show
+  only in the browser.
+- If the server can decide it, let the server decide: send a request and patch
+  the result, and write no browser logic.
+
+Rules for a \`client\` function:
+
 - \`$\` holds the listed states, writable: \`$.search.q\`. List every state the
   function reads or writes, and leave the list out when it uses none:
   \`client(({ el }) => el.focus())\`.
