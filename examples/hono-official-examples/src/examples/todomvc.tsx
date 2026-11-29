@@ -19,14 +19,22 @@ const initialTodos: Todo[] = [
   { text: "Profit", completed: false }
 ]
 
-let mode = 0
+// Which todos the list shows.
+const filters = ["all", "pending", "completed"] as const
+type Filter = (typeof filters)[number]
+
+let filter: Filter = "all"
 let editingIndex: number | undefined
 let todos: Todo[] = structuredClone(initialTodos)
 
 const visibleTodos = () =>
   todos
     .map((todo, index) => ({ todo, index }))
-    .filter(({ todo }) => (mode === 1 ? !todo.completed : mode === 2 ? todo.completed : true))
+    .filter(({ todo }) => {
+      if (filter === "pending") return !todo.completed
+      if (filter === "completed") return todo.completed
+      return true
+    })
 
 const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
   if (editingIndex === index) {
@@ -90,10 +98,10 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
   )
 }
 
-const ModeButton = ({ value, label }: { value: number; label: string }) => (
+const FilterButton = ({ value, label }: { value: Filter; label: string }) => (
   <button
-    class={mode === value ? "small info" : "small"}
-    data-on:click={put(`/examples/todomvc/mode/${value}`)}
+    class={filter === value ? "small info" : "small"}
+    data-on:click={put(`/examples/todomvc/filter/${value}`)}
   >
     {label}
   </button>
@@ -162,16 +170,16 @@ const TodoMvc = () => {
         <span>
           <strong>{pending}</strong> items pending
         </span>
-        <ModeButton
-          value={0}
+        <FilterButton
+          value="all"
           label="All"
         />
-        <ModeButton
-          value={1}
+        <FilterButton
+          value="pending"
           label="Pending"
         />
-        <ModeButton
-          value={2}
+        <FilterButton
+          value="completed"
           label="Completed"
         />
         <button
@@ -271,8 +279,10 @@ example.put("/cancel", () => {
   return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })
 
-example.put("/mode/:mode", (c) => {
-  mode = Math.max(0, Math.min(2, Number(c.req.param("mode"))))
+example.put("/filter/:filter", (c) => {
+  const requested = filters.find((name) => name === c.req.param("filter"))
+  if (requested === undefined) return c.notFound()
+  filter = requested
   editingIndex = undefined
   return reply.patch(<TodoMvc />)
 })
@@ -292,7 +302,7 @@ example.delete("/:id", (c) => {
 
 example.put("/reset", () => {
   todos = structuredClone(initialTodos)
-  mode = 0
+  filter = "all"
   editingIndex = undefined
   return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })
