@@ -135,6 +135,10 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
               data-bind={newProject.refs.description}
             ></textarea>
           </Field>
+          <small
+            class="text-danger text-[13px] font-medium min-h-4"
+            data-text={newProject.errors._form}
+          ></small>
           <button
             type="submit"
             class="btn-primary"
@@ -365,6 +369,10 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         </select>
       </label>
     </div>
+    <small
+      class="text-danger text-[13px] font-medium min-h-4"
+      data-text={newIssue.errors._form}
+    ></small>
     <div class="flex justify-end gap-2 pt-4 border-t border-border">
       <button
         type="button"

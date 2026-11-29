@@ -93,6 +93,7 @@ const ContactForm = () => (
       field={editForm.refs.email}
       error={editForm.errors.email}
     />
+    <small data-text={editForm.errors._form}></small>
     <div role="group">
       <button
         class="success"

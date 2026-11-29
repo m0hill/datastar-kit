@@ -86,6 +86,12 @@ const EditingRow = ({ index }: { index: number }) => (
         data-show={contact.errors.email}
         data-text={contact.errors.email}
       ></small>
+      <small
+        class="field-error"
+        style="display: none"
+        data-show={contact.errors._form}
+        data-text={contact.errors._form}
+      ></small>
     </td>
     <td>
       <button

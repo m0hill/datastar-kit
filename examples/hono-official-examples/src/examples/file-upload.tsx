@@ -72,6 +72,12 @@ example.get("/", () =>
           data-show={upload.errors.files}
           data-text={upload.errors.files}
         ></small>
+        <small
+          class="field-error"
+          style="display: none"
+          data-show={upload.errors._form}
+          data-text={upload.errors._form}
+        ></small>
         <button
           class="warning"
           data-attr:disabled={client([upload], ({ $ }) => $.upload.files.length === 0)}

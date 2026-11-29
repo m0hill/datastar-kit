@@ -81,6 +81,7 @@ const TodoPage = ({ todos }: { todos: readonly Todo[] }) => (
     <form data-on:submit={mod(post("/todos"), { prevent: true })}>
       <input data-bind={todoForm.refs.title} />
       <small data-text={todoForm.errors.title} />
+      <small data-text={todoForm.errors._form} />
       <button type="submit">Add</button>
     </form>
     <TodoList todos={todos} />

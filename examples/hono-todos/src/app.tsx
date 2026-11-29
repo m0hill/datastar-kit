@@ -86,6 +86,12 @@ const TodoPage = (props: { todos: Todo[] }) => (
         data-show={newTodo.errors.title}
         data-text={newTodo.errors.title}
       ></small>
+      <small
+        id="form-error"
+        style="display: none; color: crimson"
+        data-show={newTodo.errors._form}
+        data-text={newTodo.errors._form}
+      ></small>
     </form>
     <TodoList todos={props.todos} />
   </main>

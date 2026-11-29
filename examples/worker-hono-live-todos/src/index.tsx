@@ -36,6 +36,11 @@ const TodoForm = () => (
       data-show={newTodo.errors.title}
       data-text={newTodo.errors.title}
     ></p>
+    <p
+      class="error"
+      data-show={newTodo.errors._form}
+      data-text={newTodo.errors._form}
+    ></p>
   </form>
 )
 

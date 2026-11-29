@@ -56,6 +56,11 @@ app.get("/", () =>
             data-text={signup.errors.email}
           ></small>
         </p>
+        <small
+          style="display: none; color: crimson"
+          data-show={signup.errors._form}
+          data-text={signup.errors._form}
+        ></small>
 
         <button type="submit">Create account</button>
       </form>

@@ -104,6 +104,7 @@ const NewTicketDialog = () => (
   >
     <form data-on:submit={mod(post("/tickets"), { prevent: true })}>
       <h2>New ticket</h2>
+      <small data-text={ticketDialog.errors._form} />
       <label>
         Subject
         <input data-bind={ticketDialog.refs.subject} />

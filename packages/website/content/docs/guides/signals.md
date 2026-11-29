@@ -59,6 +59,7 @@ const SignupForm = () => (
     </label>
 
     <small data-text={signup.errors.email} />
+    <small data-text={signup.errors._form} />
   </form>
 )
 ```

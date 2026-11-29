@@ -88,6 +88,7 @@ example.get("/", () =>
           field={signup.refs.lastName}
           error={signup.errors.lastName}
         />
+        <small data-text={signup.errors._form}></small>
         <button
           class="success"
           data-on:click={post("/examples/inline_validation")}

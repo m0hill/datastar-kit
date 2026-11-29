@@ -104,6 +104,7 @@ const LoginForm = () => (
       data-show={login.errors.password}
       data-text={login.errors.password}
     />
+    <small data-text={login.errors._form} />
   </form>
 )
 ```

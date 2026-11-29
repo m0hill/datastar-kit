@@ -89,6 +89,10 @@ const IssueDetailView = (props: { detail: IssueDetail }) => {
             data-bind={comment.refs.body}
           ></textarea>
         </Field>
+        <small
+          class="text-danger text-[13px] font-medium min-h-4"
+          data-text={comment.errors._form}
+        ></small>
         <button
           type="submit"
           class="btn-primary self-start"

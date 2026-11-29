@@ -67,6 +67,7 @@ export const ValidationDemo = () => (
       />
       <FieldError signal={validationState.errors.email} />
     </div>
+    <FieldError signal={validationState.errors._form} />
     <div class="flex items-center justify-between gap-4">
       <button
         type="submit"

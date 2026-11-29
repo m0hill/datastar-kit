@@ -60,6 +60,10 @@ export const DatastarSyntaxCheck = () => (
         data-show={signup.errors.email}
         data-text={signup.errors.email}
       ></small>
+      <small
+        data-show={signup.errors._form}
+        data-text={signup.errors._form}
+      ></small>
 
       <label for="search">Search</label>
       <input

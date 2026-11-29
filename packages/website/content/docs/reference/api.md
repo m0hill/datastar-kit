@@ -73,6 +73,7 @@ Use native Datastar attributes directly:
     data-show={form.errors.email}
     data-text={form.errors.email}
   />
+  <small data-text={form.errors._form} />
 </form>
 ```
 
