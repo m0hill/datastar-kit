@@ -1,4 +1,4 @@
-import { reply as core, type HtmlChild, type SignalState } from "datastar-kit"
+import { reply, type HtmlChild, type SignalState } from "datastar-kit"
 import { Data, Effect, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 
@@ -16,8 +16,8 @@ const fromCore = (build: () => Response): Reply =>
  */
 export const page = (
   body: HtmlChild | readonly HtmlChild[],
-  options: core.PageOptions = {}
-): Reply => fromCore(() => core.page(body, options))
+  options: reply.PageOptions = {}
+): Reply => fromCore(() => reply.page(body, options))
 
 /**
  * Creates a Datastar SSE element patch response.
@@ -25,8 +25,8 @@ export const page = (
  * @param elements HTML child tree to patch into the browser document.
  * @param options Datastar patch options.
  */
-export const patch = (elements: HtmlChild, options: core.PatchOptions = {}): Reply =>
-  fromCore(() => core.patch(elements, options))
+export const patch = (elements: HtmlChild, options: reply.PatchOptions = {}): Reply =>
+  fromCore(() => reply.patch(elements, options))
 
 /**
  * Creates a Datastar SSE response that removes elements from the browser document.
@@ -34,8 +34,8 @@ export const patch = (elements: HtmlChild, options: core.PatchOptions = {}): Rep
  * @param selector CSS selector for the elements to remove.
  * @param options Event options such as `id` and view transitions.
  */
-export const remove = (selector: string, options: core.RemoveOptions = {}): Reply =>
-  fromCore(() => core.remove(selector, options))
+export const remove = (selector: string, options: reply.RemoveOptions = {}): Reply =>
+  fromCore(() => reply.remove(selector, options))
 
 /**
  * Creates a Datastar SSE signal patch response.
@@ -43,12 +43,12 @@ export const remove = (selector: string, options: core.RemoveOptions = {}): Repl
  * @param value Signal state to patch.
  * @param options Datastar signal patch options.
  */
-export const signals = (value: SignalState, options: core.SignalsOptions = {}): Reply =>
-  fromCore(() => core.signals(value, options))
+export const signals = (value: SignalState, options: reply.SignalsOptions = {}): Reply =>
+  fromCore(() => reply.signals(value, options))
 
 /** Error when a navigation URL is malformed, non-HTTP(S), or cross-origin without being allowlisted. */
 export class NavigationError extends Data.TaggedError("NavigationError")<{
-  readonly cause: core.NavigationUrlError
+  readonly cause: reply.NavigationUrlError
 }> {}
 
 /**
@@ -60,18 +60,18 @@ export class NavigationError extends Data.TaggedError("NavigationError")<{
  */
 export const navigate = (
   url: string | URL,
-  options: core.NavigateOptions = {}
+  options: reply.NavigateOptions = {}
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, NavigationError> =>
   Effect.try({
-    try: () => HttpServerResponse.fromWeb(core.navigate(url, options)),
+    try: () => HttpServerResponse.fromWeb(reply.navigate(url, options)),
     catch: (cause) => {
-      if (cause instanceof core.NavigationUrlError) return new NavigationError({ cause })
+      if (cause instanceof reply.NavigationUrlError) return new NavigationError({ cause })
       throw cause
     }
   })
 
 /** Creates a Datastar command-completion response with no body (`204`). */
-export const done = (): Reply => fromCore(() => core.done())
+export const done = (): Reply => fromCore(() => reply.done())
 
 /**
  * Creates a Datastar SSE stream response from a stream of event chunks.
@@ -83,8 +83,8 @@ export const done = (): Reply => fromCore(() => core.done())
  */
 export const stream = <R>(
   events: Stream.Stream<string | Uint8Array, never, R>,
-  options: core.SseStreamOptions = {}
+  options: reply.SseStreamOptions = {}
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, never, R> =>
   Effect.map(Effect.context<R>(), (context) =>
-    HttpServerResponse.fromWeb(core.stream(Stream.toAsyncIterableWith(events, context), options))
+    HttpServerResponse.fromWeb(reply.stream(Stream.toAsyncIterableWith(events, context), options))
   )

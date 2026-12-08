@@ -5,6 +5,7 @@ import {
 import type { DatastarAttributes } from "../src/ds/attribute-types.js"
 import type { DatastarModifierKeysFor } from "../src/ds/modifier-rendering.js"
 import type { DatastarModifiedValue } from "../src/ds/modifiers.js"
+import type { SignalFilter } from "../src/index.js"
 
 // Typecheck-only: `pnpm typecheck` runs these checks; Vitest does not.
 // The JSX attribute types are written by hand, while the runtime renders keys and modifiers from
@@ -93,6 +94,21 @@ type KeyedModifierDrift<Definition> = Definition extends {
     : `${Name}:*`
   : never
 
+// Attributes whose type takes a filter must be flagged in the metadata, or their refs and states
+// render unresolved. Keyed forms such as `data-persist:key` share their attribute's flag.
+type FilterTypedAttributes = {
+  [Name in keyof DatastarAttributes]-?: SignalFilter extends NonNullable<DatastarAttributes[Name]>
+    ? Name extends `${string}:${string}`
+      ? never
+      : Name
+    : never
+}[keyof DatastarAttributes]
+
+type FilterFlaggedAttributes = Extract<
+  AttributeDefinition,
+  { readonly signalFilterValue: true }
+>["name"]
+
 // Resolves to `true` when there is no drift, or to the drifting attribute names otherwise, so a
 // failed assignment below names the offending attribute in the type error.
 type NoDrift<Names> = [Names] extends [never] ? true : Names
@@ -103,6 +119,8 @@ const driftChecks: readonly true[] = [
   true satisfies NoDrift<MissingKeyedProjection<AttributeDefinition>>,
   true satisfies NoDrift<UnexpectedKeyedProjection<AttributeDefinition>>,
   true satisfies NoDrift<ExactModifierDrift<AttributeDefinition>>,
-  true satisfies NoDrift<KeyedModifierDrift<AttributeDefinition>>
+  true satisfies NoDrift<KeyedModifierDrift<AttributeDefinition>>,
+  true satisfies NoDrift<Exclude<FilterTypedAttributes, FilterFlaggedAttributes>>,
+  true satisfies NoDrift<Exclude<FilterFlaggedAttributes, FilterTypedAttributes>>
 ]
 void driftChecks

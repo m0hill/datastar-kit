@@ -1,5 +1,5 @@
 import type { SignalValue } from "../types.js"
-import { ExprBase, type Expr } from "./expression.js"
+import { ExprBase, raw, toJs, type Expr } from "./expression.js"
 
 declare const signalTargetValue: unique symbol
 
@@ -34,21 +34,48 @@ export type SignalValueInput =
 export type SignalStateInput = Readonly<Record<string, SignalValueInput>>
 
 /**
- * Error thrown when a signal name cannot be represented by Datastar Kit helpers.
+ * The camelCase name an agent most likely meant, such as "firstName" for "first-name", or
+ * `undefined` when joining the words would not give a valid name.
+ */
+export const camelCaseName = (name: string): string | undefined => {
+  const joined = name.replace(/[^A-Za-z0-9_]+([A-Za-z0-9])?/g, (_, next: string | undefined) =>
+    next === undefined ? "" : next.toUpperCase()
+  )
+  return /^_?[A-Za-z][A-Za-z0-9_]*$/.test(joined) ? joined : undefined
+}
+
+/**
+ * Error thrown when a signal name cannot be represented by Datastar Kit helpers. The message says
+ * why and suggests a name that works.
  */
 export class SignalNameError extends Error {
   constructor(readonly signalName: string) {
-    super(`Invalid Datastar signal name: ${JSON.stringify(signalName)}`)
+    const suggestion = camelCaseName(signalName)
+    super(
+      `Invalid signal name ${JSON.stringify(signalName)}: a state, field or ref name is one word of ` +
+        "letters, digits and _, starting with a letter, or with _ and a letter to keep it in the " +
+        "browser. Datastar would rename a dash or split at a dot." +
+        (suggestion === undefined ? "" : ` Use ${JSON.stringify(suggestion)} instead.`)
+    )
   }
 }
 
 const signalNamePattern = /^_?[A-Za-z][A-Za-z0-9_]*(\._?[A-Za-z][A-Za-z0-9_]*)*$/
 
-export const assertSignalName = (name: string): void => {
+const assertSignalName = (name: string): void => {
   if (!signalNamePattern.test(name)) {
     throw new SignalNameError(name)
   }
 }
+
+/** A signal of its own, such as a state or a ref: one name with no dot. */
+export const assertTopLevelSignalName = (name: string): void => {
+  if (name.includes(".")) throw new SignalNameError(name)
+  assertSignalName(name)
+}
+
+/** The top-level signal a path sits under: `form` for `form.email`. */
+export const rootOf = (path: string): string => path.split(".", 1)[0] ?? path
 
 /**
  * A typed reference to a Datastar signal.
@@ -63,74 +90,64 @@ export class Signal<T, Name extends string = string>
   declare readonly [signalTargetValue]: (value: T) => void
 
   constructor(readonly name: Name) {
-    super()
+    super([name])
     assertSignalName(name)
+  }
+
+  // An action writes the signal without showing it, so it reads only the signal's top-level name.
+  private written(): readonly string[] {
+    return [rootOf(this.name)]
   }
 
   toDatastarExpression(): string {
     return `$${this.name}`
   }
 
-  /** Creates a typed child signal reference below this signal path. */
-  path<Key extends keyof NonNullable<T> & string>(
-    key: Key
-  ): Signal<NonNullable<T>[Key], `${Name}.${Key}`> {
-    return new Signal(`${this.name}.${key}`)
+  /**
+   * An action that sets this signal to a value: `data-on:click={dialog.refs.open.set(false)}`.
+   * Use `client(...)` for anything more than one assignment. An element ref is set by `data-ref`,
+   * so it has no `set`.
+   */
+  set(value: T extends Element ? never : T): Expr<void> {
+    return raw(`${this.toDatastarExpression()} = ${toJs(value)}`, this.written())
+  }
+
+  /** An action that flips this boolean signal: `data-on:click={ui.refs.help.toggle()}`. */
+  toggle(this: Signal<boolean, Name>): Expr<void> {
+    return raw(`${this.toDatastarExpression()} = !${this.toDatastarExpression()}`, this.written())
   }
 }
 
 /**
- * Creates a typed Datastar signal reference.
+ * A typed reference to a signal holding an element, which `data-ref={ref}` sets.
  *
- * @throws {@link SignalNameError} When the signal name is invalid.
+ * @typeParam E Element the signal holds.
+ * @typeParam Name Signal name.
  */
-export const signal = <T = unknown, Name extends string = string>(name: Name): Signal<T, Name> =>
-  new Signal(name)
+export type Ref<E, Name extends string = string> = Signal<E, Name>
 
 /**
- * Creates an underscore-prefixed Datastar signal reference.
- *
- * @remarks
- * Datastar does not include underscore-prefixed signals in backend requests by default. This helper
- * is named `local` for UI-local signal state; it is unrelated to browser `localStorage`.
- *
- * @throws {@link SignalNameError} When the signal name is invalid.
- * @see https://data-star.dev/reference/attributes#data-signals
- */
-export const local = <T = unknown, Name extends string = string>(
-  name: Name
-): Signal<T, Name extends `_${string}` ? Name : `_${Name}`> =>
-  signal<T, Name extends `_${string}` ? Name : `_${Name}`>(
-    // SAFETY: names that already start with "_" pass through and others gain the prefix, which is
-    // exactly the conditional type; TypeScript cannot evaluate it for a generic Name.
-    (name.startsWith("_") ? name : `_${name}`) as Name extends `_${string}` ? Name : `_${Name}`
-  )
-
-/**
- * A typed reference to a signal defined with `data-computed`. It reads like any signal, but it is
- * not a {@link SignalTarget}: Datastar ignores writes to a computed signal, so attributes that
- * write, such as `data-bind`, reject it.
- *
- * @typeParam T Value the computed expression produces.
- * @typeParam Name Signal path represented by this reference.
- */
-export type Computed<T, Name extends string = string> = Expr<T> & { readonly name: Name }
-
-/**
- * Creates a read-only reference to a computed signal, which `data-computed:<name>` defines.
+ * Declares a signal that holds an element. Name the tag it points at: `data-ref={ref}` then fits
+ * only that element, and a `client(...)` function that lists the ref gets the element as
+ * `$.<name>`, typed.
  *
  * @example
  * ```tsx
- * const total = computed<number>("total")
+ * const search = ref("searchInput", "input")
  *
- * <div data-computed:total={js`${price} * ${qty}`}>
- *   <output data-text={total} />
- * </div>
+ * <input data-ref={search} />
+ * <button data-on:click={client([search], ({ $ }) => $.searchInput.focus())}>Search</button>
  * ```
  *
- * @throws {@link SignalNameError} When the signal name is invalid.
- * @see https://data-star.dev/reference/attributes#data-computed
+ * @param name Signal name. It cannot contain a dot.
+ * @param tag The element's tag, which types the signal; it is not rendered.
+ * @throws {@link SignalNameError} When the name is not a valid signal name or contains a dot.
  */
-export const computed = <T = unknown, Name extends string = string>(
-  name: Name
-): Computed<T, Name> => signal<T, Name>(name)
+export const ref = <const Name extends string, Tag extends keyof HTMLElementTagNameMap>(
+  name: Name,
+  tag: Tag
+): Ref<HTMLElementTagNameMap[Tag], Name> => {
+  void tag
+  assertTopLevelSignalName(name)
+  return new Signal(name)
+}

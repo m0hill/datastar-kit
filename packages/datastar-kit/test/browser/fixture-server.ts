@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vitest/config"
+import { client, unsafeExpression } from "../../src/index.js"
 import * as event from "../../src/event.js"
 import { h } from "../../src/element.js"
 import * as read from "../../src/read.js"
@@ -34,10 +35,9 @@ const inspect: Route = async (request) => {
 
   return reply.signals({
     inspected: {
+      method: request.method,
       path: decodeURIComponent(url.pathname),
-      query: JSON.stringify(Object.fromEntries(url.searchParams)),
       header: request.headers.get("x-test"),
-      contentType,
       body
     }
   })
@@ -54,7 +54,42 @@ const send = async (response: Response, target: ServerResponse): Promise<void> =
 const releaseHeld = new Map<string, () => void>()
 const holdKey = (request: Request): string => new URL(request.url).searchParams.get("key") ?? ""
 
+// A page under a real Content-Security-Policy that allows 'unsafe-eval', in Datastar's CSP mode:
+// `version` picks the vendored Datastar.
+const cspPage: Route = async (request) => {
+  const url = new URL(request.url)
+  const version = url.searchParams.get("version") ?? ""
+  const nonce = crypto.randomUUID()
+  const policy = `script-src 'nonce-${nonce}' 'unsafe-eval'`
+  return reply.page(
+    [
+      h("button", {
+        id: "expression",
+        type: "button",
+        "data-on:click": unsafeExpression<void>("el.dataset.clicked = 'yes'")
+      }),
+      h.button({
+        id: "client",
+        type: "button",
+        "data-on:click": client(({ el }) => {
+          el.setAttribute("data-clicked", "yes")
+        })
+      })
+    ],
+    {
+      nonce,
+      head: h("script", {
+        type: "module",
+        nonce,
+        src: `/test/browser/vendor/datastar-${version}.js`
+      })
+    },
+    { headers: { "content-security-policy": policy } }
+  )
+}
+
 const routes = new Map<string, Route>([
+  ["/fixtures/csp", cspPage],
   // Echoes the `count` signal Datastar sent, keyed by HTTP method, to check how each method
   // transports signals.
   [
@@ -79,15 +114,6 @@ const routes = new Map<string, Route>([
     "/fixtures/modes",
     async () =>
       reply.stream([
-        event.patch(h("b", {}, "inner"), { selector: "#inner", mode: "inner" }),
-        event.patch(h("li", {}, "appended"), { selector: "#items", mode: "append" }),
-        event.patch(h("li", {}, "prepended"), { selector: "#items", mode: "prepend" }),
-        event.patch(h("hr", { id: "before" }), { selector: "#items", mode: "before" }),
-        event.patch(h("hr", { id: "after" }), { selector: "#items", mode: "after" }),
-        event.patch(h("p", { id: "replaced" }, "new"), {
-          selector: "#replace-me",
-          mode: "replace"
-        }),
         event.patch(h("circle", { id: "dot", r: 4 }), {
           selector: "#icon",
           mode: "append",

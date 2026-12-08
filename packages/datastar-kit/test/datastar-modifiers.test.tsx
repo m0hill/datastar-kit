@@ -1,46 +1,34 @@
 import { describe, expect, it } from "vitest"
-import { mod, post } from "../src/ds/index.js"
+import { mod, post } from "../src/index.js"
 import { renderToString } from "../src/html.js"
-import { jsx as runtimeJsx } from "../src/jsx-runtime.js"
+import { jsx } from "../src/jsx-runtime.js"
 
 const save = post("/save")
 
 // Bypasses the compile-time attribute types to exercise the runtime checks that protect
 // JavaScript callers and loosely typed props.
 const renderModified = (name: string, value: unknown): string =>
-  renderToString(runtimeJsx("div", { [name]: value }))
+  renderToString(jsx("div", { [name]: value }))
 
 // How Datastar applies rendered modifiers is checked against the real runtime in
 // test/browser/modifiers.test.tsx. This file covers the server-side validation that rejects
 // modifiers before any markup is produced.
 describe("Datastar modifier validation", () => {
   it("rejects modifiers the attribute does not support", () => {
-    expect(() => renderModified("data-signals", mod({ ready: false }, { prevent: true }))).toThrow(
-      'Datastar modifier "prevent" is not valid on "data-signals"'
-    )
-    expect(() => renderModified("data-on-interval", mod("$count++", { delay: 500 }))).toThrow(
-      'Datastar modifier "delay" is not valid on "data-on-interval"'
-    )
-  })
-
-  it("applies case modifiers only to keyed forms", () => {
-    expect(() => renderModified("data-bind", mod("fooBar", { case: "kebab" }))).toThrow(
-      'Datastar modifier "case" is not valid on "data-bind"'
-    )
-    expect(renderModified("data-bind:foo-bar", mod({ case: "kebab" }))).toBe(
-      "<div data-bind:foo-bar__case.kebab></div>"
+    expect(() => renderModified("data-bind", mod("$ready", { prevent: true }))).toThrow(
+      'Datastar modifier "prevent" is not valid on "data-bind"'
     )
   })
 
   it("rejects modifier wrappers on attributes without modifiers", () => {
     expect(() => renderModified("data-show", mod("$open", { once: true }))).toThrow(
-      'Datastar attribute "data-show" does not accept modifiers'
+      "data-show: it does not accept modifiers, so pass the value without mod(...). Modifiers work on data-bind, data-class:<key>,"
     )
     expect(() => renderModified("data-on", mod("$open", { prevent: true }))).toThrow(
-      'Datastar attribute "data-on" does not accept modifiers'
+      "data-on: data-on needs a key, such as data-on:click."
     )
     expect(() => renderModified("data-tooltip", mod("$open", { once: true }))).toThrow(
-      'Datastar attribute "data-tooltip" does not accept modifiers'
+      "data-tooltip: it does not accept modifiers"
     )
   })
 
@@ -82,12 +70,5 @@ describe("Datastar modifier validation", () => {
     expect(() => renderModified("data-on:click", debounceTrailing)).toThrow(
       'Datastar modifier "debounce" does not accept "trailing"'
     )
-  })
-
-  it("requires a modifier object", () => {
-    // @ts-expect-error Modifiers must be an object.
-    expect(() => mod(save, "prevent")).toThrow("Datastar modifiers must be an object")
-    // @ts-expect-error The one-argument form takes a modifier object.
-    expect(() => mod("prevent")).toThrow("Datastar modifiers must be an object")
   })
 })

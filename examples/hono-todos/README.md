@@ -8,7 +8,7 @@ This example starts from the same shape as `examples/hono-counter`: Hono owns ro
 
 - server-rendered TSX with `jsxImportSource: "datastar-kit"`;
 - Hono route handlers returning native `Response` objects from Datastar Kit;
-- `read.signals(...)` for Datastar action payloads;
+- `read.validate(...)` for Datastar action payloads;
 - `reply.page(...)`, `reply.patch(...)`, `reply.signals(...)`, and `reply.stream(...)`;
 - a backend-owned todo list;
 - tests that inspect HTML, status codes, headers, and SSE response bodies directly.

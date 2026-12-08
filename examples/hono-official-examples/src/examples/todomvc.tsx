@@ -1,37 +1,40 @@
 import { Hono } from "hono"
-import { event, reply, read, state, del, get, js, mod, patch, post, put } from "datastar-kit"
+import { client, event, reply, read, state, del, get, mod, post, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({ input: z.string().default("") })
-
-const todoInputState = state({ input: "" })
+// The text being typed, for a new todo or the one being edited.
+const draft = state("draft", { text: "" })
+const Draft = z.object({ text: z.string() })
 
 interface Todo {
   text: string
   completed: boolean
 }
 
-const initialTodos: readonly Todo[] = [
+const initialTodos: Todo[] = [
   { text: "Learn any backend language", completed: true },
   { text: "Learn Datastar", completed: false },
   { text: "???", completed: false },
   { text: "Profit", completed: false }
 ]
 
-const cloneTodo = (todo: Todo): Todo => ({
-  text: todo.text,
-  completed: todo.completed
-})
+// Which todos the list shows.
+const filters = ["all", "pending", "completed"] as const
+type Filter = (typeof filters)[number]
 
-let mode = 0
+let filter: Filter = "all"
 let editingIndex: number | undefined
-let todos: Todo[] = initialTodos.map(cloneTodo)
+let todos: Todo[] = structuredClone(initialTodos)
 
 const visibleTodos = () =>
   todos
     .map((todo, index) => ({ todo, index }))
-    .filter(({ todo }) => (mode === 1 ? !todo.completed : mode === 2 ? todo.completed : true))
+    .filter(({ todo }) => {
+      if (filter === "pending") return !todo.completed
+      if (filter === "completed") return todo.completed
+      return true
+    })
 
 const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
   if (editingIndex === index) {
@@ -40,16 +43,20 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
         <input
           id="edit-todo"
           type="text"
-          data-bind={todoInputState.refs.input}
-          data-init={js`el.focus()`}
+          data-bind={draft.refs.text}
+          data-init={client(({ el }) => el.focus())}
           data-on:blur={put("/examples/todomvc/cancel")}
-          data-on:keydown={js`
-              if (evt.key === ${"Escape"}) {
+          data-on:keydown={client(
+            [draft],
+            ({ $, el, evt, patch }, { url }) => {
+              if (evt.key === "Escape") {
                 el.blur()
-              } else if (evt.key === ${"Enter"} && ${todoInputState.refs.input}.trim()) {
-                ${patch(`/examples/todomvc/${index}`)}
+              } else if (evt.key === "Enter" && $.draft.text.trim()) {
+                void patch(url)
               }
-            `}
+            },
+            { url: `/examples/todomvc/${index}` }
+          )}
         />
       </li>
     )
@@ -60,12 +67,22 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
       class={todo.completed ? "completed" : undefined}
       role="button"
       tabindex="0"
-      data-on:dblclick={js`if (evt.target === el) { ${get(`/examples/todomvc/${index}`)} }`}
+      data-on:dblclick={client(
+        ({ el, evt, get }, { url }) => {
+          if (evt.target === el) void get(url)
+        },
+        { url: `/examples/todomvc/${index}` }
+      )}
     >
       <input
         id={`todo-checkbox-${index}`}
         type="checkbox"
-        data-init={js`el.checked = ${todo.completed}`}
+        data-init={client(
+          ({ el }, { checked }) => {
+            el.checked = checked
+          },
+          { checked: todo.completed }
+        )}
         data-on:click={mod(post(`/examples/todomvc/${index}/toggle`), { prevent: true })}
       />
       <label for={`todo-checkbox-${index}`}>
@@ -81,10 +98,10 @@ const TodoItem = ({ todo, index }: { todo: Todo; index: number }) => {
   )
 }
 
-const ModeButton = ({ value, label }: { value: number; label: string }) => (
+const FilterButton = ({ value, label }: { value: Filter; label: string }) => (
   <button
-    class={mode === value ? "small info" : "small"}
-    data-on:click={put(`/examples/todomvc/mode/${value}`)}
+    class={filter === value ? "small info" : "small"}
+    data-on:click={put(`/examples/todomvc/filter/${value}`)}
   >
     {label}
   </button>
@@ -99,6 +116,7 @@ const TodoMvc = () => {
     <section
       id="todomvc"
       class="todo-shell"
+      data-signals={draft}
       data-init={get("/examples/todomvc/updates")}
     >
       <header
@@ -108,21 +126,31 @@ const TodoMvc = () => {
         <input
           type="checkbox"
           aria-label="Toggle all todos"
-          data-init={js`el.checked = ${allCompleted}`}
+          data-init={client(
+            ({ el }, { checked }) => {
+              el.checked = checked
+            },
+            { checked: allCompleted }
+          )}
           data-on:click={mod(post("/examples/todomvc/-1/toggle"), { prevent: true })}
         />
-        <input
-          id="new-todo"
-          type="text"
-          placeholder="What needs to be done?"
-          {...(editingIndex === undefined
-            ? {
-                "data-signals": mod(todoInputState.defaults, { ifMissing: true }),
-                "data-bind": todoInputState.refs.input,
-                "data-on:keydown": js`if (evt.key === ${"Enter"} && ${todoInputState.refs.input}.trim()) { ${patch("/examples/todomvc/-1")}; ${todoInputState.refs.input} = ${""} }`
-              }
-            : {})}
-        />
+        {editingIndex === undefined ? (
+          <input
+            id="new-todo"
+            type="text"
+            placeholder="What needs to be done?"
+            data-bind={draft.refs.text}
+            data-on:keydown={client([draft], ({ $, evt, patch }) => {
+              if (evt.key === "Enter" && $.draft.text.trim()) void patch("/examples/todomvc/-1")
+            })}
+          />
+        ) : (
+          <input
+            id="new-todo"
+            type="text"
+            placeholder="What needs to be done?"
+          />
+        )}
       </header>
       <ul
         id="todo-list"
@@ -142,16 +170,16 @@ const TodoMvc = () => {
         <span>
           <strong>{pending}</strong> items pending
         </span>
-        <ModeButton
-          value={0}
+        <FilterButton
+          value="all"
           label="All"
         />
-        <ModeButton
-          value={1}
+        <FilterButton
+          value="pending"
           label="Pending"
         />
-        <ModeButton
-          value={2}
+        <FilterButton
+          value="completed"
           label="Completed"
         />
         <button
@@ -172,8 +200,6 @@ const TodoMvc = () => {
   )
 }
 
-const patchTodos = () => reply.patch(<TodoMvc />)
-
 export const example = new Hono()
 
 example.get("/", () =>
@@ -193,16 +219,17 @@ example.get("/", () =>
   )
 )
 
-example.get("/updates", () => patchTodos())
+example.get("/updates", () => reply.patch(<TodoMvc />))
 
 example.patch("/-1", async (c) => {
-  const { input } = schema.parse(await read.signals(c.req.raw))
-  const text = input.trim()
+  const result = await read.validate(c.req.raw, draft, Draft)
+  if (result.issues) return new Response(null, { status: 400 })
+  const text = result.value.text.trim()
   if (text.length > 0) {
     todos = [...todos, { text, completed: false }]
   }
   editingIndex = undefined
-  return reply.stream([event.signals(todoInputState.reset()), event.patch(<TodoMvc />)])
+  return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })
 
 example.post("/-1/toggle", () => {
@@ -211,7 +238,7 @@ example.post("/-1/toggle", () => {
     todo.completed = shouldComplete
   }
   editingIndex = undefined
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.post("/:id/toggle", (c) => {
@@ -221,7 +248,7 @@ example.post("/:id/toggle", (c) => {
     todo.completed = !todo.completed
   }
   editingIndex = undefined
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.get("/:id", (c) => {
@@ -229,53 +256,53 @@ example.get("/:id", (c) => {
   const todo = todos[index]
   if (todo !== undefined) {
     editingIndex = index
-    return reply.stream([
-      event.signals(todoInputState.reset({ input: todo.text })),
-      event.patch(<TodoMvc />)
-    ])
+    return reply.stream([event.signals(draft.reset({ text: todo.text })), event.patch(<TodoMvc />)])
   }
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.patch("/:id", async (c) => {
   const index = Number(c.req.param("id"))
-  const { input } = schema.parse(await read.signals(c.req.raw))
-  const text = input.trim()
+  const result = await read.validate(c.req.raw, draft, Draft)
+  if (result.issues) return new Response(null, { status: 400 })
+  const text = result.value.text.trim()
   const todo = todos[index]
   if (text.length > 0 && todo !== undefined) {
     todo.text = text
   }
   editingIndex = undefined
-  return reply.stream([event.signals(todoInputState.reset()), event.patch(<TodoMvc />)])
+  return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })
 
 example.put("/cancel", () => {
   editingIndex = undefined
-  return reply.stream([event.signals(todoInputState.reset()), event.patch(<TodoMvc />)])
+  return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })
 
-example.put("/mode/:mode", (c) => {
-  mode = Math.max(0, Math.min(2, Number(c.req.param("mode"))))
+example.put("/filter/:filter", (c) => {
+  const requested = filters.find((name) => name === c.req.param("filter"))
+  if (requested === undefined) return c.notFound()
+  filter = requested
   editingIndex = undefined
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.delete("/-1", () => {
   todos = todos.filter((todo) => !todo.completed)
   editingIndex = undefined
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.delete("/:id", (c) => {
   const index = Number(c.req.param("id"))
   todos = todos.filter((_, todoIndex) => todoIndex !== index)
   editingIndex = undefined
-  return patchTodos()
+  return reply.patch(<TodoMvc />)
 })
 
 example.put("/reset", () => {
-  todos = initialTodos.map(cloneTodo)
-  mode = 0
+  todos = structuredClone(initialTodos)
+  filter = "all"
   editingIndex = undefined
-  return reply.stream([event.signals(todoInputState.reset()), event.patch(<TodoMvc />)])
+  return reply.stream([event.signals(draft.reset()), event.patch(<TodoMvc />)])
 })

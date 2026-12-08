@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, del, js, local, mod, put } from "datastar-kit"
+import { client, reply, put, state } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const initialRows = [
@@ -9,13 +9,13 @@ const initialRows = [
   { name: "Kim Yee", email: "kim@yee.org" }
 ]
 
-let rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
-const fetching = local<boolean>("fetching")
+let rows = initialRows
+const request = state("_request", { fetching: false })
 
 const DeleteRowTable = () => (
   <div
     id="demo"
-    data-signals={mod({ [fetching.name]: false }, { ifMissing: true })}
+    data-signals={request}
   >
     <table>
       <thead>
@@ -43,9 +43,14 @@ const DeleteRowTable = () => (
               <td>
                 <button
                   class="error"
-                  data-on:click={js`if (confirm(${"Are you sure?"})) { ${del(`/examples/delete_row/${index}`)} }`}
-                  data-indicator={fetching}
-                  data-attr:disabled={fetching}
+                  data-on:click={client(
+                    ({ del }, { url }) => {
+                      if (confirm("Are you sure?")) void del(url)
+                    },
+                    { url: `/examples/delete_row/${index}` }
+                  )}
+                  data-indicator={request.refs.fetching}
+                  data-attr:disabled={request.refs.fetching}
                 >
                   Delete
                 </button>
@@ -58,7 +63,7 @@ const DeleteRowTable = () => (
     <button
       class="warning"
       data-on:click={put("/examples/delete_row/reset")}
-      data-indicator={fetching}
+      data-indicator={request.refs.fetching}
     >
       Reset
     </button>
@@ -86,15 +91,11 @@ example.get("/", () =>
 
 example.delete("/:index", (c) => {
   const index = Number(c.req.param("index"))
-  if (!Number.isInteger(index) || index < 0 || index >= rows.length) {
-    return c.text(`invalid index: ${c.req.param("index")}`, 400)
-  }
-
   rows = rows.filter((_, rowIndex) => rowIndex !== index)
   return reply.patch(<DeleteRowTable />)
 })
 
 example.put("/reset", () => {
-  rows = initialRows.map((row) => ({ name: row.name, email: row.email }))
+  rows = initialRows
   return reply.patch(<DeleteRowTable />)
 })

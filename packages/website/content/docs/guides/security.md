@@ -7,7 +7,7 @@ Auth, sessions, CSRF protection, ownership checks, and rate limiting are app con
 A safe Datastar command should:
 
 1. Receive a native `Request` through the application framework.
-2. Decode Datastar signals with `read.signals(request)` or use the correct platform reader for non-signal input.
+2. Decode Datastar signals with `read.validate(request, state, schema)` or use the correct platform reader for non-signal input.
 3. Validate decoded input with app-owned schema and domain code.
 4. Check session, authorization, CSRF, ownership, request size, and rate-limit policy.
 5. Mutate backend state only after those checks pass.

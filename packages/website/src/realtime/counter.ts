@@ -3,10 +3,17 @@ import { reply } from "datastar-kit"
 
 type LiveIteratorResult = IteratorResult<string, undefined>
 
+/** What one open stream is doing. */
+type LiveSubscriberState =
+  /** Events are queued for its next read; the queue may be empty. */
+  | { readonly _tag: "buffering"; readonly queued: string[] }
+  /** Its read is waiting for an event, so nothing is queued; `resolve` answers the read. */
+  | { readonly _tag: "waiting"; readonly resolve: (result: LiveIteratorResult) => void }
+  /** The browser left: it gets no more events. */
+  | { readonly _tag: "closed" }
+
 interface LiveSubscriber {
-  closed: boolean
-  queued: string[]
-  resolve?: ((result: LiveIteratorResult) => void) | undefined
+  state: LiveSubscriberState
 }
 
 interface CounterRow extends Record<string, SqlStorageValue> {
@@ -38,7 +45,7 @@ export class VisitorCounter extends DurableObject<CloudflareBindings> {
   }
 
   subscribe(initialEvents: string): Response {
-    const subscriber: LiveSubscriber = { closed: false, queued: [initialEvents] }
+    const subscriber: LiveSubscriber = { state: { _tag: "buffering", queued: [initialEvents] } }
 
     this.#subscribers.add(subscriber)
 
@@ -69,40 +76,35 @@ export class VisitorCounter extends DurableObject<CloudflareBindings> {
   }
 
   #next(subscriber: LiveSubscriber): Promise<LiveIteratorResult> {
-    if (subscriber.closed) return Promise.resolve({ done: true, value: undefined })
+    const { state } = subscriber
+    if (state._tag === "closed") return Promise.resolve({ done: true, value: undefined })
+    if (state._tag === "waiting") {
+      return Promise.reject(new Error("A live stream reads one event at a time."))
+    }
 
-    const value = subscriber.queued.shift()
+    const value = state.queued.shift()
     if (value !== undefined) return Promise.resolve({ done: false, value })
 
     return new Promise<LiveIteratorResult>((resolve) => {
-      subscriber.resolve = resolve
+      subscriber.state = { _tag: "waiting", resolve }
     })
   }
 
   #send(subscriber: LiveSubscriber, chunk: string) {
-    if (subscriber.closed) return
-
-    subscriber.queued.push(chunk)
-    const resolve = subscriber.resolve
-    if (resolve === undefined) return
-
-    subscriber.resolve = undefined
-    resolve(this.#nextQueued(subscriber))
-  }
-
-  #nextQueued(subscriber: LiveSubscriber): LiveIteratorResult {
-    const value = subscriber.queued.shift()
-    return value === undefined || subscriber.closed
-      ? { done: true, value: undefined }
-      : { done: false, value }
+    const { state } = subscriber
+    if (state._tag === "buffering") {
+      state.queued.push(chunk)
+    } else if (state._tag === "waiting") {
+      subscriber.state = { _tag: "buffering", queued: [] }
+      state.resolve({ done: false, value: chunk })
+    }
   }
 
   #close(subscriber: LiveSubscriber) {
-    if (subscriber.closed) return
-    subscriber.closed = true
-    const resolve = subscriber.resolve
-    subscriber.resolve = undefined
-    resolve?.({ done: true, value: undefined })
+    const { state } = subscriber
+    if (state._tag === "closed") return
+    subscriber.state = { _tag: "closed" }
+    if (state._tag === "waiting") state.resolve({ done: true, value: undefined })
     this.#subscribers.delete(subscriber)
   }
 

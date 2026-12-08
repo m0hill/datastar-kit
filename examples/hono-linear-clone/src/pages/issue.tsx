@@ -1,47 +1,46 @@
 import { HTTPException } from "hono/http-exception"
-import { event, read, reply, state, get, mod, patch, post } from "datastar-kit"
+import { event, get, mod, patch, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
-import { pageHead, type App } from "../app.js"
+import { Field, pageHead, type App } from "../app.js"
 import {
   createComment,
   loadIssue,
-  loadIssueComments,
-  loadIssueRecord,
   type IssueComments,
   type IssueDetail,
-  type IssueRecord,
   updateIssue
 } from "../db/issue.js"
 import { issuePriorityValues, issueStatusValues } from "../db/schema.js"
 import { invalidations } from "../realtime/hub.js"
 import { issuePriorities, issueStatuses } from "./workspace.js"
 
-const issueIdParam = z.coerce.number().int().positive()
+// Only a positive number matches, so any other id falls through to the app's 404.
+const issuePath = "/issues/:id{[1-9][0-9]*}"
 
-const updateIssueSchema = z.object({
-  status: z.enum(issueStatusValues).optional(),
-  priority: z.enum(issuePriorityValues).optional()
+const propertiesSchema = z.object({
+  status: z.enum(issueStatusValues),
+  priority: z.enum(issuePriorityValues)
 })
 
 const commentSchema = z.object({
-  commentBody: z
-    .string()
-    .trim()
-    .min(1, "Write a comment")
-    .max(1200, "Keep it under 1200 characters")
+  body: z.string().trim().min(1, "Write a comment").max(1200, "Keep it under 1200 characters")
 })
 
-const issueState = state({
-  commentBody: "",
-  _validation: {
-    commentBody: ""
-  }
+const properties = state("properties", {
+  status: "todo",
+  priority: "medium"
+})
+
+const comment = state("comment", {
+  body: ""
 })
 
 const IssuePage = (props: { detail: IssueDetail }) => (
   <main
     class="min-h-screen bg-bg text-fg"
-    data-signals={mod(issueState.defaults, { ifMissing: true })}
+    data-signals={[
+      comment,
+      properties.from({ status: props.detail.issue.status, priority: props.detail.issue.priority })
+    ]}
     data-init={get(`/issues/${props.detail.issue.id}/live`)}
   >
     <header class="h-15 border-b border-border flex items-center justify-between px-5 lg:px-8 bg-surface/40 backdrop-blur-md">
@@ -59,39 +58,41 @@ const IssuePage = (props: { detail: IssueDetail }) => (
   </main>
 )
 
-export const IssuePageContent = (props: { detail: IssueDetail | null }) => (
+const IssuePageContent = (props: { detail: IssueDetail | null }) => (
   <div id="issue-page-content">
     {props.detail === null ? null : <IssueDetailView detail={props.detail} />}
   </div>
 )
 
 const IssueDetailView = (props: { detail: IssueDetail }) => {
-  const { issue, comments: issueComments } = props.detail
+  const { issue, comments } = props.detail
   return (
     <div class="flex flex-col gap-5">
       <IssueOverview issue={issue} />
 
       <IssueProperties issue={issue} />
 
-      <IssueCommentsList comments={issueComments} />
+      <IssueCommentsList comments={comments} />
 
       <form
         class="flex flex-col gap-3 bg-surface border border-border p-4"
         data-on:submit={mod(post(`/issues/${issue.id}/comments`), { prevent: true })}
       >
-        <label class="flex flex-col gap-1.5 section-label">
-          Add a comment
+        <Field
+          label="Add a comment"
+          error={comment.errors.body}
+        >
           <textarea
             class="field"
             rows={3}
             placeholder="Write a comment..."
-            data-bind={issueState.refs.commentBody}
+            data-bind={comment.refs.body}
           ></textarea>
-          <small
-            class="text-danger text-[13px] font-medium min-h-4"
-            data-text={issueState.refs._validation.commentBody}
-          ></small>
-        </label>
+        </Field>
+        <small
+          class="text-danger text-[13px] font-medium min-h-4"
+          data-text={comment.errors._form}
+        ></small>
         <button
           type="submit"
           class="btn-primary self-start"
@@ -103,7 +104,7 @@ const IssueDetailView = (props: { detail: IssueDetail }) => {
   )
 }
 
-const IssueOverview = (props: { issue: NonNullable<IssueRecord> }) => (
+const IssueOverview = (props: { issue: IssueDetail["issue"] }) => (
   <div
     id="issue-overview"
     class="bg-surface border border-border p-5"
@@ -125,52 +126,39 @@ const IssueOverview = (props: { issue: NonNullable<IssueRecord> }) => (
   </div>
 )
 
-const IssueProperties = (props: { issue: NonNullable<IssueRecord> }) => (
+const IssueProperties = (props: { issue: IssueDetail["issue"] }) => (
   <div
     id="issue-properties"
     class="bg-surface border border-border p-4"
   >
     <h3 class="section-label mb-3">Properties</h3>
-    <form
+    <div
       class="flex flex-col bg-surface-inset border border-border rounded-xl px-3"
-      data-on:change={patch(`/issues/${props.issue.id}`, {
-        selector: null,
-        contentType: "form"
-      })}
+      data-on:change={patch(`/issues/${props.issue.id}`)}
     >
       <div class="grid grid-cols-[80px_1fr] items-center gap-3 py-2.5 border-b border-border-subtle">
         <label class="section-label">Status</label>
         <select
-          name="status"
           class="field"
+          data-bind={properties.refs.status}
         >
           {issueStatuses.map((status) => (
-            <option
-              value={status.value}
-              selected={props.issue.status === status.value}
-            >
-              {status.label}
-            </option>
+            <option value={status.value}>{status.label}</option>
           ))}
         </select>
       </div>
       <div class="grid grid-cols-[80px_1fr] items-center gap-3 py-2.5">
         <label class="section-label">Priority</label>
         <select
-          name="priority"
           class="field"
+          data-bind={properties.refs.priority}
         >
           {issuePriorities.map((priority) => (
-            <option
-              value={priority.value}
-              selected={props.issue.priority === priority.value}
-            >
-              {priority.label}
-            </option>
+            <option value={priority.value}>{priority.label}</option>
           ))}
         </select>
       </div>
-    </form>
+    </div>
   </div>
 )
 
@@ -184,10 +172,10 @@ const IssueCommentsList = (props: { comments: IssueComments }) => (
       <p class="text-fg-muted text-[13px]">No comments yet.</p>
     ) : (
       <div class="flex flex-col gap-3">
-        {props.comments.map((comment) => (
+        {props.comments.map((item) => (
           <article class="flex flex-col gap-1 bg-surface-inset border border-border border-l-border-strong border-l-4 p-3 rounded-lg">
-            <span class="text-[13px] font-semibold text-fg-secondary">{comment.authorName}</span>
-            <p class="text-[13px] text-fg-secondary leading-relaxed">{comment.body}</p>
+            <span class="text-[13px] font-semibold text-fg-secondary">{item.authorName}</span>
+            <p class="text-[13px] text-fg-secondary leading-relaxed">{item.body}</p>
           </article>
         ))}
       </div>
@@ -196,9 +184,8 @@ const IssueCommentsList = (props: { comments: IssueComments }) => (
 )
 
 export const registerIssuePage = (app: App) => {
-  app.get("/issues/:id", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const detail = await loadIssue(issueId)
+  app.get(issuePath, async (c) => {
+    const detail = await loadIssue(Number(c.req.param("id")))
     if (detail === null) {
       throw new HTTPException(404)
     }
@@ -209,60 +196,39 @@ export const registerIssuePage = (app: App) => {
     })
   })
 
-  app.get("/issues/:id/live", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const render = async () => event.patch(<IssuePageContent detail={await loadIssue(issueId)} />)
-
-    async function* stream() {
-      yield await render()
-
-      for await (const _ of invalidations.subscribe(c.req.raw.signal)) {
-        yield await render()
-      }
+  // Like the workspace, the live stream is the only place that renders the issue. Commands change
+  // the data and publish an invalidation, and their replies only change their own state.
+  app.get(`${issuePath}/live`, (c) => {
+    const issueId = Number(c.req.param("id"))
+    const render = async () => {
+      const detail = await loadIssue(issueId)
+      if (detail === null) return [event.patch(<IssuePageContent detail={null} />)]
+      const { status, priority } = detail.issue
+      // The selects show their signals, so a change made in another tab arrives as a signal patch.
+      return [
+        event.patch(<IssuePageContent detail={detail} />),
+        event.signals(properties.patch({ status, priority }))
+      ]
     }
 
-    return reply.stream(stream(), {
+    return reply.live((signal) => invalidations.subscribe(signal), render, {
       heartbeat: { intervalMs: 15_000, comment: "issue-detail" }
     })
   })
 
-  app.patch("/issues/:id", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const parsedIssueUpdate = updateIssueSchema.safeParse(await c.req.parseBody())
-    if (!parsedIssueUpdate.success) {
-      return reply.done()
-    }
-
-    await updateIssue(issueId, parsedIssueUpdate.data)
+  app.patch(issuePath, async (c) => {
+    const result = await read.validate(c.req.raw, properties, propertiesSchema)
+    if (result.issues) return new Response(null, { status: 400 })
+    await updateIssue(Number(c.req.param("id")), result.value)
     invalidations.publish()
-    const issue = await loadIssueRecord(issueId)
-    if (issue === null) {
-      return reply.patch(<IssuePageContent detail={null} />)
-    }
-    return reply.patch(<IssueProperties issue={issue} />)
+    return reply.done()
   })
 
-  app.post("/issues/:id/comments", async (c) => {
-    const issueId = issueIdParam.parse(c.req.param("id"))
-    const user = c.get("user")
-    const parsedComment = commentSchema.safeParse(await read.signals(c.req.raw))
-    if (!parsedComment.success) {
-      const { fieldErrors } = z.flattenError(parsedComment.error)
-      return reply.signals(
-        issueState.patch({
-          _validation: {
-            ...issueState.defaults._validation,
-            commentBody: fieldErrors.commentBody?.[0] ?? ""
-          }
-        })
-      )
-    }
-
-    await createComment(user, issueId, parsedComment.data.commentBody)
+  app.post(`${issuePath}/comments`, async (c) => {
+    const result = await read.validate(c.req.raw, comment, commentSchema)
+    if (result.issues) return reply.signals(comment.invalid(result.issues))
+    await createComment(c.get("user"), Number(c.req.param("id")), result.value.body)
     invalidations.publish()
-    return reply.stream([
-      event.signals(issueState.reset()),
-      event.patch(<IssueCommentsList comments={await loadIssueComments(issueId)} />)
-    ])
+    return reply.signals(comment.reset())
   })
 }

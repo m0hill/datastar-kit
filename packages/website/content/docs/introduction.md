@@ -6,7 +6,7 @@ It gives you the Datastar-shaped pieces of an application:
 
 - native Datastar attributes in TSX, with typed actions, expressions, and signal refs from the root package;
 - server-rendered HTML and TSX without a browser component runtime;
-- `read.signals(request)` for Datastar action payloads;
+- named `state(...)` helpers, with `read.validate(request, state, schema)` for Datastar action payloads;
 - native `Response` helpers for pages, patches, streams, navigation, and no-content commands.
 
 It is not a web framework. Bring your router, auth, database, validation, sessions, jobs, and deployment platform. Datastar Kit fits anywhere that can receive a Web Standard `Request` and return a `Response`.
@@ -52,6 +52,27 @@ For TSX views, configure TypeScript once:
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "datastar-kit"
+  }
+}
+```
+
+Add the lint rules. They report, while you type, code that compiles and renders but then fails in
+the browser: a server variable inside a `client(...)` function, JSX nesting the HTML parser
+rewrites, and a misspelled Datastar or ARIA attribute.
+
+```sh
+npm i -D @datastar-kit/oxlint-plugin
+```
+
+In `.oxlintrc.json` (the plugin also works in ESLint; see its README):
+
+```json
+{
+  "jsPlugins": [{ "name": "datastar-kit", "specifier": "@datastar-kit/oxlint-plugin" }],
+  "rules": {
+    "datastar-kit/no-server-capture": "error",
+    "datastar-kit/html-nesting": "error",
+    "datastar-kit/attribute-names": "error"
   }
 }
 ```

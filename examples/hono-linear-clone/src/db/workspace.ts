@@ -20,14 +20,14 @@ export type Project = Awaited<ReturnType<typeof readProjects>>[number]
 
 export const createProject = async (
   user: User,
-  input: { projectName: string; projectKey: string; projectDescription?: string | undefined }
+  input: { name: string; key: string; description?: string | undefined }
 ) => {
   const [project] = await db
     .insert(projects)
     .values({
-      name: input.projectName,
-      key: input.projectKey.toUpperCase(),
-      description: input.projectDescription ?? "",
+      name: input.name,
+      key: input.key.toUpperCase(),
+      description: input.description ?? "",
       createdById: user.id
     })
     .onConflictDoNothing({ target: projects.key })

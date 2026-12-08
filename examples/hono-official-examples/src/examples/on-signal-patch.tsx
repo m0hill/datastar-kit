@@ -1,12 +1,11 @@
 import { Hono } from "hono"
-import { reply, state, js, mod, regex } from "datastar-kit"
+import { client, reply, state, type SignalValue } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const patchState = state({
-  counter: 0,
-  message: "Hello World",
-  allChanges: [],
-  counterChanges: []
+const values = state("_values", { counter: 0, message: "Hello World" })
+const changes = state<{ all: SignalValue[]; counter: SignalValue[] }, "_changes">("_changes", {
+  all: [],
+  counter: []
 })
 
 export const example = new Hono()
@@ -21,20 +20,29 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(patchState.defaults, { ifMissing: true })}
+        data-signals={[values, changes]}
       >
         <div class="actions">
           <button
-            data-on:click={js`${patchState.refs.message} = ${"Updated: "} + performance.now().toFixed(2)`}
+            data-on:click={client([values], ({ $ }) => {
+              $._values.message = `Updated: ${performance.now().toFixed(2)}`
+            })}
           >
             Update Message
           </button>
-          <button data-on:click={js`${patchState.refs.counter} = ${patchState.refs.counter} + 1`}>
+          <button
+            data-on:click={client([values], ({ $ }) => {
+              $._values.counter += 1
+            })}
+          >
             Increment Counter
           </button>
           <button
             class="error"
-            data-on:click={js`${patchState.refs.allChanges} = []; ${patchState.refs.counterChanges} = []`}
+            data-on:click={client([changes], ({ $ }) => {
+              $._changes.all = []
+              $._changes.counter = []
+            })}
           >
             Clear All Changes
           </button>
@@ -43,34 +51,40 @@ example.get("/", () =>
           <section class="subdemo">
             <h2>Current Values</h2>
             <p>
-              Counter: <span data-text={patchState.refs.counter}></span>
+              Counter: <span data-text={values.refs.counter}></span>
             </p>
             <p>
-              Message: <span data-text={patchState.refs.message}></span>
+              Message: <span data-text={values.refs.message}></span>
             </p>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={js`${patchState.refs.counterChanges}.push(patch)`}
-            data-on-signal-patch-filter={{ include: regex("^counter$") }}
+            data-on-signal-patch={client([changes], ({ $, evt }) => {
+              $._changes.counter.push(evt)
+            })}
+            data-on-signal-patch-filter={{ include: values.refs.counter }}
           >
             <h2>Counter Changes Only</h2>
             <pre
               class="signal-log"
-              data-text={js`JSON.stringify({ counterChanges: ${patchState.refs.counterChanges} })`}
+              data-text={client([changes], ({ $ }) =>
+                JSON.stringify({ counterChanges: $._changes.counter })
+              )}
             ></pre>
           </section>
           <section
             class="subdemo"
-            data-on-signal-patch={js`${patchState.refs.allChanges}.push(patch)`}
-            data-on-signal-patch-filter={{
-              exclude: regex("(^|\\.)_|allChanges|counterChanges")
-            }}
+            data-on-signal-patch={client([changes], ({ $, evt }) => {
+              $._changes.all.push(evt)
+            })}
+            data-on-signal-patch-filter={{ exclude: changes }}
           >
             <h2>All Signal Changes</h2>
             <pre
               class="signal-log"
-              data-text={js`JSON.stringify({ allChanges: ${patchState.refs.allChanges} })`}
+              data-text={client([changes], ({ $ }) =>
+                JSON.stringify({ allChanges: $._changes.all })
+              )}
             ></pre>
           </section>
         </div>

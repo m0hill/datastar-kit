@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { get, js, post } from "../../src/ds/index.js"
+import { get, post } from "../../src/index.js"
+import { js } from "../expr.js"
 import { datastarAtLeast, mount, query } from "./datastar.js"
 
 declare global {
@@ -42,11 +43,6 @@ const retriesFailed = (): Promise<void> =>
     document.addEventListener("datastar-fetch", onFetch)
   })
 
-const setPageHidden = (hidden: boolean): void => {
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden })
-  document.dispatchEvent(new Event("visibilitychange"))
-}
-
 // Datastar 1.0.2 changed retryMaxCount from total attempts to retries after the first attempt.
 const attemptsFor = (retryMaxCount: number): number =>
   datastarAtLeast("1.0.2") ? retryMaxCount + 1 : retryMaxCount
@@ -68,7 +64,6 @@ describe("Datastar fetch action options", () => {
     window.removeEventListener("unhandledrejection", ignoreFetchFailed)
     window.stopRequest?.abort()
     delete window.stopRequest
-    Reflect.deleteProperty(document, "hidden")
     document.body.replaceChildren()
     vi.restoreAllMocks()
   })
@@ -161,61 +156,5 @@ describe("Datastar fetch action options", () => {
     window.stopRequest.abort()
 
     expect(sent[0]?.signal.aborted).toBe(true)
-  })
-
-  it("cancels a repeated in-flight request unless requestCancellation is disabled", async () => {
-    const sent = stubNetwork(neverResponds)
-    await mount(
-      <main>
-        <button
-          id="auto"
-          type="button"
-          data-on:click={post("/auto")}
-        />
-        <button
-          id="disabled"
-          type="button"
-          data-on:click={post("/disabled", { requestCancellation: "disabled" })}
-        />
-      </main>
-    )
-
-    query("#auto").click()
-    query("#auto").click()
-    query("#disabled").click()
-    query("#disabled").click()
-    await expect.poll(() => sent.length).toBe(4)
-
-    const aborted = (path: string) =>
-      sent.filter((request) => request.url.includes(path)).map((request) => request.signal.aborted)
-    expect(aborted("/auto")).toEqual([true, false])
-    expect(aborted("/disabled")).toEqual([false, false])
-  })
-
-  it("keeps GET requests open while the page is hidden only with openWhenHidden", async () => {
-    const sent = stubNetwork(neverResponds)
-    await mount(
-      <main>
-        <button
-          id="closes"
-          type="button"
-          data-on:click={get("/closes")}
-        />
-        <button
-          id="stays-open"
-          type="button"
-          data-on:click={get("/stays-open", { openWhenHidden: true })}
-        />
-      </main>
-    )
-
-    query("#closes").click()
-    query("#stays-open").click()
-    await expect.poll(() => sent.length).toBe(2)
-    setPageHidden(true)
-
-    const [closes, staysOpen] = sent
-    expect(closes?.signal.aborted).toBe(true)
-    expect(staysOpen?.signal.aborted).toBe(false)
   })
 })

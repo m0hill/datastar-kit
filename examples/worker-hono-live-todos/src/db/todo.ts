@@ -23,9 +23,9 @@ export async function createTodo(db: Database, title: string) {
     .run()
 }
 
-export async function toggleTodo(db: Database, id: string): Promise<boolean> {
+export async function toggleTodo(db: Database, id: string) {
   const now = Date.now()
-  const result = await db
+  await db
     .update(todos)
     .set({
       completed: sql`CASE ${todos.completed} WHEN 0 THEN 1 ELSE 0 END`,
@@ -33,12 +33,8 @@ export async function toggleTodo(db: Database, id: string): Promise<boolean> {
     })
     .where(eq(todos.id, id))
     .run()
-
-  return result.meta.changes > 0
 }
 
-export async function deleteTodo(db: Database, id: string): Promise<boolean> {
-  const result = await db.delete(todos).where(eq(todos.id, id)).run()
-
-  return result.meta.changes > 0
+export async function deleteTodo(db: Database, id: string) {
+  await db.delete(todos).where(eq(todos.id, id)).run()
 }

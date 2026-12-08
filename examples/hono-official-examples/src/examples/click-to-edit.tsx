@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, local, patch, put } from "datastar-kit"
+import { event, reply, read, state, get, patch, put, type Signal } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -11,17 +11,12 @@ const schema = z.object({
 
 type Contact = z.infer<typeof schema>
 
-const editFormState = state({
+const editForm = state("editForm", {
   firstName: "",
   lastName: "",
-  email: "",
-  errors: {
-    firstName: "",
-    lastName: "",
-    email: ""
-  }
+  email: ""
 })
-const fetching = local<boolean>("fetching")
+const request = state("_request", { fetching: false })
 
 const originalContact: Contact = {
   firstName: "John",
@@ -39,16 +34,16 @@ const ContactView = () => (
     <div role="group">
       <button
         class="info"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
+        data-indicator={request.refs.fetching}
+        data-attr:disabled={request.refs.fetching}
         data-on:click={get("/examples/click_to_edit/edit")}
       >
         Edit
       </button>
       <button
         class="warning"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
+        data-indicator={request.refs.fetching}
+        data-attr:disabled={request.refs.fetching}
         data-on:click={patch("/examples/click_to_edit/reset")}
       >
         Reset
@@ -57,66 +52,61 @@ const ContactView = () => (
   </div>
 )
 
+const Field = (props: {
+  label: string
+  field: Signal<string>
+  error: Signal<string>
+  type?: "text" | "email"
+}) => (
+  <label>
+    {props.label}
+    <input
+      type={props.type ?? "text"}
+      required
+      data-bind={props.field}
+      data-attr:disabled={request.refs.fetching}
+    />
+    <small
+      class="field-error"
+      style="display: none"
+      data-show={props.error}
+      data-text={props.error}
+    ></small>
+  </label>
+)
+
 const ContactForm = () => (
   <div id="demo">
-    <label>
-      First Name
-      <input
-        type="text"
-        required
-        data-bind={editFormState.refs.firstName}
-        data-attr:disabled={fetching}
-      />
-      <small
-        class="field-error"
-        style="display: none"
-        data-show={editFormState.refs.errors.firstName}
-        data-text={editFormState.refs.errors.firstName}
-      ></small>
-    </label>
-    <label>
-      Last Name
-      <input
-        type="text"
-        required
-        data-bind={editFormState.refs.lastName}
-        data-attr:disabled={fetching}
-      />
-      <small
-        class="field-error"
-        style="display: none"
-        data-show={editFormState.refs.errors.lastName}
-        data-text={editFormState.refs.errors.lastName}
-      ></small>
-    </label>
-    <label>
-      Email
-      <input
-        type="email"
-        required
-        data-bind={editFormState.refs.email}
-        data-attr:disabled={fetching}
-      />
-      <small
-        class="field-error"
-        style="display: none"
-        data-show={editFormState.refs.errors.email}
-        data-text={editFormState.refs.errors.email}
-      ></small>
-    </label>
+    <Field
+      label="First Name"
+      field={editForm.refs.firstName}
+      error={editForm.errors.firstName}
+    />
+    <Field
+      label="Last Name"
+      field={editForm.refs.lastName}
+      error={editForm.errors.lastName}
+    />
+    <Field
+      label="Email"
+      type="email"
+      field={editForm.refs.email}
+      error={editForm.errors.email}
+    />
+    <small data-text={editForm.errors._form}></small>
     <div role="group">
       <button
         class="success"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
+        data-indicator={request.refs.fetching}
+        data-attr:disabled={request.refs.fetching}
         data-on:click={put("/examples/click_to_edit")}
       >
         Save
       </button>
       <button
         class="error"
-        data-indicator={fetching}
-        data-attr:disabled={fetching}
+        data-indicator={request.refs.fetching}
+        data-attr:disabled={request.refs.fetching}
         data-on:click={get("/examples/click_to_edit/cancel")}
       >
         Cancel
@@ -135,7 +125,9 @@ example.get("/", () =>
       summary="Swaps a read-only record for an edit form and saves the signal payload server-side."
       source="https://data-star.dev/examples/click_to_edit"
     >
-      <ContactView />
+      <div data-signals={[editForm, request]}>
+        <ContactView />
+      </div>
     </ExampleLayout>,
     {
       title: "Click To Edit - Datastar Kit",
@@ -145,35 +137,22 @@ example.get("/", () =>
 )
 
 example.get("/edit", () =>
-  reply.stream([event.signals(editFormState.reset(contact)), event.patch(<ContactForm />)])
+  reply.stream([event.signals(editForm.reset(contact)), event.patch(<ContactForm />)])
 )
 
 example.get("/cancel", () =>
-  reply.stream([event.signals(editFormState.reset(contact)), event.patch(<ContactView />)])
+  reply.stream([event.signals(editForm.reset()), event.patch(<ContactView />)])
 )
 
 example.patch("/reset", () => {
   contact = { ...originalContact }
-  return reply.stream([event.signals(editFormState.reset(contact)), event.patch(<ContactView />)])
+  return reply.patch(<ContactView />)
 })
 
 example.put("/", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, editForm, schema)
+  if (result.issues) return reply.signals(editForm.invalid(result.issues))
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
-
-    return reply.signals(
-      editFormState.patch({
-        errors: {
-          firstName: fieldErrors.firstName?.[0] ?? "",
-          lastName: fieldErrors.lastName?.[0] ?? "",
-          email: fieldErrors.email?.[0] ?? ""
-        }
-      })
-    )
-  }
-
-  contact = result.data
-  return reply.stream([event.signals(editFormState.reset(contact)), event.patch(<ContactView />)])
+  contact = result.value
+  return reply.stream([event.signals(editForm.reset()), event.patch(<ContactView />)])
 })

@@ -4,6 +4,7 @@ import { createClient } from "redis"
 const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379"
 const channel =
   process.env.REDIS_INVALIDATION_CHANNEL ?? "datastar-kit:hono-live-counter:invalidations"
+const countKey = "datastar-kit:hono-live-counter:count"
 
 const events = new EventEmitter()
 events.setMaxListeners(0)
@@ -38,6 +39,19 @@ async function connectSubscriber() {
 
 async function* empty() {}
 
+// The count lives in Redis, so every process renders the same value.
+export const count = {
+  async read() {
+    await connectPublisher()
+    return Number((await publisher.get(countKey)) ?? 0)
+  },
+
+  async increment() {
+    await connectPublisher()
+    return publisher.incr(countKey)
+  }
+}
+
 export const invalidations = {
   async publish() {
     await connectPublisher()
@@ -53,6 +67,8 @@ export const invalidations = {
     async function* stream() {
       try {
         await ready
+        // Listening now: render once more, so a change made while connecting still shows.
+        yield
 
         for await (const _ of updates) {
           yield

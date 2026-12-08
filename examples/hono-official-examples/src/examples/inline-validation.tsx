@@ -1,9 +1,9 @@
 import { Hono } from "hono"
-import { event, reply, read, state, mod, post } from "datastar-kit"
+import { event, reply, read, state, mod, post, type HtmlChild, type Signal } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({
+const Signup = z.object({
   email: z
     .email("Enter a valid email address.")
     .refine((email) => email === "test@test.com", "Use test@test.com."),
@@ -11,16 +11,43 @@ const schema = z.object({
   lastName: z.string().trim().min(1, "Last name is required.")
 })
 
-const validationState = state({
-  email: "",
-  firstName: "",
-  lastName: "",
-  errors: {
-    email: "",
-    firstName: "",
-    lastName: ""
-  }
-})
+const signup = state("signup", { email: "", firstName: "", lastName: "" })
+
+const Field = ({
+  label,
+  field,
+  error,
+  type = "text",
+  describedBy,
+  children
+}: {
+  label: string
+  field: Signal<string>
+  error: Signal<string>
+  type?: "text" | "email"
+  describedBy?: string
+  children?: HtmlChild
+}) => (
+  <>
+    <label>
+      {label}
+      <input
+        type={type}
+        required
+        aria-describedby={describedBy}
+        data-bind={field}
+        data-on:keydown={mod(post("/examples/inline_validation/validate"), { debounce: "500ms" })}
+      />
+    </label>
+    {children}
+    <small
+      class="field-error"
+      style="display:none"
+      data-show={error}
+      data-text={error}
+    ></small>
+  </>
+)
 
 export const example = new Hono()
 
@@ -35,66 +62,33 @@ example.get("/", () =>
       <div
         id="inline-validation-demo"
         class="stack"
-        data-signals={mod(validationState.defaults, { ifMissing: true })}
+        data-signals={signup}
       >
-        <label>
-          Email Address
-          <input
-            type="email"
-            required
-            aria-describedby="email-info"
-            data-bind={"email"}
-            data-on:keydown={mod(post("/examples/inline_validation/validate"), {
-              debounce: "500ms"
-            })}
-          />
-        </label>
-        <p
-          id="email-info"
-          class="muted"
+        <Field
+          label="Email Address"
+          type="email"
+          field={signup.refs.email}
+          error={signup.errors.email}
+          describedBy="email-info"
         >
-          The only valid email address is "test@test.com".
-        </p>
-        <small
-          class="field-error"
-          style="display:none"
-          data-show={validationState.refs.errors.email}
-          data-text={validationState.refs.errors.email}
-        ></small>
-        <label>
-          First Name
-          <input
-            type="text"
-            required
-            data-bind={"firstName"}
-            data-on:keydown={mod(post("/examples/inline_validation/validate"), {
-              debounce: "500ms"
-            })}
-          />
-        </label>
-        <small
-          class="field-error"
-          style="display:none"
-          data-show={validationState.refs.errors.firstName}
-          data-text={validationState.refs.errors.firstName}
-        ></small>
-        <label>
-          Last Name
-          <input
-            type="text"
-            required
-            data-bind={"lastName"}
-            data-on:keydown={mod(post("/examples/inline_validation/validate"), {
-              debounce: "500ms"
-            })}
-          />
-        </label>
-        <small
-          class="field-error"
-          style="display:none"
-          data-show={validationState.refs.errors.lastName}
-          data-text={validationState.refs.errors.lastName}
-        ></small>
+          <p
+            id="email-info"
+            class="muted"
+          >
+            The only valid email address is "test@test.com".
+          </p>
+        </Field>
+        <Field
+          label="First Name"
+          field={signup.refs.firstName}
+          error={signup.errors.firstName}
+        />
+        <Field
+          label="Last Name"
+          field={signup.refs.lastName}
+          error={signup.errors.lastName}
+        />
+        <small data-text={signup.errors._form}></small>
         <button
           class="success"
           data-on:click={post("/examples/inline_validation")}
@@ -112,39 +106,16 @@ example.get("/", () =>
 )
 
 example.post("/validate", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
-
-  if (result.success) {
-    return reply.signals(validationState.reset(result.data))
-  }
-
-  const { fieldErrors } = z.flattenError(result.error)
-  return reply.signals(
-    validationState.patch({
-      errors: {
-        email: fieldErrors.email?.[0] ?? "",
-        firstName: fieldErrors.firstName?.[0] ?? "",
-        lastName: fieldErrors.lastName?.[0] ?? ""
-      }
-    })
-  )
+  const result = await read.validate(c.req.raw, signup, Signup)
+  return reply.signals(signup.invalid(result.issues ?? []))
 })
 
 example.post("/", async (c) => {
-  const result = schema.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, signup, Signup)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
+  if (result.issues) {
     return reply.stream([
-      event.signals(
-        validationState.patch({
-          errors: {
-            email: fieldErrors.email?.[0] ?? "",
-            firstName: fieldErrors.firstName?.[0] ?? "",
-            lastName: fieldErrors.lastName?.[0] ?? ""
-          }
-        })
-      ),
+      event.signals(signup.invalid(result.issues)),
       event.patch(
         <output
           id="inline-validation-result"
@@ -157,7 +128,7 @@ example.post("/", async (c) => {
   }
 
   return reply.stream([
-    event.signals(validationState.reset()),
+    event.signals(signup.reset()),
     event.patch(
       <output
         id="inline-validation-result"

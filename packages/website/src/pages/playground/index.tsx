@@ -1,4 +1,4 @@
-import { mod, reply } from "datastar-kit"
+import { reply } from "datastar-kit"
 import type { JSX } from "datastar-kit/jsx-runtime"
 import { Hono } from "hono"
 import { GITHUB_URL } from "../../constants"
@@ -37,10 +37,7 @@ const PlaygroundPage = (): JSX.Element => (
   <AppLayout>
     <div
       class="min-h-dvh"
-      data-signals={mod(
-        { ...validationState.defaults, ...statusSearchState.defaults, ...composerState.defaults },
-        { ifMissing: true }
-      )}
+      data-signals={[validationState, statusSearchState, composerState]}
     >
       <SiteHeader active="playground" />
       <main class="site-shell py-14">

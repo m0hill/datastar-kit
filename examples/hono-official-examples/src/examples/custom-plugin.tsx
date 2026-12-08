@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { reply, action, js } from "datastar-kit"
+import { reply, unsafeExpression } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 export const example = new Hono()
@@ -17,14 +17,17 @@ example.get("/", () =>
           <button
             class="info"
             type="button"
-            data-on:click={action("alert", "Hello from an action")}
+            // @alert is this example's own Datastar plugin, so its call is raw Datastar source.
+            data-on:click={unsafeExpression('@alert("Hello from an action")')}
           >
             Alert using an action
           </button>
           <button
             class="warning"
             type="button"
-            data-alert={js`${"Hello from an attribute"}`}
+            // data-alert is this example's own plugin and takes an expression; no typed builder makes a
+            // string literal one.
+            data-alert={unsafeExpression<string>(JSON.stringify("Hello from an attribute"))}
           >
             Alert using an attribute
           </button>

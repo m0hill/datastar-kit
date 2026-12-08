@@ -1,6 +1,6 @@
-import type { DatastarAttributeValue } from "./ds/attribute-types.js"
+import type { DatastarAttributeValue, DatastarEventAttributes } from "./ds/attribute-types.js"
 import type { DatastarModifiedValue } from "./ds/modifiers.js"
-import type { HtmlElements, HtmlGlobalAttributes, WithReactAliases } from "./html-attributes.js"
+import type { HtmlElements, HtmlGlobalAttributes } from "./html-attributes.js"
 import type { HtmlChild, HtmlPropValue } from "./html.js"
 import { buildElement, type JsxInput, type JsxProps, type JsxTag } from "./element.js"
 
@@ -25,8 +25,24 @@ export interface CustomJsxAttributes {}
  */
 export interface CustomJsxElements {}
 
-// Custom extension declarations are open interfaces, so project their values onto the exact
-// serialization domains the JSX runtime accepts (see `elementProps` in element.ts) before exposing them through JSX.
+/**
+ * Application custom events and the `detail` each carries.
+ *
+ * Augment this interface in `datastar-kit/jsx-runtime`, once per event, and a `client(...)`
+ * function on `data-on:<name>` gets `evt.detail` typed. An unregistered custom event's detail is
+ * `unknown`.
+ *
+ * @example
+ * ```ts
+ * declare module "datastar-kit/jsx-runtime" {
+ *   interface CustomJsxEvents {
+ *     reverse: { readonly value: string }
+ *   }
+ * }
+ * ```
+ */
+export interface CustomJsxEvents {}
+
 type CustomDataAttributeValue = Exclude<DatastarAttributeValue, DatastarModifiedValue>
 
 type RuntimeSerializableAttributes<Attributes> = {
@@ -40,15 +56,19 @@ type RuntimeSerializableAttributes<Attributes> = {
 type RegisteredCustomAttributes = RuntimeSerializableAttributes<CustomJsxAttributes>
 
 type KnownIntrinsicElements = {
-  [Tag in keyof HtmlElements]: WithReactAliases<HtmlElements[Tag]> & RegisteredCustomAttributes
+  [Tag in keyof HtmlElements]: HtmlElements[Tag] & RegisteredCustomAttributes
 }
 
-type CustomElementGlobalAttributes = WithReactAliases<HtmlGlobalAttributes<HTMLElement>> &
-  RegisteredCustomAttributes
+type CustomElementGlobalAttributes<E> = HtmlGlobalAttributes<E> & RegisteredCustomAttributes
+
+// A custom element declared in HTMLElementTagNameMap is its own class to `el` and `data-ref`.
+type CustomElementOf<Tag> = Tag extends keyof HTMLElementTagNameMap
+  ? HTMLElementTagNameMap[Tag]
+  : HTMLElement
 
 type RegisteredCustomElements = {
   [Tag in keyof CustomJsxElements]: RuntimeSerializableAttributes<CustomJsxElements[Tag]> &
-    CustomElementGlobalAttributes
+    CustomElementGlobalAttributes<CustomElementOf<Tag>>
 }
 
 /**
@@ -60,8 +80,11 @@ type RegisteredCustomElements = {
  */
 export interface IntrinsicElementProps extends KnownIntrinsicElements, RegisteredCustomElements {
   [tagName: `${string}-${string}`]:
-    | JsxProps
-    | RegisteredCustomElements[keyof RegisteredCustomElements]
+    | (JsxProps & DatastarEventAttributes<HTMLElement>)
+    | {
+        [Tag in keyof CustomJsxElements]: RuntimeSerializableAttributes<CustomJsxElements[Tag]> &
+          CustomElementGlobalAttributes<never>
+      }[keyof CustomJsxElements]
 }
 
 /**

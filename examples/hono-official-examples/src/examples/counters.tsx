@@ -4,12 +4,11 @@ import { event, reply, get, patch } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const cookieName = "counter_user_clicks"
-const initialUserClicks = 0
 let globalClicks = 0
 
 const userClicks = (c: Parameters<typeof getCookie>[0]): number => {
-  const value = Number(getCookie(c, cookieName) ?? initialUserClicks)
-  return Number.isSafeInteger(value) && value >= 0 ? value : initialUserClicks
+  const value = Number(getCookie(c, cookieName) ?? 0)
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0
 }
 
 const GlobalButton = () => (

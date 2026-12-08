@@ -1,5 +1,6 @@
-import { raw, toJs, type DatastarFunction, type Expr, type ExprInput } from "./expression.js"
-import type { SignalFilter } from "./attribute-types.js"
+import { raw, toJs, type Expr } from "./expression.js"
+import { resolveSignalFilter, type SignalFilter } from "./signal-filter.js"
+import { signalReadsOf } from "./signal-reads.js"
 import type { SignalStateInput } from "./signals.js"
 
 /**
@@ -34,8 +35,6 @@ export interface FetchActionOptions {
   readonly requestCancellation?: "auto" | "cleanup" | "disabled" | Expr<AbortController>
 }
 
-// A record, not a list, so adding an option to FetchActionOptions fails here until it is rendered.
-// Only these keys render, so a stray runtime key cannot reach the Datastar expression.
 const fetchOptionNames = {
   selector: true,
   headers: true,
@@ -56,93 +55,36 @@ const isFetchOptionKey = (key: string): key is keyof FetchActionOptions =>
 
 const fetchOptionKeys = Object.keys(fetchOptionNames).filter(isFetchOptionKey)
 
-const escapeTemplateText = (value: string): string =>
-  value.replaceAll("\\", "\\\\").replaceAll("`", "\\`").replaceAll("${", "\\${")
-
-const splitHash = (path: string) => {
-  const hashIndex = path.indexOf("#")
-  if (hashIndex === -1) {
-    return { beforeHash: path, hash: "" }
-  }
-
-  return {
-    beforeHash: path.slice(0, hashIndex),
-    hash: path.slice(hashIndex)
-  }
-}
-
-const querySeparator = (path: string): string => {
-  if (!path.includes("?")) {
-    return "?"
-  }
-
-  return path.endsWith("?") || path.endsWith("&") ? "" : "&"
-}
-
 const fetchAction = (
   method: "get" | "post" | "put" | "patch" | "query" | "delete",
-  url: ExprInput<string>,
+  url: string,
   options: FetchActionOptions = {}
 ): Expr<void> => {
+  const rendered =
+    options.filterSignals === undefined
+      ? options
+      : { ...options, filterSignals: resolveSignalFilter(options.filterSignals) }
   const entries = fetchOptionKeys
-    .filter((key) => options[key] !== undefined)
-    .map((key) => `${key}: ${toJs(options[key])}`)
+    .filter((key) => rendered[key] !== undefined)
+    .map((key) => `${key}: ${toJs(rendered[key])}`)
   const args = entries.length === 0 ? toJs(url) : `${toJs(url)}, {${entries.join(", ")}}`
-  return raw(`@${method}(${args})`)
-}
-
-export class ActionNameError extends Error {
-  constructor(readonly actionName: string) {
-    super(`Invalid Datastar action name: ${JSON.stringify(actionName)}`)
-  }
-}
-
-const actionNamePattern = /^[A-Za-z_$][\w$]*$/
-
-const assertActionName = (name: string): void => {
-  if (!actionNamePattern.test(name)) {
-    throw new ActionNameError(name)
-  }
-}
-
-/**
- * Builds a Datastar expression for a URL with reactive query parameters.
- *
- * @param path Base path or URL.
- * @param params Query parameter expressions or literal values.
- * @returns A Datastar expression that evaluates to a URL string.
- */
-export const queryUrl = (
-  path: string,
-  params: Readonly<Record<string, ExprInput<string | number | boolean>>>
-): Expr<string> => {
-  const entries = Object.entries(params)
-  if (entries.length === 0) {
-    return raw(JSON.stringify(path))
-  }
-
-  const { beforeHash, hash } = splitHash(path)
-  const separator = querySeparator(beforeHash)
-  const query = entries
-    .map(([key, value]) => `${encodeURIComponent(key)}=\${encodeURIComponent(${toJs(value)})}`)
-    .join("&")
-  return raw(`\`${escapeTemplateText(beforeHash)}${separator}${query}${escapeTemplateText(hash)}\``)
+  return raw(`@${method}(${args})`, signalReadsOf(options))
 }
 
 /** Creates a Datastar `@get()` action expression. @see https://data-star.dev/reference/actions#get */
-export const get = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const get = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("get", url, options)
 
 /** Creates a Datastar `@post()` action expression. @see https://data-star.dev/reference/actions#post */
-export const post = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const post = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("post", url, options)
 
 /** Creates a Datastar `@put()` action expression. @see https://data-star.dev/reference/actions#put */
-export const put = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const put = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("put", url, options)
 
 /** Creates a Datastar `@patch()` action expression. @see https://data-star.dev/reference/actions#patch */
-export const patch = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const patch = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("patch", url, options)
 
 /**
@@ -151,39 +93,9 @@ export const patch = (url: ExprInput<string>, options?: FetchActionOptions): Exp
  *
  * @see https://data-star.dev/reference/actions#query
  */
-export const query = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const query = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("query", url, options)
 
 /** Creates a Datastar `@delete()` action expression. @see https://data-star.dev/reference/actions#delete */
-export const del = (url: ExprInput<string>, options?: FetchActionOptions): Expr<void> =>
+export const del = (url: string, options?: FetchActionOptions): Expr<void> =>
   fetchAction("delete", url, options)
-
-/**
- * Creates a Datastar `@peek()` action expression.
- *
- * @see https://data-star.dev/reference/actions#peek
- */
-export const peek = <T = unknown>(callable: Expr<DatastarFunction<T>>): Expr<T> =>
-  action<T>("peek", callable)
-
-/** Creates a Datastar `@setAll()` action expression. @see https://data-star.dev/reference/actions#setall */
-export const setAll = (value: ExprInput<unknown>, filter?: SignalFilter): Expr<void> =>
-  filter === undefined ? action("setAll", value) : action("setAll", value, filter)
-
-/** Creates a Datastar `@toggleAll()` action expression. @see https://data-star.dev/reference/actions#toggleall */
-export const toggleAll = (filter?: SignalFilter): Expr<void> =>
-  filter === undefined ? action("toggleAll") : action("toggleAll", filter)
-
-/**
- * Creates an expression for an app-defined Datastar action such as `@myAction(...)`.
- *
- * Register the browser action with Datastar's `action(...)` plugin API, then call it from
- * server-rendered attributes without writing the full inline expression string by hand.
- */
-export const action = <T = unknown>(
-  name: string,
-  ...args: ReadonlyArray<ExprInput<unknown>>
-): Expr<T> => {
-  assertActionName(name)
-  return raw(`@${name}(${args.map((arg) => toJs(arg)).join(", ")})`)
-}

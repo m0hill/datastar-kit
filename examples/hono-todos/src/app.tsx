@@ -14,14 +14,9 @@ interface Todo {
 const todos: Todo[] = []
 let nextId = 1
 
-const todoForm = state({
-  title: "",
-  errors: {
-    title: ""
-  }
-})
+const newTodo = state("newTodo", { title: "" })
 
-const TodoSignals = z.object({
+const NewTodo = z.object({
   title: z.string().trim().min(1, "Enter a todo title.")
 })
 
@@ -69,10 +64,11 @@ const TodoList = (props: { todos: Todo[] }) => {
 }
 
 const TodoPage = (props: { todos: Todo[] }) => (
-  <main data-signals={mod(todoForm.defaults, { ifMissing: true })}>
+  <main>
     <h1>Hono todos</h1>
     <form
       id="todo-form"
+      data-signals={newTodo}
       data-on:submit={mod(post("/todos"), { prevent: true })}
     >
       <label>
@@ -80,15 +76,21 @@ const TodoPage = (props: { todos: Todo[] }) => (
         <input
           name="title"
           autocomplete="off"
-          data-bind={todoForm.refs.title}
+          data-bind={newTodo.refs.title}
         />
       </label>
       <button type="submit">Add todo</button>
       <small
         id="title-error"
         style="display: none; color: crimson"
-        data-show={todoForm.refs.errors.title}
-        data-text={todoForm.refs.errors.title}
+        data-show={newTodo.errors.title}
+        data-text={newTodo.errors.title}
+      ></small>
+      <small
+        id="form-error"
+        style="display: none; color: crimson"
+        data-show={newTodo.errors._form}
+        data-text={newTodo.errors._form}
       ></small>
     </form>
     <TodoList todos={props.todos} />
@@ -110,18 +112,13 @@ app.get("/", () =>
 )
 
 app.post("/todos", async (c) => {
-  const result = await read.validate(c.req.raw, TodoSignals)
+  const result = await read.validate(c.req.raw, newTodo, NewTodo)
+  if (result.issues) return reply.signals(newTodo.invalid(result.issues))
 
-  if (result.issues) {
-    const { fields } = read.flattenIssues(result.issues)
-    return reply.signals(todoForm.patch({ errors: { title: fields.title?.[0] ?? "" } }))
-  }
-
-  const { title } = result.value
-  todos.push({ id: nextId, title, completed: false })
+  todos.push({ id: nextId, title: result.value.title, completed: false })
   nextId += 1
 
-  return reply.stream([event.signals(todoForm.reset()), event.patch(<TodoList todos={todos} />)])
+  return reply.stream([event.signals(newTodo.reset()), event.patch(<TodoList todos={todos} />)])
 })
 
 app.post("/todos/:id/toggle", (c) => {

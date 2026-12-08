@@ -11,15 +11,6 @@ const FormResult = ({ method, values }: { method: string; values: string[] }) =>
   </output>
 )
 
-const valuesFromRequest = async (request: Request): Promise<string[]> => {
-  if (request.method === "GET") {
-    return new URL(request.url).searchParams.getAll("checkboxes")
-  }
-
-  const form = await request.formData()
-  return form.getAll("checkboxes").map(String)
-}
-
 export const example = new Hono()
 
 example.get("/", () =>
@@ -35,30 +26,16 @@ example.get("/", () =>
           id="myform"
           class="checks"
         >
-          <label>
-            <input
-              type="checkbox"
-              name="checkboxes"
-              value="foo"
-            />{" "}
-            foo
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              name="checkboxes"
-              value="bar"
-            />{" "}
-            bar
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              name="checkboxes"
-              value="baz"
-            />{" "}
-            baz
-          </label>
+          {["foo", "bar", "baz"].map((value) => (
+            <label>
+              <input
+                type="checkbox"
+                name="checkboxes"
+                value={value}
+              />{" "}
+              {value}
+            </label>
+          ))}
           <div role="group">
             <button
               type="button"
@@ -96,20 +73,23 @@ example.get("/", () =>
   )
 )
 
-example.get("/data", async (c) =>
+// `contentType: "form"` sends the closest form (or `selector`) as ordinary form encoding:
+// in the query string for GET, in the body for POST.
+example.get("/data", (c) =>
   reply.patch(
     <FormResult
       method="GET"
-      values={await valuesFromRequest(c.req.raw)}
+      values={c.req.queries("checkboxes") ?? []}
     />
   )
 )
 
-example.post("/data", async (c) =>
-  reply.patch(
+example.post("/data", async (c) => {
+  const form = await c.req.raw.formData()
+  return reply.patch(
     <FormResult
       method="POST"
-      values={await valuesFromRequest(c.req.raw)}
+      values={form.getAll("checkboxes").map(String)}
     />
   )
-)
+})

@@ -3,9 +3,7 @@ type DatastarAttributeKeyPolicy = "forbidden" | "optional" | "required"
 
 export type DatastarModifierTarget =
   | "bind"
-  | "bindKey"
   | "case"
-  | "computed"
   | "ignore"
   | "init"
   | "intersect"
@@ -13,8 +11,6 @@ export type DatastarModifierTarget =
   | "jsonSignals"
   | "on"
   | "signalPatch"
-  | "signals"
-  | "signalsKey"
 
 type DatastarAttributeDefinition = {
   readonly name: string
@@ -24,6 +20,14 @@ type DatastarAttributeDefinition = {
   readonly exactModifierTarget?: DatastarModifierTarget
   readonly keyedModifierTarget?: DatastarModifierTarget
   readonly signalNameValue?: boolean
+  readonly signalFilterValue?: boolean
+  /** Why the kit rejects the attribute in every form, with the typed fix. */
+  readonly unsupported?: string
+  /**
+   * Set where a key names a new signal, which no typed ref points at. Given the signal's name,
+   * returns how to write it with a typed ref instead.
+   */
+  readonly keyedSignalFix?: (signal: string) => string
 }
 
 /** Canonical Datastar attribute names and key, expression, presence, and modifier behavior. */
@@ -31,11 +35,11 @@ export const datastarAttributeDefinitions = [
   { name: "data-attr", key: "optional", expression: ["exact", "key"] },
   {
     name: "data-bind",
-    key: "optional",
-    presence: ["exact", "key"],
+    key: "forbidden",
     exactModifierTarget: "bind",
-    keyedModifierTarget: "bindKey",
-    signalNameValue: true
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Declare the field in a state and write data-bind={state.refs.${signal}}.`
   },
   {
     name: "data-class",
@@ -46,8 +50,8 @@ export const datastarAttributeDefinitions = [
   {
     name: "data-computed",
     key: "optional",
-    expression: ["exact", "key"],
-    keyedModifierTarget: "computed"
+    unsupported:
+      "it creates signals no typed ref reads. Derive the value where it is read, such as data-text={client([cart], ({ $ }) => $.cart.items.length)}."
   },
   { name: "data-effect", key: "forbidden", expression: ["exact"] },
   {
@@ -59,10 +63,10 @@ export const datastarAttributeDefinitions = [
   { name: "data-ignore-morph", key: "forbidden", presence: ["exact"] },
   {
     name: "data-indicator",
-    key: "optional",
-    presence: ["exact", "key"],
-    keyedModifierTarget: "case",
-    signalNameValue: true
+    key: "forbidden",
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Declare a boolean field, such as state("request", { ${signal}: false }), and write data-indicator={request.refs.${signal}}.`
   },
   {
     name: "data-init",
@@ -74,7 +78,8 @@ export const datastarAttributeDefinitions = [
     name: "data-json-signals",
     key: "forbidden",
     presence: ["exact"],
-    exactModifierTarget: "jsonSignals"
+    exactModifierTarget: "jsonSignals",
+    signalFilterValue: true
   },
   {
     name: "data-on",
@@ -100,27 +105,36 @@ export const datastarAttributeDefinitions = [
     expression: ["exact"],
     exactModifierTarget: "signalPatch"
   },
-  { name: "data-on-signal-patch-filter", key: "forbidden" },
-  { name: "data-persist", key: "optional", presence: ["exact", "key"] },
-  { name: "data-preserve-attr", key: "forbidden" },
-  { name: "data-query-string", key: "forbidden", presence: ["exact"] },
+  { name: "data-on-signal-patch-filter", key: "forbidden", signalFilterValue: true },
   {
-    name: "data-ref",
+    name: "data-persist",
     key: "optional",
     presence: ["exact", "key"],
-    keyedModifierTarget: "case",
-    signalNameValue: true
+    signalFilterValue: true
+  },
+  { name: "data-preserve-attr", key: "forbidden" },
+  {
+    name: "data-query-string",
+    key: "forbidden",
+    presence: ["exact"],
+    signalFilterValue: true
+  },
+  {
+    name: "data-ref",
+    key: "forbidden",
+    signalNameValue: true,
+    keyedSignalFix: (signal: string) =>
+      `Write const ${signal} = ref("${signal}", "<tag>") and data-ref={${signal}}.`
   },
   { name: "data-scope-children", key: "forbidden", presence: ["exact"] },
   { name: "data-scroll-into-view", key: "forbidden", presence: ["exact"] },
   { name: "data-show", key: "forbidden", expression: ["exact"] },
   {
     name: "data-signals",
-    key: "optional",
-    presence: ["key"],
-    expression: ["exact", "key"],
-    exactModifierTarget: "signals",
-    keyedModifierTarget: "signalsKey"
+    key: "forbidden",
+    expression: ["exact"],
+    keyedSignalFix: (signal: string) =>
+      `Declare it in a state, such as state("ui", { ${signal}: ... }), and put the state on the page with data-signals={ui}.`
   },
   { name: "data-style", key: "optional", expression: ["exact", "key"] },
   { name: "data-text", key: "forbidden", expression: ["exact"] }
@@ -147,9 +161,7 @@ const appliesToForm = (
 export const datastarAttributeRoot = (name: string): string => name.split("__", 1)[0] ?? name
 
 /** Resolves a modifier-free attribute name against the canonical Datastar attributes. */
-export const resolveDatastarAttributeRoot = (
-  root: string
-): ResolvedDatastarAttribute | undefined => {
+const resolveDatastarAttributeRoot = (root: string): ResolvedDatastarAttribute | undefined => {
   const separator = root.indexOf(":")
   const name = separator === -1 ? root : root.slice(0, separator)
   const definition: DatastarAttributeDefinition | undefined = datastarAttributeDefinitions.find(
@@ -169,7 +181,7 @@ export const resolveDatastarAttribute = (name: string): ResolvedDatastarAttribut
 export const isDatastarAttribute = (name: string): boolean => name.startsWith("data-")
 
 /** Whether `true` renders the attribute bare, with no value. */
-export const isPresenceForm = (resolved: ResolvedDatastarAttribute): boolean =>
+const isPresenceForm = (resolved: ResolvedDatastarAttribute): boolean =>
   appliesToForm(resolved.definition.presence, resolved.form)
 
 /** Whether primitive values are Datastar expression source to serialize. */
@@ -178,6 +190,9 @@ export const isExpressionForm = (resolved: ResolvedDatastarAttribute): boolean =
 
 export const takesSignalName = (resolved: ResolvedDatastarAttribute): boolean =>
   resolved.form === "exact" && resolved.definition.signalNameValue === true
+
+export const takesSignalFilter = (resolved: ResolvedDatastarAttribute): boolean =>
+  resolved.definition.signalFilterValue === true
 
 export const modifierTargetOf = (
   resolved: ResolvedDatastarAttribute

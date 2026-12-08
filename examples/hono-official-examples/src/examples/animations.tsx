@@ -1,9 +1,7 @@
 import { Hono } from "hono"
-import { event, reply, read, state, del, get, local, mod } from "datastar-kit"
+import { event, reply, read, state, del, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
-
-const schema = z.object({ shouldRestore: z.boolean().default(false) })
 
 const throbStates = [
   { fg: "#174ea6", bg: "#fff4cc", label: "blue on yellow" },
@@ -25,25 +23,25 @@ const Throb = ({ index }: { index: number }) => {
   )
 }
 
-const ViewTransitionButton = ({ restored }: { restored: boolean }) => {
-  const animationState = state({ shouldRestore: restored })
-  const fetching = local<boolean>("vtFetching")
+const viewTransition = state("viewTransition", { restored: false })
 
-  return (
-    <button
-      id="view-transition"
-      class={restored ? "success" : "info"}
-      data-signals={mod(animationState.defaults, { ifMissing: true })}
-      data-indicator={fetching}
-      data-attr:disabled={fetching}
-      data-on:click={get("/examples/animations/view_transition")}
-    >
-      {restored ? "Restored. Swap again." : "Swap It!"}
-    </button>
-  )
-}
+const requests = state("_requests", {
+  viewTransition: false,
+  fadeOut: false,
+  fadeIn: false
+})
 
-const fadeOutFetching = local<boolean>("fadeOutFetching")
+const ViewTransitionButton = ({ restored }: { restored: boolean }) => (
+  <button
+    id="view-transition"
+    class={restored ? "success" : "info"}
+    data-indicator={requests.refs.viewTransition}
+    data-attr:disabled={requests.refs.viewTransition}
+    data-on:click={get("/examples/animations/view_transition")}
+  >
+    {restored ? "Restored. Swap again." : "Swap It!"}
+  </button>
+)
 
 const FadeOutButton = ({ fading = false }: { fading?: boolean }) => (
   <button
@@ -51,15 +49,13 @@ const FadeOutButton = ({ fading = false }: { fading?: boolean }) => (
     class="warning"
     style={fading ? "transition: opacity 1s ease-out; opacity: 0" : undefined}
     disabled={fading}
-    data-indicator={fadeOutFetching}
-    data-attr:disabled={fadeOutFetching}
+    data-indicator={requests.refs.fadeOut}
+    data-attr:disabled={requests.refs.fadeOut}
     data-on:click={del("/examples/animations")}
   >
     Fade out then delete on click
   </button>
 )
-
-const fadeInFetching = local<boolean>("fadeInFetching")
 
 const FadeInButton = ({ invisible = false }: { invisible?: boolean }) => (
   <button
@@ -67,8 +63,8 @@ const FadeInButton = ({ invisible = false }: { invisible?: boolean }) => (
     class="success"
     style={invisible ? "opacity: 0" : "transition: opacity 1s ease-out"}
     disabled={invisible}
-    data-indicator={fadeInFetching}
-    data-attr:disabled={fadeInFetching}
+    data-indicator={requests.refs.fadeIn}
+    data-attr:disabled={requests.refs.fadeIn}
     data-on:click={get("/examples/animations/fade_me_in")}
   >
     Fade me in on click
@@ -85,7 +81,10 @@ example.get("/", () =>
       summary="Uses stable element ids, SSE patches, and view transitions for CSS-driven animation."
       source="https://data-star.dev/examples/animations"
     >
-      <div class="stack">
+      <div
+        class="stack"
+        data-signals={[viewTransition, requests]}
+      >
         <section class="subdemo">
           <h2>Color Throb</h2>
           <div data-init={get("/examples/animations/throb")}>
@@ -128,11 +127,14 @@ example.get("/throb", (c) =>
 )
 
 example.get("/view_transition", async (c) => {
-  const { shouldRestore } = schema.parse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, viewTransition, z.object({ restored: z.boolean() }))
+  if (result.issues) return new Response("Invalid signals", { status: 400 })
+  const restored = !result.value.restored
 
-  return reply.patch(<ViewTransitionButton restored={!shouldRestore} />, {
-    useViewTransition: true
-  })
+  return reply.stream([
+    event.signals(viewTransition.patch({ restored })),
+    event.patch(<ViewTransitionButton restored={restored} />, { useViewTransition: true })
+  ])
 })
 
 example.delete("/", () =>

@@ -32,7 +32,7 @@ const statusCodes: StatusCode[] = [
   { code: 503, text: "Service Unavailable", blurb: "The server is temporarily overloaded or down." }
 ]
 
-export const statusSearchState = state({ filter: "" })
+export const statusSearchState = state("statusSearch", { filter: "" })
 
 const StatusSignals = z.object({
   filter: z.string().optional().default("")
@@ -74,8 +74,8 @@ export const StatusSearchDemo = () => (
 )
 
 export const statusSearch = async (c: Context<Env>) => {
-  const result = StatusSignals.safeParse(await read.signals(c.req.raw))
-  const filter = result.success ? result.data.filter.trim().toLowerCase() : ""
+  const result = await read.validate(c.req.raw, statusSearchState, StatusSignals)
+  const filter = result.issues ? "" : result.value.filter.trim().toLowerCase()
   const items =
     filter === ""
       ? statusCodes

@@ -1,57 +1,39 @@
 import { describe, expect, it } from "vitest"
-import { get, js, local, queryUrl, signal, SignalNameError, state } from "../src/ds/index.js"
-import type { Expr, Signal } from "../src/ds/index.js"
+import { ref, SignalNameError, state } from "../src/index.js"
+import type { Signal } from "../src/index.js"
 
 if (false) {
-  const count = signal<number>("count")
-  const numericExpression = js<number>("$count")
-  const countRef = state({ count: 0 }).refs.count
-
-  // @ts-expect-error A numeric signal is not a boolean signal.
-  const booleanSignal: Signal<boolean> = count
-  // @ts-expect-error A numeric signal is not a boolean expression.
-  const booleanExpression: Expr<boolean> = count
-  // @ts-expect-error A numeric expression is not a boolean expression.
-  const booleanRawExpression: Expr<boolean> = numericExpression
-  // @ts-expect-error Fetch action URLs require string expressions.
-  get(count)
-  // @ts-expect-error Query parameters require string, number, or boolean expressions.
-  queryUrl("/search", { q: signal<{ id: number }>("object") })
+  const countRef = state("counter", { count: 0 }).refs.count
   // @ts-expect-error Numeric state refs are not string signals.
   const stringRef: Signal<string> = countRef
-
-  void booleanSignal
-  void booleanExpression
-  void booleanRawExpression
   void stringRef
 }
 
-describe("Datastar signal refs", () => {
-  it("accepts normal, nested, and local signal names", () => {
-    const form = signal<{ email: string }, "form">("form")
-
-    expect(signal<number, "count">("count").toDatastarExpression()).toBe("$count")
-    expect(signal<string, "form.email">("form.email").toDatastarExpression()).toBe("$form.email")
-    expect(signal<boolean, "_fetching">("_fetching").toDatastarExpression()).toBe("$_fetching")
-    expect(form.path("email").toDatastarExpression()).toBe("$form.email")
-  })
-
+describe("ref(...) names", () => {
   it("rejects names Datastar would case-convert or fail to address predictably", () => {
-    expect(() => signal<unknown, "first-name">("first-name")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "1count">("1count")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "form..email">("form..email")).toThrow(SignalNameError)
-    expect(() => signal<unknown, "">("")).toThrow(SignalNameError)
+    expect(() => ref("first-name", "input")).toThrow(SignalNameError)
+    expect(() => ref("form.email", "input")).toThrow(SignalNameError)
   })
+})
 
-  it("creates underscore-prefixed local signal refs without double-prefixing", () => {
-    expect(local<boolean>("saving").toDatastarExpression()).toBe("$_saving")
-    expect(local<boolean, "_saving">("_saving").toDatastarExpression()).toBe("$_saving")
-  })
+if (false) {
+  const form = state("form", { title: "", open: false })
+  const input = ref("box", "input")
+  // @ts-expect-error A title holds a string.
+  form.refs.title.set(1)
+  // @ts-expect-error Only a boolean signal can be toggled.
+  form.refs.title.toggle()
+  // @ts-expect-error data-ref sets an element ref, so it has no set.
+  input.set(null)
+}
 
-  it("throws early for invalid nested paths", () => {
-    const form = signal<{ email: string }, "form">("form")
+describe("set and toggle", () => {
+  it("write one signal as a Datastar assignment", () => {
+    const form = state("form", { title: "", open: false })
 
-    // @ts-expect-error bad-key is not a key of the signal value
-    expect(() => form.path("bad-key")).toThrow(SignalNameError)
+    expect(form.refs.title.set('say "hi"').toDatastarExpression()).toBe(
+      '$form.title = "say \\"hi\\""'
+    )
+    expect(form.refs.open.toggle().toDatastarExpression()).toBe("$form.open = !$form.open")
   })
 })

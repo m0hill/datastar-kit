@@ -9,7 +9,7 @@ Instead of moving application state and rendering logic into a large browser app
 Most interactions follow the same loop:
 
 1. A page renders HTML from backend state.
-2. Datastar attributes describe browser behavior, such as `data-on:click="@post('/todos/add')"`.
+2. Datastar attributes describe browser behavior, such as `data-on:click={post("/todos/add")}`, which renders `@post("/todos/add")`.
 3. The browser sends a Datastar action request.
 4. Your handler reads input, checks policy, and reads or mutates backend resources.
 5. The handler returns `reply.done()`, `reply.patch(...)`, `reply.signals(...)`, or `reply.stream(...)`.
@@ -34,8 +34,7 @@ Commands should be small and explicit. Queries and live views should render from
 
 Datastar signals are browser-side values. They are useful for form fields, filters, loading flags, and local validation feedback. Treat them like any other user input:
 
-- decode them with `read.signals(request)`;
-- validate them with your schema library when shape matters;
+- decode and validate them with `read.validate(request, state, schema)`;
 - use them to decide what the user requested;
 - read trusted values from backend resources before making durable changes.
 

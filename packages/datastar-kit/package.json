@@ -32,10 +32,15 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./lint": {
+      "types": "./dist/lint.d.ts",
+      "default": "./dist/lint.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "src",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"

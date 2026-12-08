@@ -6,26 +6,23 @@ import { event, read, reply, state, mod, post } from "datastar-kit"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
-const signup = state({
-  name: "",
-  email: "",
-  errors: {
-    name: "",
-    email: ""
-  }
-})
+const signup = state("signup", { name: "", email: "" })
 
-const SignupSignals = z.object({
+const Signup = z.object({
   name: z.string().trim().min(2, "Enter your name"),
   email: z.email("Enter a valid email address")
 })
+
 const app = new Hono()
 
 app.get("/", () =>
   reply.page(
-    <main data-signals={mod(signup.defaults, { ifMissing: true })}>
+    <main>
       <h1>Signup</h1>
-      <form data-on:submit={mod(post("/signup"), { prevent: true })}>
+      <form
+        data-signals={signup}
+        data-on:submit={mod(post("/signup"), { prevent: true })}
+      >
         <p>
           <label>
             Name
@@ -38,8 +35,8 @@ app.get("/", () =>
           <br />
           <small
             style="display: none; color: crimson"
-            data-show={signup.refs.errors.name}
-            data-text={signup.refs.errors.name}
+            data-show={signup.errors.name}
+            data-text={signup.errors.name}
           ></small>
         </p>
 
@@ -55,10 +52,15 @@ app.get("/", () =>
           <br />
           <small
             style="display: none; color: crimson"
-            data-show={signup.refs.errors.email}
-            data-text={signup.refs.errors.email}
+            data-show={signup.errors.email}
+            data-text={signup.errors.email}
           ></small>
         </p>
+        <small
+          style="display: none; color: crimson"
+          data-show={signup.errors._form}
+          data-text={signup.errors._form}
+        ></small>
 
         <button type="submit">Create account</button>
       </form>
@@ -77,27 +79,20 @@ app.get("/", () =>
 )
 
 app.post("/signup", async (c) => {
-  const result = SignupSignals.safeParse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, signup, Signup)
 
-  if (!result.success) {
-    const { fieldErrors } = z.flattenError(result.error)
-    const errors = {
-      name: fieldErrors.name?.[0] ?? "",
-      email: fieldErrors.email?.[0] ?? ""
-    }
-
+  if (result.issues) {
     return reply.stream([
-      event.signals(signup.patch({ errors })),
+      event.signals(signup.invalid(result.issues)),
       event.patch(<p id="result">Please fix the form.</p>)
     ])
   }
 
-  const input = result.data
   return reply.stream([
     event.signals(signup.reset()),
     event.patch(
       <p id="result">
-        Thanks {input.name}, check {input.email}.
+        Thanks {result.value.name}, check {result.value.email}.
       </p>
     )
   ])

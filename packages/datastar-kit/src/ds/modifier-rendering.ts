@@ -1,25 +1,25 @@
 import type { DatastarModifierTarget } from "./attribute-metadata.js"
 import { isExpr } from "./expression.js"
 import { datastarCaseModifiers, type DatastarModifierKey } from "./modifiers.js"
+import { isNumber, isObject, isText } from "../values.js"
 
 const compatibleModifierTargets = {
   capture: ["on"],
-  case: ["bindKey", "case", "computed", "on", "signalsKey"],
+  case: ["case", "on"],
   debounce: ["on", "intersect", "signalPatch"],
   delay: ["on", "intersect", "signalPatch", "init"],
   document: ["on"],
   duration: ["interval"],
-  event: ["bind", "bindKey"],
+  event: ["bind"],
   exit: ["intersect"],
   full: ["intersect"],
   half: ["intersect"],
-  ifMissing: ["signals", "signalsKey"],
   leading: ["interval"],
   once: ["on", "intersect"],
   outside: ["on"],
   passive: ["on"],
   prevent: ["on"],
-  prop: ["bind", "bindKey"],
+  prop: ["bind"],
   self: ["ignore"],
   stop: ["on"],
   terse: ["jsonSignals"],
@@ -45,15 +45,9 @@ const caseModifiers = new Set<string>(datastarCaseModifiers)
 const isDatastarModifierKey = (key: string): key is DatastarModifierKey =>
   Object.hasOwn(compatibleModifierTargets, key)
 
-/** @internal */
-export const datastarModifierKeys =
-  Object.keys(compatibleModifierTargets).filter(isDatastarModifierKey)
+const datastarModifierSuffix = (key: DatastarModifierKey): string => key.toLowerCase()
 
-/** @internal */
-export const datastarModifierSuffix = (key: DatastarModifierKey): string => key.toLowerCase()
-
-/** @internal Returns whether a modifier key is supported by an attribute modifier target. */
-export const isDatastarModifierCompatible = (
+const isDatastarModifierCompatible = (
   target: DatastarModifierTarget,
   key: DatastarModifierKey
 ): boolean => {
@@ -62,15 +56,14 @@ export const isDatastarModifierCompatible = (
 }
 
 const durationModifier = (value: unknown): string => {
-  if (typeof value === "number") return `${value}ms`
-  if (typeof value === "string") return /^\d+$/.test(value) ? `${value}ms` : value
+  if (isNumber(value)) return `${value}ms`
+  if (isText(value)) return /^\d+$/.test(value) ? `${value}ms` : value
   throw new TypeError(`Unsupported Datastar duration modifier value: ${JSON.stringify(value)}`)
 }
 
 const isModifierRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value) && !isExpr(value)
+  isObject(value) && !Array.isArray(value) && !isExpr(value)
 
-// `false`, `null`, and `undefined` leave a modifier off, so callers can toggle one conditionally.
 const isModifierOff = (value: unknown): boolean =>
   value === false || value === null || value === undefined
 
@@ -108,15 +101,15 @@ const timingTags = (key: "debounce" | "throttle", value: unknown): string => {
 }
 
 const valueTag = (key: DatastarModifierKey, value: unknown): string => {
-  if (typeof value !== "string" && typeof value !== "number") {
+  if (!isText(value) && !isNumber(value)) {
     throw new TypeError(`Datastar modifier ${JSON.stringify(key)} expects a string or number value`)
   }
   return String(value)
 }
 
 const eventTags = (value: unknown): string => {
-  const events = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined
-  if (events === undefined || events.some((event) => typeof event !== "string")) {
+  const events = isText(value) ? [value] : Array.isArray(value) ? value : undefined
+  if (events === undefined || !events.every(isText)) {
     throw new TypeError('Datastar modifier "event" expects a string or string array')
   }
   return events.join(".")
@@ -130,7 +123,6 @@ const renderDatastarModifier = (key: DatastarModifierKey, value: unknown): strin
     case "exit":
     case "full":
     case "half":
-    case "ifMissing":
     case "once":
     case "outside":
     case "passive":
@@ -146,7 +138,6 @@ const renderDatastarModifier = (key: DatastarModifierKey, value: unknown): strin
       return suffix
     case "duration":
     case "leading":
-      // Only interval attributes accept these, and they render through intervalDurationSuffix.
       throw new TypeError(`Datastar modifier ${JSON.stringify(key)} renders with the interval`)
     case "delay":
       return value === true ? suffix : `${suffix}.${durationModifier(value)}`
@@ -201,7 +192,6 @@ export const renderDatastarModifierSuffixes = (
     if (!isDatastarModifierKey(key)) {
       throw new TypeError(`Unknown Datastar modifier ${JSON.stringify(key)}`)
     }
-    // An interval's duration and leading render together as one tag, below.
     if (target === "interval" && (key === "duration" || key === "leading")) continue
     if (isModifierOff(value)) continue
     if (!isDatastarModifierCompatible(target, key)) {

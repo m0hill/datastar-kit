@@ -2,8 +2,6 @@ import { Hono } from "hono"
 import { event, reply, get } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const currentTime = () => new Date().toLocaleTimeString()
-
 export const example = new Hono()
 
 example.get("/", () =>
@@ -28,8 +26,7 @@ example.get("/", () =>
 example.get("/updates", (c) => {
   async function* stream() {
     while (!c.req.raw.signal.aborted) {
-      const time = currentTime()
-      yield event.patch(<title>{time}</title>, { selector: "title" })
+      yield event.patch(<title>{new Date().toLocaleTimeString()}</title>, { selector: "title" })
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
   }

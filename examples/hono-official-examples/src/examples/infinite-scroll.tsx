@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { event, reply, read, state, get, js, mod } from "datastar-kit"
+import { client, event, reply, read, state, get } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
@@ -12,12 +12,12 @@ const agents = Array.from({ length: 100 }, (_, index) => ({
 const pageSize = 10
 const maxInitialRows = agents.length - pageSize
 
-const schema = z.object({
-  offset: z.number().int().min(0).max(agents.length).default(0),
-  limit: z.number().int().min(1).max(50).default(pageSize)
+const Scroll = z.object({
+  offset: z.number().int().min(0),
+  limit: z.number().int().min(1).max(50)
 })
 
-const scrollState = state({ offset: 0, limit: pageSize })
+const scroll = state("scroll", { offset: 0, limit: pageSize })
 
 const agentRows = (start: number, end: number) =>
   agents.slice(start, end).map((agent) => (
@@ -71,11 +71,11 @@ example.get("/", () =>
       <div
         id="demo"
         class="stack"
-        data-signals={mod(scrollState.defaults, { ifMissing: true })}
-        data-init={get("/examples/infinite_scroll/initial", {
-          payload: {
-            limit: js`Math.ceil(window.innerHeight / 44) + 4`
-          }
+        data-signals={scroll}
+        data-init={client([scroll], ({ $, get }) => {
+          // Enough ~44px rows to fill the screen, so the loader starts below the fold.
+          $.scroll.limit = Math.ceil(window.innerHeight / 44) + 4
+          void get("/examples/infinite_scroll/initial")
         })}
       >
         <table>
@@ -105,18 +105,21 @@ example.get("/", () =>
 )
 
 example.get("/initial", async (c) => {
-  const { limit } = schema.parse(await read.signals(c.req.raw))
-  const initialRows = Math.min(Math.max(limit, pageSize), maxInitialRows)
+  const result = await read.validate(c.req.raw, scroll, Scroll)
+  if (result.issues) return new Response(null, { status: 400 })
+  const initialRows = Math.min(Math.max(result.value.limit, pageSize), maxInitialRows)
 
   return reply.stream([
-    event.signals(scrollState.patch({ offset: initialRows, limit: pageSize })),
+    event.signals(scroll.patch({ offset: initialRows, limit: pageSize })),
     event.patch(agentRows(0, initialRows), { selector: "#agents", mode: "inner" }),
     event.patch(<Loader />)
   ])
 })
 
 example.get("/more", async (c) => {
-  const { offset, limit } = schema.parse(await read.signals(c.req.raw))
+  const result = await read.validate(c.req.raw, scroll, Scroll)
+  if (result.issues) return new Response(null, { status: 400 })
+  const { offset, limit } = result.value
 
   if (offset >= agents.length) {
     return reply.patch(<EnoughScrolling />)
@@ -125,7 +128,7 @@ example.get("/more", async (c) => {
   const nextOffset = Math.min(offset + limit, agents.length)
 
   return reply.stream([
-    event.signals(scrollState.patch({ offset: nextOffset, limit })),
+    event.signals(scroll.patch({ offset: nextOffset })),
     event.patch(agentRows(offset, nextOffset), { selector: "#agents", mode: "append" }),
     event.patch(<Loader />)
   ])

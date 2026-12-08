@@ -3,9 +3,7 @@ import { reply, read, state, get, mod } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const schema = z.object({ search: z.string().default("") })
-
-const searchState = state({ search: "" })
+const search = state("search", { query: "" })
 
 const people = [
   ["Elda", "Reynolds"],
@@ -22,8 +20,8 @@ const people = [
   ["Jazmin", "Wilder"]
 ] as const
 
-const Results = ({ search = "" }: { search?: string }) => {
-  const term = search.trim().toLowerCase()
+const Results = ({ query }: { query: string }) => {
+  const term = query.trim().toLowerCase()
   const filtered = people.filter(([first, last]) => `${first} ${last}`.toLowerCase().includes(term))
 
   return (
@@ -61,14 +59,14 @@ example.get("/", () =>
     >
       <div
         class="stack"
-        data-signals={mod(searchState.defaults, { ifMissing: true })}
+        data-signals={search}
       >
         <label>
           Search
           <input
             type="text"
             placeholder="Search..."
-            data-bind={searchState.refs.search}
+            data-bind={search.refs.query}
             data-on:input={mod(get("/examples/active_search/search"), { debounce: "200ms" })}
           />
         </label>
@@ -79,7 +77,7 @@ example.get("/", () =>
               <th>Last Name</th>
             </tr>
           </thead>
-          <Results />
+          <Results query="" />
         </table>
       </div>
     </ExampleLayout>,
@@ -91,6 +89,7 @@ example.get("/", () =>
 )
 
 example.get("/search", async (c) => {
-  const signals = schema.parse(await read.signals(c.req.raw))
-  return reply.patch(<Results search={signals.search} />)
+  const result = await read.validate(c.req.raw, search, z.object({ query: z.string() }))
+  if (result.issues) return new Response("Invalid search", { status: 400 })
+  return reply.patch(<Results query={result.value.query} />)
 })

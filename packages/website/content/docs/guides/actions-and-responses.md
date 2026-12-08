@@ -1,6 +1,6 @@
 # Actions and responses
 
-Datastar actions turn browser events into HTTP requests. Datastar Kit helps you author those action expressions and return responses that Datastar can apply.
+Datastar actions turn browser events into HTTP requests. A page keeps one long-lived `get` stream open on its resource, and sends short writes, commands, when the user acts. Datastar Kit types both, and the responses Datastar applies.
 
 ## Author actions in TSX
 
@@ -22,22 +22,36 @@ const addTodo = (
 The JSX runtime renders Datastar attributes such as:
 
 ```html
-<button data-on:click="@post('/todos/add')">Add todo</button>
+<button data-on:click='@post("/todos/add")'>Add todo</button>
 ```
 
-Build reactive URLs with `queryUrl(...)`:
+A request sends the page's signals, so a search does not need its query in the URL. Bind the field and read the state on the server:
 
 ```tsx
-import { get, queryUrl, state } from "datastar-kit"
+import { client, get, state } from "datastar-kit"
 
-const search = state({ q: "" })
+const search = state("search", { q: "" })
 
 <input
   type="search"
   data-bind={search.refs.q}
-  data-on:input={get(queryUrl("/todos/search", { q: search.refs.q }))}
+  data-on:input={get("/todos/search")}
 />
 ```
+
+When browser code needs to build a request itself, call the fetch actions a `client(...)` function receives:
+
+```tsx
+<input
+  type="search"
+  data-bind={search.refs.q}
+  data-on:input={client([search], ({ $, get }) => {
+    if ($.search.q.length >= 2) void get("/todos/search")
+  })}
+/>
+```
+
+They have the same names and options as the top-level ones: `get`, `post`, `put`, `patch`, `del` and `query`.
 
 When an attribute needs Datastar modifiers, wrap the value with `mod(value, modifiers)`:
 
@@ -47,22 +61,29 @@ import { mod, post } from "datastar-kit"
 const signupForm = <form data-on:submit={mod(post("/signup"), { prevent: true })}>...</form>
 ```
 
-## Command handlers
+## Handle a write
 
-A command receives user intent and may mutate backend resources:
+A write is a fetch action in the view and an ordinary route on the server. The route validates the state it needs with `read.validate` and, when validation fails, sends the messages back with `state.invalid(issues)`:
 
-```ts
-import { read, reply } from "datastar-kit"
+```tsx
+import { mod, post, read, reply, state } from "datastar-kit"
+import { z } from "zod"
 
-export async function addTodo(request: Request): Promise<Response> {
-  const user = await requireUser(request)
-  const input = TodoSchema.parse(await read.signals(request))
+const titleForm = state("titleForm", { title: "" })
+const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
 
-  await todos.create({ ownerId: user.id, title: input.title })
+<form data-on:submit={mod(post(`/issues/${issue.id}/rename`), { prevent: true })}>…</form>
 
-  return reply.done()
-}
+app.post("/issues/:id/rename", async (c) => {
+  const result = await read.validate(c.req.raw, titleForm, TitleSchema)
+  if (result.issues) return reply.signals(titleForm.invalid(result.issues))
+
+  await issues.rename(Number(c.req.param("id")), result.value.title)
+  return reply.signals(titleForm.reset())
+})
 ```
+
+The request carries every signal on the page except those starting with `_`; `read.validate` reads only `titleForm`'s.
 
 Use this order:
 
@@ -144,26 +165,67 @@ const uploadForm = (
 
 `selector: null` tells Datastar to submit the closest form.
 
-## Custom browser actions and plugins
+On the server, read the fields with `await request.formData()` and validate them with your schema.
 
-Inline Datastar expressions are fine for small behavior. When browser-only behavior needs DOM APIs, branching, or comments, register a Datastar action or plugin in a browser module and call it from TSX with `action(...)` or the plugin's native `data-*` attribute:
+## Browser libraries
 
-```tsx
-import { action, js, signal, type Expr } from "datastar-kit"
+Browser logic is `client(...)`, and setting one signal is `ref.set(value)` or `ref.toggle()`. When the code needs a browser library, such as a chart or drag-and-drop list, wrap it in a custom element in a browser TypeScript file. The element imports the library, sets it up in `connectedCallback`, cleans up in `disconnectedCallback`, and reports back with DOM events. The same file declares the element and its event for the server's JSX, so the two cannot drift apart:
 
-declare module "datastar-kit/jsx-runtime" {
-  interface CustomJsxAttributes {
-    "data-focus-when"?: Expr<boolean>
+```ts
+// src/browser/sortable-list.ts, bundled for the browser with esbuild or any bundler
+import SortableJS from "sortablejs"
+
+type ReorderedDetail = { readonly orderInfo: string }
+
+export class SortableList extends HTMLElement {
+  #sortable: SortableJS | undefined
+
+  connectedCallback() {
+    this.#sortable = SortableJS.create(this, {
+      onEnd: ({ oldIndex, newIndex }) => {
+        if (oldIndex === undefined || newIndex === undefined) return
+        const detail = { orderInfo: `Moved from ${oldIndex + 1} to ${newIndex + 1}` }
+        this.dispatchEvent(new CustomEvent<ReorderedDetail>("reordered", { detail }))
+      }
+    })
+  }
+
+  disconnectedCallback() {
+    this.#sortable?.destroy()
   }
 }
 
-const modalOpen = signal<boolean>("modalOpen")
+customElements.define("sortable-list", SortableList)
 
-<button data-on:click={js`${modalOpen} = true`}>Open</button>
-<dialog data-effect={action("syncDialog", modalOpen)} />
-<button data-focus-when={modalOpen}>Cancel</button>
+declare global {
+  interface HTMLElementTagNameMap {
+    "sortable-list": SortableList
+  }
+}
+
+declare module "datastar-kit/jsx-runtime" {
+  interface CustomJsxElements {
+    "sortable-list": Record<never, never>
+  }
+  interface CustomJsxEvents {
+    reordered: ReorderedDetail
+  }
+}
 ```
 
-See `examples/hono-custom-actions` for a complete example.
+The page loads the bundle with a `<script type="module">` and uses the element like any other. `evt.detail` is typed from the event, and `el` is the element's own class:
+
+```tsx
+<sortable-list
+  data-on:reordered={client([order], ({ $, evt }) => {
+    $._order.info = evt.detail.orderInfo
+  })}
+>
+  <button type="button">Item 1</button>
+  <button type="button">Item 2</button>
+</sortable-list>
+```
+
+The server's TypeScript project must include the browser file so it sees the declarations; it never imports or runs the code. See the SortableJS, web component, and custom event pages in `examples/hono-official-examples`.
 
 Next: [Element patches](patch-elements.md).
