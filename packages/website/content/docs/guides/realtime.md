@@ -90,6 +90,26 @@ Anything that can become an `AsyncIterable`, `Iterable`, or `ReadableStream` wor
 
 Start with an in-memory hub for a single process, then swap in Redis or Durable Objects when you scale out — the handler does not change, only the source it loops over.
 
+On Node, an `EventEmitter` is that hub. `events.on` turns one event name into a change feed, and leaves the emitter when the signal aborts:
+
+```tsx
+import { EventEmitter, on } from "node:events"
+
+const changes = new EventEmitter().setMaxListeners(0)
+
+app.get("/todos/live", () =>
+  reply.live(
+    (signal) => on(changes, "todos", { signal }),
+    async () => [event.patch(<TodoList todos={await todos.all()} />)]
+  )
+)
+
+// In a command, after the write:
+changes.emit("todos")
+```
+
+Use one event name per resource, such as `user:${id}`, to wake only the streams that show it.
+
 ## Reconnect safety
 
 The first event on a live connection should render current state. If a tab disconnects and reconnects, it must recover without needing the events it missed.

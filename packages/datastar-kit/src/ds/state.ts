@@ -319,24 +319,34 @@ const buildState = <T extends SignalState, Name extends string>(
  * return reply.signals(signup.reset())
  * ```
  *
- * When you pass the field types explicitly, pass the name as the second type argument:
- * `state<{ tags: string[] }, "filters">("filters", { tags: [] })`.
+ * When a field's type is wider than its default, such as a union or an empty array, give the field
+ * types first and the name after: `state<{ tags: string[] }>()("filters", { tags: [] })`.
  *
  * @param name Top-level signal name that holds the state. It cannot contain a dot.
  * @param defaults Initial signal values.
  * @throws {@link SignalNameError} When the name or a key in `defaults` is not a valid signal name.
  * @throws {TypeError} When `defaults` declares `_errors`, which every state already holds.
  */
-export const state = <T extends SignalState, const Name extends string>(
+export function state<T extends SignalState>(): <const Name extends string>(
   name: Name,
   defaults: T & { readonly [errorsKey]?: never }
-): State<WidenSignalObject<T>, Name> => {
+) => State<T, Name>
+export function state<T extends SignalState, const Name extends string>(
+  name: Name,
+  defaults: T & { readonly [errorsKey]?: never }
+): State<WidenSignalObject<T>, Name>
+export function state(
+  ...args: [] | [name: string, defaults: SignalState]
+): AnyState | ((name: string, defaults: SignalState) => AnyState) {
+  return args.length === 0 ? stateOf : stateOf(...args)
+}
+
+const stateOf = (name: string, defaults: SignalState): AnyState => {
   assertTopLevelSignalName(name)
   if (Object.hasOwn(defaults, errorsKey)) {
     throw new TypeError(
       `state(${JSON.stringify(name)}) declares ${errorsKey}. A state already holds its validation messages: read them with ${name}.errors and fill them with ${name}.invalid(issues).`
     )
   }
-  // SAFETY: WidenSignalObject<T> only widens literal types, so the cloned defaults still match it.
-  return buildState(name, structuredClone(defaults) as WidenSignalObject<T>)
+  return buildState(name, structuredClone(defaults))
 }

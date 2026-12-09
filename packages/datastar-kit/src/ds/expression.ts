@@ -86,21 +86,26 @@ const isPlainObject = (value: unknown): boolean => {
 }
 
 // Datastar scans expression text before running it: it splits at semicolons, rewrites `$name` and
-// `@name(` even inside strings on some versions, and reads `\"` as an escaped quote even after an
-// escaped backslash. These escapes mean the same characters to JavaScript and give the scan
-// nothing to find.
+// `@name(` even inside strings on some versions, reads `\"` as an escaped quote even after an
+// escaped backslash, and on 1.0.0 to 1.0.2 cuts out text between the markers 🖕JS_ and _DS🚀. These
+// escapes mean the same characters to JavaScript and give the scan nothing to find.
 const scannedCharacters: ReadonlyMap<string, string> = new Map([
   ["\\\\", "\\u005c"],
   ["@", "\\u0040"],
   ["$", "\\u0024"],
-  [";", "\\u003b"]
+  [";", "\\u003b"],
+  ["\u{1F595}", "\\ud83d\\udd95"],
+  ["\u{1F680}", "\\ud83d\\ude80"]
 ])
 
 // A JSON string literal, which is valid JavaScript, with the characters Datastar scans escaped.
 // JSON writes one backslash as `\\`; no other escape it writes has a backslash second, so matching
 // pairs from the left finds exactly the literal backslashes.
 const stringLiteral = (text: string): string =>
-  JSON.stringify(text).replaceAll(/\\\\|[@$;]/g, (match) => scannedCharacters.get(match) ?? match)
+  JSON.stringify(text).replaceAll(
+    /\\\\|[@$;\u{1F595}\u{1F680}]/gu,
+    (match) => scannedCharacters.get(match) ?? match
+  )
 
 export const toJs = (value: ExprInput<unknown>): string => {
   if (isExpr(value)) {

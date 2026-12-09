@@ -46,4 +46,20 @@ describe("Datastar actions built by ds helpers", () => {
     query("#payload").click()
     await expect.poll(() => inspectedJson("body")).toEqual({ count: 4, note: "hi" })
   })
+
+  it("sends no signals for an empty include list", async () => {
+    await mount(
+      <main>
+        <button
+          id="none"
+          type="button"
+          data-on:click={post("/fixtures/inspect", { filterSignals: { include: [] } })}
+        />
+      </main>,
+      { keep: 1, nested: { value: 2 } }
+    )
+
+    query("#none").click()
+    await expect.poll(() => inspectedJson("body")).toEqual({})
+  })
 })

@@ -13,12 +13,10 @@ export interface PageOptions {
   readonly title?: string
   /**
    * Per-request CSP nonce rendered as `data-nonce` on the root `<html>` element, which turns on
-   * Datastar's CSP mode so Datastar's own expressions run without `unsafe-eval`. Send a matching
+   * Datastar's CSP mode so Datastar expressions, `client(...)` functions included, run without
+   * `unsafe-eval`. Send a matching
    * `Content-Security-Policy` `script-src` directive, and generate a new nonce for every page.
    * Requires Datastar 1.0.3 or newer; older runtimes ignore it.
-   *
-   * A page that uses `client(...)` still needs `'unsafe-eval'` in `script-src`: the browser builds
-   * each client function from its source.
    *
    * @see https://data-star.dev/reference/security#csp-mode
    */

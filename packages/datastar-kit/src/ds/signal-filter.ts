@@ -8,6 +8,7 @@ export type SignalPath = (Expr & { readonly name: string }) | AnyState
 /**
  * What a signal filter selects. Prefer refs and states, such as `[form.refs.email, dialog]`:
  * each selects its own path and every path below it, and follows the state when it is renamed.
+ * An empty list selects nothing.
  */
 export type SignalFilterPaths = SignalPath | readonly SignalPath[] | RegExp
 
@@ -29,7 +30,10 @@ const isSignalPath = (value: unknown): value is SignalPath =>
 const isSignalPathList = (value: unknown): value is readonly SignalPath[] =>
   Array.isArray(value) && value.every(isSignalPath)
 
-/** Source of the regular expression that matches these paths and every path below them. */
+/**
+ * Source of the regular expression that matches these paths and every path below them. An empty
+ * list matches no path, so `include: []` sends no signals.
+ */
 export const pathsSource = (paths: readonly SignalPath[]): string =>
   `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { datastarAtLeast } from "./datastar.js"
 
-// Loads the CSP fixture page in a frame.
+// Loads the CSP fixture page, whose policy has no 'unsafe-eval', in a frame.
 const cspPage = async () => {
   const frame = document.createElement("iframe")
   frame.src = `/fixtures/csp?version=${__DATASTAR_VERSION__}`
@@ -10,26 +10,30 @@ const cspPage = async () => {
   await loaded
   const page = frame.contentDocument
   if (page === null) throw new Error("the CSP page did not load")
-  return (id: string) => {
+  const element = (id: string) => {
     const element = page.getElementById(id)
     if (element === null) throw new Error(`missing #${id}`)
     return element
   }
+  // Datastar loads as a module after the document, so wait until it handles a click.
+  await expect
+    .poll(() => {
+      element("expression").click()
+      return element("expression").dataset.clicked
+    })
+    .toBe("yes")
+  return element
 }
 
-// Datastar's CSP mode compiles expressions without eval, but a client(...) function is built in
-// the browser from its source, which needs 'unsafe-eval'.
+// Datastar's CSP mode compiles expressions without eval, and a client(...) function is written into
+// the attribute as Datastar code, so it needs no eval either.
 describe.skipIf(!datastarAtLeast("1.0.3"))("client(...) under a Content-Security-Policy", () => {
-  it("runs when the policy allows 'unsafe-eval'", async () => {
-    const button = await cspPage()
-    // Datastar loads as a module after the document, so wait until it handles a click.
-    await expect
-      .poll(() => {
-        button("expression").click()
-        return button("expression").dataset.clicked
-      })
-      .toBe("yes")
-    button("client").click()
-    expect(button("client").dataset.clicked).toBe("yes")
+  it("runs statement and value functions without 'unsafe-eval'", async () => {
+    const element = await cspPage()
+    element("expression-function").click()
+    expect(element("expression-function").dataset.clicked).toBe("yes")
+    element("statement-function").click()
+    expect(element("statement-function").dataset.clicked).toBe("yes")
+    expect(element("value-function").textContent).toBe("output ran")
   })
 })

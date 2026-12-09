@@ -34,7 +34,7 @@ if (false) {
   view.patch({ tags: ["guest"] })
 
   // An explicit type argument types a field that its default cannot, such as an empty array.
-  const filters = state<{ tags: string[] }, "filters">("filters", { tags: [] })
+  const filters = state<{ tags: string[] }>()("filters", { tags: [] })
   filters.patch({ tags: ["admin"] })
   // @ts-expect-error The explicit field type is enforced.
   filters.patch({ tags: [1] })
@@ -77,10 +77,11 @@ describe("state helpers", () => {
   })
 
   it("takes null only for a field that declares it", () => {
-    const form = state<{ name: string; due: string | null; address: { city: string } }, "form">(
-      "form",
-      { name: "", due: null, address: { city: "" } }
-    )
+    const form = state<{ name: string; due: string | null; address: { city: string } }>()("form", {
+      name: "",
+      due: null,
+      address: { city: "" }
+    })
 
     expect(form.patch({ due: null })).toEqual({ form: { due: null } })
 
@@ -136,7 +137,7 @@ describe("state helpers", () => {
   })
 
   it("holds one empty message per sent field, plus _form, on the page and after reset", () => {
-    const form = state<{ name: string; tags: string[]; _draft: string }, "form">("form", {
+    const form = state<{ name: string; tags: string[]; _draft: string }>()("form", {
       name: "",
       tags: [],
       _draft: ""

@@ -1,3 +1,4 @@
+import { EventEmitter, on } from "node:events"
 import { describe, expect, it } from "vitest"
 import * as reply from "../src/reply.js"
 
@@ -150,6 +151,22 @@ describe("reply.live", () => {
     await stream.body.cancel()
     feed.publish()
     await expect.poll(() => feed.listeners()).toBe(0)
+  })
+
+  it("takes an event emitter as its change feed, and leaves it when the browser does", async () => {
+    const emitter = new EventEmitter()
+    let renders = 0
+    const stream = reader(
+      reply.live(
+        (signal) => on(emitter, "change", { signal }),
+        () => [`render ${++renders}`]
+      )
+    )
+    expect(await stream.next()).toBe("render 1")
+    emitter.emit("change")
+    expect(await stream.next()).toBe("render 2")
+    await stream.body.cancel()
+    await expect.poll(() => emitter.listenerCount("change")).toBe(0)
   })
 
   it("closes after rendering the last change when the change feed ends", async () => {

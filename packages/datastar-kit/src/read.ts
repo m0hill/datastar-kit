@@ -162,6 +162,13 @@ export async function validate<
   return schema["~standard"].validate(all[state.name])
 }
 
+/**
+ * One validation problem, as `validate` returns it and `state.invalid` takes it. Build one by hand
+ * for a check the schema cannot make, such as a taken username: a `path` names the field it
+ * belongs to, and an issue without one is about the whole form.
+ */
+export type Issue = StandardSchemaV1.Issue
+
 /** Validation messages grouped by path, as returned by `flattenIssues()`. */
 export interface FlattenedIssues {
   /** Messages from issues with no path. */

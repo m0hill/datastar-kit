@@ -166,7 +166,7 @@ cannot perform an effect.
 
 Write HTML attribute names as HTML spells them (`maxlength`, `readonly`, `class`, `for`).
 React-style names such as `className` and `htmlFor` are type errors. Radios and single selects can bind a signal typed as a union of their
-values, such as a field declared with `state<{ theme: "light" | "dark" }, "prefs">("prefs", { theme: "light" })`.
+values, such as a field declared with `state<{ theme: "light" | "dark" }>()("prefs", { theme: "light" })`.
 
 Known elements reject misspelled normal attributes, and unknown element names must use the HTML
 custom-element hyphen convention. An unregistered `<my-widget>` remains loosely typed, while a
@@ -217,7 +217,7 @@ const statusWidget = ref("statusWidget", "status-widget")
 <my-widget anything="loose" />
 ```
 
-Register a custom event in `CustomJsxEvents`, and a `client(...)` function on `data-on:status-change` gets `evt.detail.status` typed. An unregistered custom event's `detail` is `unknown`.
+Register a custom event in `CustomJsxEvents`, and a `client(...)` function on `data-on:status-change` gets `evt.detail.status` typed. An unregistered custom event's `detail` is `unknown`. Datastar's own `datastar-fetch` event comes typed: its `detail` is a `DatastarFetchDetail`, with the fetch's `type` (`started`, `finished`, `error`, `retrying` or `retries-failed`) and the `el` that started it.
 
 `ref(name, tag)` takes tags from the DOM's `HTMLElementTagNameMap`. To ref a custom element, declare
 it there, as above, and register it in `CustomJsxElements` so its props are typed. TypeScript
@@ -266,7 +266,7 @@ return reply.page(<ProjectsPage projects={projects} />, {
 
 `title` renders a document `<title>`. `head` accepts one node or an array of nodes.
 
-To run Datastar's own expressions under a Content Security Policy without `unsafe-eval`, pass a per-request `nonce`. It renders as `data-nonce` on `<html>`, which turns on Datastar's [CSP mode](https://data-star.dev/reference/security#csp-mode) (Datastar 1.0.3+). Generate a new random nonce for every full-page response and send it in the `script-src` directive of your `Content-Security-Policy` header. The Datastar `<script>` tag needs the nonce too, unless your policy already allows its origin (for example `'self'` when you host Datastar yourself). Element patches need no nonce:
+To run Datastar expressions, `client(...)` functions included, under a Content Security Policy without `unsafe-eval`, pass a per-request `nonce`. It renders as `data-nonce` on `<html>`, which turns on Datastar's [CSP mode](https://data-star.dev/reference/security#csp-mode) (Datastar 1.0.3+). Generate a new random nonce for every full-page response and send it in the `script-src` directive of your `Content-Security-Policy` header. The Datastar `<script>` tag needs the nonce too, unless your policy already allows its origin (for example `'self'` when you host Datastar yourself). Element patches need no nonce:
 
 ```tsx
 const nonce = crypto.randomUUID()
@@ -292,7 +292,7 @@ return reply.page(
 )
 ```
 
-`client(...)` functions are the exception. The browser builds each one from its source, which a policy without `'unsafe-eval'` blocks, so a page that uses them adds it: `script-src 'nonce-${nonce}' 'unsafe-eval'`. Datastar's CSP mode is about meeting a policy, not about stopping injected markup: Datastar compiles any `data-*` attribute that reaches the page, nonce or not, so escaping your HTML is still what keeps it safe.
+A `client(...)` function is written into its attribute as Datastar code, `({ el }) => el.focus()` as `el.focus()`, so CSP mode compiles it like any other expression. Datastar's CSP mode is about meeting a policy, not about stopping injected markup: Datastar compiles any `data-*` attribute that reaches the page, nonce or not, so escaping your HTML is still what keeps it safe.
 
 ## Layouts
 

@@ -3,7 +3,7 @@ import { client, reply, state, type SignalValue } from "datastar-kit"
 import { ExampleLayout, pageHead } from "../layout.js"
 
 const values = state("_values", { counter: 0, message: "Hello World" })
-const changes = state<{ all: SignalValue[]; counter: SignalValue[] }, "_changes">("_changes", {
+const changes = state<{ all: SignalValue[]; counter: SignalValue[] }>()("_changes", {
   all: [],
   counter: []
 })

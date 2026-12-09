@@ -3,7 +3,7 @@ import { client, event, reply, read, state, put } from "datastar-kit"
 import { z } from "zod"
 import { ExampleLayout, pageHead } from "../layout.js"
 
-const contacts = state<{ selected: boolean[]; _fetching: boolean }, "contacts">("contacts", {
+const contacts = state<{ selected: boolean[]; _fetching: boolean }>()("contacts", {
   selected: [],
   _fetching: false
 })

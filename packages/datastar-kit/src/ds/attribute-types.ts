@@ -267,15 +267,28 @@ export type DatastarEventName =
 type ClientSite<E, El, R> = [El] extends [never] ? AnyClientFn : ClientFn<E, El, R>
 
 /**
- * The event `data-on:<name>` handles: the DOM's type for a known name, a `CustomEvent` with the
- * registered detail for a name in {@link CustomJsxEvents}, else a `CustomEvent` whose detail
- * is unknown.
+ * What Datastar's `datastar-fetch` event carries. Datastar dispatches it on `document` at each
+ * stage of a fetch action, with the element whose attribute started the fetch.
+ */
+export type DatastarFetchDetail = {
+  readonly type: "started" | "finished" | "error" | "retrying" | "retries-failed"
+  readonly el: Element
+  /** Details of the stage, such as the `status` of an error response. */
+  readonly argsRaw: Readonly<Record<string, string>>
+}
+
+/**
+ * The event `data-on:<name>` handles: the DOM's type for a known name, Datastar's own event, a
+ * `CustomEvent` with the registered detail for a name in {@link CustomJsxEvents}, else a
+ * `CustomEvent` whose detail is unknown.
  */
 type EventFor<Name extends string> = Name extends keyof HTMLElementEventMap
   ? HTMLElementEventMap[Name]
-  : Name extends keyof CustomJsxEvents
-    ? CustomEvent<CustomJsxEvents[Name]>
-    : CustomEvent<unknown>
+  : Name extends "datastar-fetch"
+    ? CustomEvent<DatastarFetchDetail>
+    : Name extends keyof CustomJsxEvents
+      ? CustomEvent<CustomJsxEvents[Name]>
+      : CustomEvent<unknown>
 
 /** The signals a `data-on-signal-patch` handler receives as `evt`: the patch Datastar applied. */
 export type DatastarSignalPatch = SignalState

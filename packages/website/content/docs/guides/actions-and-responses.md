@@ -53,6 +53,13 @@ When browser code needs to build a request itself, call the fetch actions a `cli
 
 They have the same names and options as the top-level ones: `get`, `post`, `put`, `patch`, `del` and `query`.
 
+A `get` sends the signals in its URL, where proxies and access logs keep them. When a request reads only some signals, send only those with `filterSignals`, and when it reads none, such as a live stream, send none:
+
+```tsx
+<input data-on:input={get("/search", { filterSignals: { include: search } })} />
+<main data-init={get("/todos/live", { filterSignals: { include: [] } })} />
+```
+
 When an attribute needs Datastar modifiers, wrap the value with `mod(value, modifiers)`:
 
 ```tsx

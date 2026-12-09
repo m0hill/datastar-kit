@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { client, ref, state } from "../../src/index.js"
 import { datastarAtLeast, mount, query, signalValue, text, typeInto } from "./datastar.js"
 
 const menu = state("menu", { open: false })
 const form = state("form", { title: "Fix login", picked: "" })
+const draft = state("draft", { title: "Draft", open: false })
 
 // Real Datastar running browser code written as TypeScript functions.
 describe("client(...)", () => {
@@ -81,6 +82,10 @@ describe("client(...)", () => {
           data-text={client((_, { value }) => value, { value: tricky })}
         />
         <span
+          id="marker"
+          data-text={client((_, { value }) => value, { value: "\u{1F595}JS_kept_DS\u{1F680}" })}
+        />
+        <span
           id="literal"
           data-text={client(() => 'a;b $count @post("/x") </script> "q" \\')}
         />
@@ -89,6 +94,120 @@ describe("client(...)", () => {
 
     expect(text("#args")).toBe(tricky)
     expect(text("#literal")).toBe(tricky)
+    // Datastar 1.0.0 to 1.0.2 cut out text between these markers.
+    expect(text("#marker")).toBe("\u{1F595}JS_kept_DS\u{1F680}")
+  })
+
+  it("runs a handler that renames what it destructures", async () => {
+    await mount(
+      <main data-signals={[draft]}>
+        <button
+          id="renamed"
+          type="button"
+          data-on:click={client(
+            ({ post: send }, { id }) => send(`/fixtures/inspect/issues/${id}/renamed`),
+            {
+              id: 9
+            }
+          )}
+        />
+        <button
+          id="minified"
+          type="button"
+          // A minifier renames what a function destructures, as here.
+          data-on:click={client(
+            [draft],
+            ({ el: t, $: n }, { id: e }) => {
+              t.dataset.seen = n.draft.title + String(e)
+            },
+            { id: 3 }
+          )}
+        />
+      </main>
+    )
+
+    query("#renamed").click()
+    await expect
+      .poll(() => signalValue("inspected.path"))
+      .toBe("/fixtures/inspect/issues/9/renamed")
+    query("#minified").click()
+    expect(query("#minified").dataset.seen).toBe("Draft3")
+  })
+
+  it("returns the value of a one-expression function on a value attribute", async () => {
+    await mount(
+      <main data-signals={[draft]}>
+        <span
+          id="length"
+          data-text={client([draft], ({ $ }) => $.draft.title.length)}
+        />
+        <span
+          id="shown"
+          data-show={client([draft], ({ $ }) => $.draft.open)}
+        />
+      </main>
+    )
+
+    expect(text("#length")).toBe("5")
+    expect(query("#shown").style.display).toBe("none")
+  })
+
+  it("keeps the meaning of source Datastar's scanner misreads", async () => {
+    // Source as tsc or Node's type stripping leave it, comments included, built from text so the
+    // test's own bundler cannot change it.
+    const value = (source: string, args = {}) => {
+      const fn: () => string = Function(`return ${source}`)()
+      return client(fn, args)
+    }
+    const effect = (source: string, args = {}) => {
+      const fn: () => void = Function(`return ${source}`)()
+      return client(fn, args)
+    }
+    await mount(
+      <main>
+        <span
+          id="comment"
+          data-text={value("({ el }) => {\n  // open; or pinned\n  return el.id\n}")}
+        />
+        <span
+          id="arrow-comment"
+          data-text={value("({ el }, { k }) => // why\n  el.id + k", { k: "!" })}
+        />
+        <span
+          id="block-comment"
+          data-text={value("({ el }) => /* why */ { return el.id }")}
+        />
+        <span
+          id="shadow"
+          data-text={value("({ el: e }) => { const el = 3; return e.id + el }")}
+        />
+        <span
+          id="backslash"
+          data-text={value('() => { const sep = "\\\\"; return [sep, ";"].join("") }')}
+        />
+        <span
+          id="loop"
+          data-text={value('() => { for (;;) return "looped" }')}
+        />
+        <button
+          id="quote"
+          type="button"
+          data-on:click={effect(
+            'async ({ post, el }, { id }) => { el.dataset.quote = el.id.replace(/"/g, ""); await post("/fixtures/inspect/issues/" + id + "/quoted") }',
+            { id: 5 }
+          )}
+        />
+      </main>
+    )
+
+    expect(text("#comment")).toBe("comment")
+    expect(text("#arrow-comment")).toBe("arrow-comment!")
+    expect(text("#block-comment")).toBe("block-comment")
+    expect(text("#shadow")).toBe("shadow3")
+    expect(text("#backslash")).toBe("\\;")
+    expect(text("#loop")).toBe("looped")
+    query("#quote").click()
+    await expect.poll(() => signalValue("inspected.path")).toBe("/fixtures/inspect/issues/5/quoted")
   })
 
   it("sends a request with the headers it is given", async () => {
@@ -248,42 +367,27 @@ describe("client(...) on data-on-signal-patch", () => {
     query("#bump").click()
     await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":1}}')
   })
-})
 
-// Last in the file: before 1.0.3, Datastar stops applying signal changes after a handler throws.
-describe("client(...) that uses a server variable", () => {
-  const explained = (error: unknown): string | undefined =>
-    error instanceof ReferenceError ? error.message : undefined
-
-  it("says to pass the value in args when the handler runs", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
-    const serverLimit = 3
+  it("keeps evt the patch beside the patch fetch action", async () => {
     await mount(
-      <button
-        id="capture"
-        type="button"
-        // oxlint-disable-next-line datastar-kit/no-server-capture -- the mistake under test.
-        data-on:click={client(({ el }) => {
-          el.dataset.limit = String(serverLimit)
-        })}
-      />
+      <main data-signals={[patchLog]}>
+        <section
+          data-on-signal-patch={client([patchLog], async ({ $, evt, patch }) => {
+            $.patchLog.seen = JSON.stringify(evt)
+            await patch("/fixtures/inspect")
+          })}
+          data-on-signal-patch-filter={{ include: patchLog.refs.count }}
+        />
+        <button
+          id="bump"
+          type="button"
+          data-on:click={patchLog.refs.count.set(5)}
+        />
+      </main>
     )
 
-    const failed = new Promise<ErrorEvent>((resolve) => {
-      window.addEventListener(
-        "error",
-        (event) => {
-          event.preventDefault()
-          resolve(event)
-        },
-        { once: true }
-      )
-    })
-    query("#capture").click()
-    await failed
-
-    const messages = logged.mock.calls.flat().map(explained)
-    logged.mockRestore()
-    expect(messages.join()).toMatch(/serverLimit.*pass the value in its args object/)
+    query("#bump").click()
+    await expect.poll(() => signalValue("patchLog.seen")).toBe('{"patchLog":{"count":5}}')
+    await expect.poll(() => signalValue("inspected.method")).toBe("PATCH")
   })
 })

@@ -4,6 +4,7 @@ import {
   isDatastarAttribute,
   isExpressionForm,
   modifierTargetOf,
+  runsAsOf,
   takesSignalFilter,
   takesSignalName,
   type ResolvedDatastarAttribute
@@ -82,8 +83,8 @@ const normalizeDatastarValue = (
     return authored.name
   }
 
-  if (authored instanceof ClientExpr && resolved?.definition.name === "data-on-signal-patch") {
-    return authored.toSignalPatchExpression()
+  if (authored instanceof ClientExpr && resolved !== undefined) {
+    return authored.renderOn(runsAsOf(resolved))
   }
 
   const value =
