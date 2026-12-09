@@ -126,12 +126,6 @@ importers:
 
   examples/hono-linear-clone:
     dependencies:
-      '@hono/node-server':
-        specifier: ^2.0.3
-        version: 2.0.3(hono@4.12.21)
-      better-sqlite3:
-        specifier: ^12.10.0
-        version: 12.10.0
       datastar-kit:
         specifier: workspace:*
         version: link:../../packages/datastar-kit
@@ -148,24 +142,18 @@ importers:
       '@tailwindcss/cli':
         specifier: ^4.0.0
         version: 4.3.0
-      '@types/better-sqlite3':
-        specifier: ^7.6.13
-        version: 7.6.13
-      '@types/node':
-        specifier: ^24.10.1
-        version: 24.12.4
       drizzle-kit:
         specifier: 1.0.0-rc.4-5d5b77c
         version: 1.0.0-rc.4-5d5b77c
       tailwindcss:
         specifier: ^4.0.0
         version: 4.3.0
-      tsx:
-        specifier: ^4.22.3
-        version: 4.22.3
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+      wrangler:
+        specifier: ^4.162.0
+        version: 4.162.0(@types/node@24.12.4)
 
   examples/hono-live-counter:
     dependencies:
@@ -3675,6 +3663,7 @@ snapshots:
   '@types/better-sqlite3@7.6.13':
     dependencies:
       '@types/node': 24.12.4
+    optional: true
 
   '@types/chai@5.2.3':
     dependencies:

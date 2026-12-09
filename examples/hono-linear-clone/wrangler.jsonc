@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hono-linear-clone",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-25",
+  "assets": {
+    "directory": "./public"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVE_ROOMS",
+        "class_name": "LiveRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["LiveRoom"]
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "linear-clone",
+      "database_id": "6f227eea-fcc6-4a03-a5d1-b376bc24f41f",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}

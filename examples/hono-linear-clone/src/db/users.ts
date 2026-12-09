@@ -1,36 +1,20 @@
-import { eq } from "drizzle-orm"
-import { db } from "./index.js"
+import type { Database } from "./index.js"
 import { users } from "./schema.js"
-import { hashPassword, verifyPassword } from "../auth/passwords.js"
 
-export const createUser = async (input: { name: string; username: string; password: string }) => {
-  const [user] = await db
+const adjectives = ["Quiet", "Swift", "Bright", "Calm", "Bold", "Clever", "Lucky", "Sunny"]
+const animals = ["Otter", "Falcon", "Panda", "Lynx", "Heron", "Koala", "Fox", "Orca"]
+const pick = (words: readonly string[]) => words[Math.floor(Math.random() * words.length)] ?? ""
+
+export const createGuest = async (db: Database) => {
+  const handle = crypto.randomUUID().slice(0, 8)
+  const [guest] = await db
     .insert(users)
-    .values({
-      name: input.name,
-      username: input.username.toLowerCase(),
-      passwordHash: await hashPassword(input.password)
-    })
-    .onConflictDoNothing({ target: users.username })
+    .values({ name: `${pick(adjectives)} ${pick(animals)}`, username: `guest-${handle}` })
     .returning()
 
-  if (user === undefined) {
-    return null
+  if (guest === undefined) {
+    throw new Error("Failed to create a guest")
   }
 
-  return user
-}
-
-export const authenticate = async (input: { username: string; password: string }) => {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.username, input.username.toLowerCase()))
-    .limit(1)
-
-  if (user === undefined || !(await verifyPassword(input.password, user.passwordHash))) {
-    return null
-  }
-
-  return user
+  return guest
 }

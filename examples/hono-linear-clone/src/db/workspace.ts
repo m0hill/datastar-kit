@@ -1,8 +1,8 @@
 import { and, asc, count, eq, sql } from "drizzle-orm"
-import { db } from "./index.js"
+import type { Database } from "./index.js"
 import { issues, projects, type User } from "./schema.js"
 
-export const readProjects = async () =>
+export const readProjects = async (db: Database) =>
   db
     .select({
       id: projects.id,
@@ -19,6 +19,7 @@ export const readProjects = async () =>
 export type Project = Awaited<ReturnType<typeof readProjects>>[number]
 
 export const createProject = async (
+  db: Database,
   user: User,
   input: { name: string; key: string; description?: string | undefined }
 ) => {

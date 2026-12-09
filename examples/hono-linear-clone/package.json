@@ -3,20 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm run build:workspace-sdk && pnpm run build:only",
-    "build:only": "rm -rf dist && pnpm run css:build && tsc -p tsconfig.build.json",
-    "build:workspace-sdk": "if [ -f ../../packages/datastar-kit/package.json ]; then pnpm --filter datastar-kit build; fi",
-    "check": "pnpm run typecheck && pnpm run build",
-    "css:build": "tailwindcss -i ./src/styles.css -o ./public/styles.css",
+    "check": "pnpm run typecheck",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "css:build": "tailwindcss -i ./src/styles.css -o ./public/styles.css --minify",
     "css:watch": "tailwindcss -i ./src/styles.css -o ./public/styles.css --watch",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "dev": "pnpm run css:watch & trap 'kill 0' EXIT; tsx src/index.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "predev": "pnpm run css:build && pnpm run db:migrate:local",
+    "dev": "pnpm run css:watch & trap 'kill 0' EXIT; wrangler dev",
+    "predeploy": "pnpm run css:build && pnpm run db:migrate:remote",
+    "deploy": "wrangler deploy --minify",
+    "db:generate": "drizzle-kit generate && node ./scripts/sync-drizzle-d1-migrations.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply linear-clone --local",
+    "db:migrate:remote": "wrangler d1 migrations apply linear-clone --remote",
+    "db:seed:local": "wrangler d1 execute linear-clone --local --file seed.sql",
+    "db:seed:remote": "wrangler d1 execute linear-clone --remote --file seed.sql",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
   },
   "dependencies": {
-    "@hono/node-server": "^2.0.3",
-    "better-sqlite3": "^12.10.0",
     "datastar-kit": "workspace:*",
     "drizzle-orm": "1.0.0-rc.4-5d5b77c",
     "hono": "^4.12.19",
@@ -24,11 +26,9 @@
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
-    "@types/better-sqlite3": "^7.6.13",
-    "@types/node": "^24.10.1",
     "drizzle-kit": "1.0.0-rc.4-5d5b77c",
     "tailwindcss": "^4.0.0",
-    "tsx": "^4.22.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.162.0"
   }
 }

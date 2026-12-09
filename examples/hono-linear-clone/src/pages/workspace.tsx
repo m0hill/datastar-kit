@@ -1,8 +1,6 @@
-import { getCookie } from "hono/cookie"
 import { client, event, get, mod, post, read, reply, state } from "datastar-kit"
 import { z } from "zod"
 import { Field, pageHead, type App } from "../app.js"
-import { deleteSessionCookie, deleteSession } from "../auth/session.js"
 import { createIssue, readIssues, type Issue } from "../db/issue.js"
 import { createProject, readProjects, type Project } from "../db/workspace.js"
 import {
@@ -12,7 +10,7 @@ import {
   type IssueStatus,
   type User
 } from "../db/schema.js"
-import { invalidations } from "../realtime/hub.js"
+import { publishChange, roomChanges } from "../realtime/hub.js"
 
 const projectSchema = z.object({
   name: z.string().trim().min(2, "Name the project"),
@@ -39,7 +37,7 @@ const newProject = state("newProject", {
   description: ""
 })
 
-// `_open` stays in the browser: the server opens the dialog but never reads whether it is open.
+// `_open` stays in the browser: the dialog opens and closes there, and the server never reads it.
 const newIssue = state("newIssue", {
   _open: false,
   projectId: "",
@@ -51,7 +49,30 @@ const newIssue = state("newIssue", {
 
 const closeIssueDialog = newIssue.refs._open.set(false)
 
-export const issueStatuses: Array<{ value: IssueStatus; label: string; dotClass: string }> = [
+// Below the lg breakpoint the sidebar is a drawer. Whether it is open stays in the browser.
+const nav = state("_nav", { open: false })
+const closeNav = nav.refs.open.set(false)
+
+const CloseIcon = () => (
+  <svg
+    class="size-4 shrink-0"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M18 6L6 18M6 6l12 12" />
+  </svg>
+)
+
+export const issueStatuses: Array<{
+  value: IssueStatus
+  label: string
+  dotClass: string
+}> = [
   { value: "backlog", label: "Backlog", dotClass: "bg-border-strong" },
   { value: "todo", label: "Todo", dotClass: "bg-fg-secondary" },
   { value: "in_progress", label: "In Progress", dotClass: "bg-warning" },
@@ -70,26 +91,30 @@ export const issuePriorities: Array<{ value: IssuePriority; label: string }> = [
 const Sidebar = (props: { user: User; projects: Project[] }) => (
   <aside
     id="sidebar"
-    class="bg-surface border-r border-border text-fg-muted flex flex-col overflow-y-auto min-w-0 w-full"
+    class="relative bg-surface border-r border-border text-fg-muted flex flex-col overflow-y-auto min-w-0 w-[min(300px,85vw)] h-full lg:w-full"
   >
-    <div class="h-15 px-4 border-b border-border flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-2 overflow-hidden">
-        <span class="text-xs font-semibold text-fg-muted select-none">π</span>
-        <span class="text-xs font-bold tracking-wider text-fg truncate">Linear Clone</span>
+    <div class="h-15 px-5 border-b border-border flex items-center justify-between shrink-0">
+      <span class="text-[14px] font-semibold text-fg truncate">Linear clone</span>
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          class="btn h-9 w-9 p-0 lg:hidden"
+          aria-label="Close menu"
+          data-on:click={closeNav}
+        >
+          <CloseIcon />
+        </button>
       </div>
-      <span
-        class="w-2 h-2 rounded-full bg-success"
-        title="System operational"
-      ></span>
     </div>
 
-    <div class="p-3 border-b border-border-subtle shrink-0">
-      <div class="flex items-center gap-2 text-[13px] text-fg-secondary px-2.5 py-2 bg-surface-inset border border-border rounded-lg">
-        <span class="w-6 h-6 rounded-md bg-border flex items-center justify-center text-[10px] font-bold text-fg-secondary font-mono">
-          {props.user.name.charAt(0).toUpperCase()}
-        </span>
-        <span class="truncate">{props.user.name}</span>
-      </div>
+    <div class="px-5 py-3 border-b border-border-subtle shrink-0 flex items-center gap-2.5 text-[13px] text-fg-secondary">
+      <span
+        class="w-6 h-6 shrink-0 rounded-full bg-border flex items-center justify-center text-[11px] font-semibold text-fg-secondary"
+        aria-hidden="true"
+      >
+        {props.user.name.charAt(0).toUpperCase()}
+      </span>
+      <span class="truncate">{props.user.name}</span>
     </div>
 
     <div class="flex-1 p-3 flex flex-col gap-6">
@@ -99,7 +124,7 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
       </div>
 
       <div class="flex flex-col gap-2">
-        <h2 class="section-label px-2">New Project</h2>
+        <h2 class="section-label px-2">New project</h2>
         <form
           class="flex flex-col gap-3 px-2"
           data-on:submit={mod(post("/projects"), { prevent: true })}
@@ -148,19 +173,6 @@ const Sidebar = (props: { user: User; projects: Project[] }) => (
         </form>
       </div>
     </div>
-
-    <form
-      method="post"
-      action="/logout"
-      class="p-3 border-t border-border bg-surface"
-    >
-      <button
-        type="submit"
-        class="btn w-full"
-      >
-        Sign out
-      </button>
-    </form>
   </aside>
 )
 
@@ -171,11 +183,12 @@ const ProjectList = (props: { projects: Project[] }) => (
     ) : (
       props.projects.map((project) => (
         <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[13px] text-fg-secondary hover:bg-surface-hover hover:text-fg transition-colors cursor-default">
-          <span class="font-mono font-semibold text-fg text-[11px] min-w-8 bg-surface-inset border border-border px-1.5 py-0.5 rounded-md">
-            {project.key}
-          </span>
+          <span class="font-mono text-fg-muted text-[11px] min-w-9">{project.key}</span>
           <span class="truncate">{project.name}</span>
-          <span class="ml-auto font-mono text-[11px] text-fg-muted bg-surface-inset border border-border px-1.5 py-0.5 rounded-md">
+          <span
+            class="ml-auto text-[12px] text-fg-muted tabular-nums"
+            title="Open issues"
+          >
             {project.openIssues}
           </span>
         </div>
@@ -188,7 +201,7 @@ const StatusLabel = ({ status }: { status: Issue["status"] }) => {
   const currentStatus = issueStatuses.find((x) => x.value === status)
   if (!currentStatus) return <span class="text-fg-muted">{status}</span>
   return (
-    <span class="flex items-center gap-1.5 text-[11px] font-mono text-fg-secondary">
+    <span class="flex items-center gap-1.5 text-[12px] text-fg-secondary whitespace-nowrap">
       <span class={`w-1.75 h-1.75 rounded-full ${currentStatus.dotClass}`}></span>
       {currentStatus.label}
     </span>
@@ -198,31 +211,26 @@ const StatusLabel = ({ status }: { status: Issue["status"] }) => {
 const PriorityBadge = ({ priority }: { priority: Issue["priority"] }) => {
   const currentPriority = issuePriorities.find((x) => x.value === priority)
   if (!currentPriority) return null
+  if (priority === "none") return <span class="text-[12px] text-fg-muted/50">—</span>
   const color =
-    priority === "urgent"
-      ? "text-danger"
-      : priority === "high"
-        ? "text-warning"
-        : priority === "medium"
-          ? "text-fg-secondary"
-          : priority === "low"
-            ? "text-fg-muted"
-            : "text-fg-muted/40"
-  return (
-    <span class={`text-[11px] font-mono font-semibold ${color}`}>
-      {currentPriority.label.charAt(0).toUpperCase()}
-    </span>
-  )
+    priority === "urgent" ? "text-danger" : priority === "high" ? "text-warning" : "text-fg-muted"
+  return <span class={`text-[12px] whitespace-nowrap ${color}`}>{currentPriority.label}</span>
 }
 
 const AssigneeCell = ({ name }: { name: string | null }) => {
-  if (!name) return <span class="text-fg-muted/40">-</span>
+  if (!name) return <span class="inline-block w-5 text-center text-[12px] text-fg-muted/50">—</span>
   return (
-    <span class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-      <span class="w-5 h-5 rounded-full bg-border flex items-center justify-center text-[9px] font-bold text-fg-secondary font-mono">
+    <span
+      class="flex items-center gap-1.5 text-[11px] text-fg-secondary"
+      title={name}
+    >
+      <span
+        class="w-5 h-5 shrink-0 rounded-full bg-border flex items-center justify-center text-[10px] font-semibold text-fg-secondary"
+        aria-hidden="true"
+      >
         {name.charAt(0).toUpperCase()}
       </span>
-      <span class="truncate">{name}</span>
+      <span class="max-md:sr-only truncate">{name}</span>
     </span>
   )
 }
@@ -232,12 +240,12 @@ const Board = (props: { issues: Issue[] }) => (
     id="board"
     class="overflow-hidden rounded-lg border border-border bg-surface-card"
   >
-    <div class="hidden md:grid grid-cols-[40px_100px_1fr_100px_60px_120px] gap-3 px-4 py-2 bg-surface border-b border-border text-[11px] font-bold tracking-widest uppercase text-fg-muted">
+    <div class="hidden md:grid grid-cols-[16px_72px_1fr_110px_80px_130px] gap-3 px-4 py-2 bg-surface border-b border-border text-[12px] font-medium text-fg-muted">
       <span></span>
       <span>ID</span>
       <span>Title</span>
       <span>Status</span>
-      <span>Prio</span>
+      <span>Priority</span>
       <span>Assignee</span>
     </div>
     {props.issues.length === 0 ? (
@@ -248,25 +256,29 @@ const Board = (props: { issues: Issue[] }) => (
       props.issues.map((issue) => (
         <a
           href={`/issues/${issue.id}`}
-          class="grid grid-cols-[24px_1fr_auto] gap-x-3 gap-y-2 px-3 py-3 border-b border-border-subtle items-center cursor-pointer transition-colors hover:bg-surface-card-hover md:grid-cols-[40px_100px_1fr_100px_60px_120px] md:gap-3 md:px-4 md:py-2.5"
+          class="grid grid-cols-[auto_1fr_auto_auto] gap-x-2.5 gap-y-1.5 px-4 py-3 border-b border-border-subtle items-center transition-colors hover:bg-surface-card-hover active:bg-surface-card-hover md:grid-cols-[16px_72px_1fr_110px_80px_130px] md:gap-3 md:py-2.5"
           id={`issue-${issue.id}`}
         >
           <span
-            class={`w-1.75 h-1.75 rounded-full ${
+            class={`max-md:hidden w-1.75 h-1.75 rounded-full ${
               issueStatuses.find((status) => status.value === issue.status)?.dotClass ?? "bg-border"
             }`}
           ></span>
-          <span class="font-mono text-[11px] text-fg-muted tabular-nums bg-surface-inset border border-border px-1.5 py-0.5 rounded-md w-fit">
+          <span class="row-start-1 md:row-start-auto font-mono text-[12px] text-fg-muted tabular-nums whitespace-nowrap">
             {issue.projectKey}-{issue.number}
           </span>
-          <span class="col-span-3 min-w-0 text-[13px] text-fg-secondary hover:text-fg md:col-span-1 md:truncate">
+          <span class="row-start-2 col-start-1 col-span-4 min-w-0 text-[14px] leading-snug text-fg line-clamp-2 md:row-start-auto md:col-start-auto md:col-span-1 md:text-[13px] md:text-fg-secondary md:truncate">
             {issue.title}
           </span>
-          <div class="col-start-2 flex min-w-0 items-center gap-3 md:contents">
+          <span class="row-start-1 min-w-0 md:row-start-auto">
             <StatusLabel status={issue.status} />
+          </span>
+          <span class="row-start-1 md:row-start-auto">
             <PriorityBadge priority={issue.priority} />
+          </span>
+          <span class="row-start-1 md:row-start-auto">
             <AssigneeCell name={issue.assigneeName} />
-          </div>
+          </span>
         </a>
       ))
     )}
@@ -290,31 +302,18 @@ const IssueProjectSelect = (props: { projects: Project[] }) => (
 
 const IssueModalForm = (props: { projects: Project[] }) => (
   <form
-    class="bg-surface border border-border w-full max-w-130 flex flex-col gap-4 p-5 shadow-[0_20px_40px_rgba(0,0,0,0.4)]"
+    class="bg-surface border border-border rounded-xl w-full flex flex-col gap-4 p-4 sm:p-5 max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-[0_20px_40px_rgba(0,0,0,0.4)]"
     data-on:submit={mod(post("/issues"), { prevent: true })}
   >
-    <div class="flex items-center justify-between border-b border-border pb-3 -mx-5 px-5 -mt-1">
-      <div class="flex items-center gap-2">
-        <span class="text-xs text-fg-muted select-none">›</span>
-        <h3 class="text-xs font-bold tracking-wider uppercase text-fg">Create Workspace Issue</h3>
-      </div>
+    <div class="flex items-center justify-between gap-3 border-b border-border pb-3 -mx-4 px-4 sm:-mx-5 sm:px-5 -mt-1">
+      <h3 class="text-[14px] font-semibold text-fg">New issue</h3>
       <button
         type="button"
-        class="btn h-8 w-8 p-0"
+        class="btn h-9 w-9 p-0"
+        aria-label="Close"
         data-on:click={closeIssueDialog}
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M18 6L6 18M6 6l12 12" />
-        </svg>
+        <CloseIcon />
       </button>
     </div>
     <Field
@@ -324,7 +323,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       <input
         class="field"
         autofocus
-        placeholder="Fix keyboard focus after creating an issue"
+        placeholder="Issue title"
         data-bind={newIssue.refs.title}
       />
     </Field>
@@ -339,14 +338,16 @@ const IssueModalForm = (props: { projects: Project[] }) => (
         data-bind={newIssue.refs.description}
       ></textarea>
     </Field>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-      <Field
-        label="Project"
-        error={newIssue.errors.projectId}
-      >
-        <IssueProjectSelect projects={props.projects} />
-      </Field>
-      <label class="flex flex-col gap-1.5 section-label">
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+      <div class="col-span-2 md:col-span-1">
+        <Field
+          label="Project"
+          error={newIssue.errors.projectId}
+        >
+          <IssueProjectSelect projects={props.projects} />
+        </Field>
+      </div>
+      <label class="flex flex-col gap-1.5 text-[13px] font-medium text-fg-secondary">
         Status
         <select
           class="field"
@@ -357,7 +358,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
           ))}
         </select>
       </label>
-      <label class="flex flex-col gap-1.5 section-label">
+      <label class="flex flex-col gap-1.5 text-[13px] font-medium text-fg-secondary">
         Priority
         <select
           class="field"
@@ -373,7 +374,7 @@ const IssueModalForm = (props: { projects: Project[] }) => (
       class="text-danger text-[13px] font-medium min-h-4"
       data-text={newIssue.errors._form}
     ></small>
-    <div class="flex justify-end gap-2 pt-4 border-t border-border">
+    <div class="flex justify-end gap-2 pt-4 border-t border-border max-sm:[&>*]:flex-1">
       <button
         type="button"
         class="btn"
@@ -403,12 +404,15 @@ const IssueModal = (props: { projects: Project[] }) => (
   >
     {/* The overlay fills the dialog, so a click outside the form lands on the overlay itself. */}
     <div
-      class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-start justify-center pt-[10vh] px-4"
+      class="fixed inset-0 bg-black/70 flex items-start justify-center p-3 sm:pt-[10vh] sm:px-4"
       data-on:click={client([newIssue], ({ $, evt, el }) => {
         if (evt.target === el) $.newIssue._open = false
       })}
     >
-      <div id="modal-content">
+      <div
+        id="modal-content"
+        class="w-full max-w-130"
+      >
         <IssueModalForm projects={props.projects} />
       </div>
     </div>
@@ -417,31 +421,62 @@ const IssueModal = (props: { projects: Project[] }) => (
 
 const Page = (props: { user: User; projects: Project[]; issues: Issue[] }) => (
   <main
-    class="h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-bg overflow-hidden"
-    data-signals={[newProject, newIssue]}
+    class="h-dvh grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-bg overflow-hidden"
+    data-signals={[newProject, newIssue, nav]}
     data-init={get("/workspace/live")}
   >
-    <div class="hidden lg:flex">
+    <div
+      class="nav-drawer"
+      data-class:nav-open={nav.refs.open}
+      data-on:keydown={mod(
+        client([nav], ({ $, evt }) => {
+          if (evt.key === "Escape") $._nav.open = false
+        }),
+        { window: true }
+      )}
+    >
+      <div
+        class="nav-backdrop"
+        aria-hidden="true"
+        data-on:click={closeNav}
+      ></div>
       <Sidebar
         user={props.user}
         projects={props.projects}
       />
     </div>
     <section class="overflow-hidden min-w-0 flex flex-col">
-      <header class="h-15 border-b border-border flex items-center justify-between px-6 bg-surface/40 backdrop-blur-md shrink-0">
+      <header class="h-15 border-b border-border flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-xs text-fg-muted select-none">›</span>
-          <h2 class="text-[13px] font-semibold uppercase tracking-wide text-fg">Issues</h2>
+          <button
+            type="button"
+            class="btn h-9 w-9 p-0 lg:hidden"
+            aria-label="Open menu"
+            data-on:click={nav.refs.open.set(true)}
+          >
+            <svg
+              class="size-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <h1 class="text-[14px] font-semibold text-fg">Issues</h1>
         </div>
         <button
           type="button"
-          class="btn-primary"
-          data-on:click={get("/workspace/modal/issue")}
+          class="btn-primary h-9"
+          data-on:click={newIssue.refs._open.set(true)}
         >
-          + Create Issue
+          New issue
         </button>
       </header>
-      <div class="flex-1 overflow-auto p-5 lg:p-7">
+      <div class="flex-1 overflow-auto p-3 sm:p-5 lg:p-7">
         <Board issues={props.issues} />
         <IssueModal projects={props.projects} />
       </div>
@@ -452,7 +487,8 @@ const Page = (props: { user: User; projects: Project[]; issues: Issue[] }) => (
 export const registerWorkspacePage = (app: App) => {
   app.get("/workspace", async (c) => {
     const user = c.get("user")
-    const [projects, issues] = await Promise.all([readProjects(), readIssues()])
+    const db = c.get("db")
+    const [projects, issues] = await Promise.all([readProjects(db), readIssues(db)])
     return reply.page(
       <Page
         user={user}
@@ -470,9 +506,10 @@ export const registerWorkspacePage = (app: App) => {
   // publish an invalidation, and their replies only change their own state.
   app.get("/workspace/live", (c) => {
     const user = c.get("user")
+    const db = c.get("db")
 
     const render = async () => {
-      const [projects, issues] = await Promise.all([readProjects(), readIssues()])
+      const [projects, issues] = await Promise.all([readProjects(db), readIssues(db)])
       return [
         event.patch(
           <Sidebar
@@ -485,38 +522,30 @@ export const registerWorkspacePage = (app: App) => {
       ]
     }
 
-    return reply.live((signal) => invalidations.subscribe(signal), render, {
+    return reply.live((signal) => roomChanges(c.env, signal), render, {
       heartbeat: { intervalMs: 15_000, comment: "linear-clone" }
     })
   })
 
-  app.get("/workspace/modal/issue", () => reply.signals(newIssue.reset({ _open: true })))
-
   app.post("/projects", async (c) => {
     const result = await read.validate(c.req.raw, newProject, projectSchema)
     if (result.issues) return reply.signals(newProject.invalid(result.issues))
-    const project = await createProject(c.get("user"), result.value)
+    const project = await createProject(c.get("db"), c.get("user"), result.value)
     if (project === null) {
       return reply.signals(
         newProject.invalid([{ message: "Project keys must be unique", path: ["key"] }])
       )
     }
 
-    invalidations.publish()
+    await publishChange(c.env)
     return reply.signals(newProject.reset())
   })
 
   app.post("/issues", async (c) => {
     const result = await read.validate(c.req.raw, newIssue, issueSchema)
     if (result.issues) return reply.signals(newIssue.invalid(result.issues))
-    const issue = await createIssue(c.get("user"), result.value)
-    invalidations.publish()
+    const issue = await createIssue(c.get("db"), c.get("user"), result.value)
+    await publishChange(c.env)
     return reply.stream([event.signals(newIssue.reset()), event.navigate(`/issues/${issue.id}`)])
-  })
-
-  app.post("/logout", async (c) => {
-    await deleteSession(getCookie(c, "linear_session"))
-    deleteSessionCookie(c)
-    return c.redirect("/login")
   })
 }

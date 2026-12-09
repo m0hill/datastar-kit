@@ -1,5 +1,4 @@
 node_modules/
-dist/
-coverage/
-*.tsbuildinfo
-data.sqlite
+.wrangler/
+.dev.vars
+public/styles.css

@@ -24,7 +24,7 @@ Run commands from the repository root. Node, Bun, and Deno examples usually serv
 | `examples/hono-live-counter-redis`   | Redis pub/sub as a cross-process invalidation bus for live streams.                        | `pnpm run dev:hono-live-counter-redis`   |
 | `examples/hono-modal`                | Native `<dialog>` controlled by Datastar signals and a small browser bridge.               | `pnpm run dev:hono-modal`                |
 | `examples/hono-form-validation`      | Bound inputs, Datastar signal decoding, Zod validation, and signal patches.                | `pnpm run dev:hono-form-validation`      |
-| `examples/hono-linear-clone`         | Authenticated Linear-style issue tracking with live views and signal-backed forms.         | `pnpm run dev:hono-linear-clone`         |
+| `examples/hono-linear-clone`         | Linear-style issue tracker on Workers: guests, D1, and live views over a Durable Object.   | `pnpm run dev:hono-linear-clone`         |
 | `examples/worker-hono-counter`       | Minimal Cloudflare Workers and Hono routes with page and patch responses.                  | `pnpm run dev:worker-hono-counter`       |
 | `examples/worker-hono-live-todos`    | Workers, Hono, D1 todos, and a Durable Object fan-out hub for live streams.                | `pnpm run dev:worker-hono-live-todos`    |
 | `examples/worker-do-hono-live-todos` | Durable Object-owned SQLite persistence and live fan-out.                                  | `pnpm run dev:worker-do-hono-live-todos` |

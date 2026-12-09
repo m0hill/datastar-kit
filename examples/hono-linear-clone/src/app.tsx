@@ -1,12 +1,15 @@
 import type { HtmlChild, Signal } from "datastar-kit"
 import type { Hono } from "hono"
+import type { Database } from "./db/index.js"
 import type { User } from "./db/schema.js"
 
 export type AppVariables = {
+  db: Database
   user: User
 }
 
 export type AppBindings = {
+  Bindings: CloudflareBindings
   Variables: AppVariables
 }
 
@@ -34,7 +37,7 @@ export const pageHead = [
     rel="stylesheet"
   />,
   <link
-    href="/public/styles.css"
+    href="/styles.css"
     rel="stylesheet"
   />,
   <script
@@ -44,7 +47,7 @@ export const pageHead = [
 ]
 
 export const Field = (props: { label: string; error: Signal<string>; children: HtmlChild }) => (
-  <label class="flex flex-col gap-1.5 section-label">
+  <label class="flex flex-col gap-1.5 text-[13px] font-medium text-fg-secondary">
     {props.label}
     {props.children}
     <small

@@ -1,5 +1,5 @@
 import { asc, desc, eq, max } from "drizzle-orm"
-import { db } from "./index.js"
+import type { Database } from "./index.js"
 import {
   comments,
   issues,
@@ -10,7 +10,7 @@ import {
   type User
 } from "./schema.js"
 
-export const readIssues = async () =>
+export const readIssues = async (db: Database) =>
   db
     .select({
       id: issues.id,
@@ -32,7 +32,7 @@ export const readIssues = async () =>
 
 export type Issue = Awaited<ReturnType<typeof readIssues>>[number]
 
-export const loadIssueRecord = async (issueId: number) => {
+export const loadIssueRecord = async (db: Database, issueId: number) => {
   const [issue] = await db
     .select({
       id: issues.id,
@@ -56,7 +56,7 @@ export const loadIssueRecord = async (issueId: number) => {
   return issue ?? null
 }
 
-export const loadIssueComments = async (issueId: number) =>
+export const loadIssueComments = async (db: Database, issueId: number) =>
   db
     .select({
       id: comments.id,
@@ -69,13 +69,13 @@ export const loadIssueComments = async (issueId: number) =>
     .where(eq(comments.issueId, issueId))
     .orderBy(asc(comments.createdAt))
 
-export const loadIssue = async (issueId: number) => {
-  const issue = await loadIssueRecord(issueId)
+export const loadIssue = async (db: Database, issueId: number) => {
+  const issue = await loadIssueRecord(db, issueId)
   if (issue === null) {
     return null
   }
 
-  const issueComments = await loadIssueComments(issueId)
+  const issueComments = await loadIssueComments(db, issueId)
 
   return { issue, comments: issueComments }
 }
@@ -85,6 +85,7 @@ export type IssueRecord = Awaited<ReturnType<typeof loadIssueRecord>>
 export type IssueComments = Awaited<ReturnType<typeof loadIssueComments>>
 
 export const createIssue = async (
+  db: Database,
   user: User,
   input: {
     projectId: number
@@ -123,8 +124,12 @@ export const createIssue = async (
 }
 
 export const updateIssue = async (
+  db: Database,
   issueId: number,
-  input: { status?: IssueStatus | undefined; priority?: IssuePriority | undefined }
+  input: {
+    status?: IssueStatus | undefined
+    priority?: IssuePriority | undefined
+  }
 ) => {
   await db
     .update(issues)
@@ -132,7 +137,7 @@ export const updateIssue = async (
     .where(eq(issues.id, issueId))
 }
 
-export const createComment = async (user: User, issueId: number, body: string) => {
+export const createComment = async (db: Database, user: User, issueId: number, body: string) => {
   await db.insert(comments).values({
     issueId,
     authorId: user.id,

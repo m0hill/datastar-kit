@@ -12,7 +12,7 @@
   --color-border-subtle: #1f1f1f;
   --color-border: #262626;
   --color-border-strong: #404040;
-  --color-fg: #f6fff5;
+  --color-fg: #ededed;
   --color-fg-secondary: #a3a3a3;
   --color-fg-muted: #737373;
   --color-accent: #e5e5e5;
@@ -62,20 +62,23 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.btn {
-  @apply inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3.5 py-2 text-[13px] font-medium leading-none text-fg-secondary outline-none transition-[background-color,border-color,color,box-shadow,transform];
-  @apply hover:-translate-y-px hover:border-border-strong hover:bg-surface-hover hover:text-fg hover:shadow-sm;
-  @apply focus-visible:ring-2 focus-visible:ring-border-strong disabled:pointer-events-none disabled:opacity-40;
-}
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3.5 py-2 text-[13px] font-medium leading-none text-fg-secondary outline-none transition-colors;
+    @apply hover:border-border-strong hover:bg-surface-hover hover:text-fg;
+    @apply focus-visible:ring-2 focus-visible:ring-border-strong disabled:pointer-events-none disabled:opacity-40;
+  }
 
-.btn-primary {
-  @apply inline-flex items-center justify-center rounded-lg border border-accent bg-accent px-3.5 py-2 text-[13px] font-semibold leading-none text-accent-fg outline-none transition-[opacity,box-shadow,transform];
-  @apply hover:-translate-y-px hover:opacity-90 hover:shadow-md focus-visible:ring-2 focus-visible:ring-border-strong disabled:pointer-events-none disabled:opacity-40;
-}
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-lg border border-accent bg-accent px-3.5 py-2 text-[13px] font-semibold leading-none text-accent-fg outline-none transition-opacity;
+    @apply hover:opacity-90 focus-visible:ring-2 focus-visible:ring-border-strong disabled:pointer-events-none disabled:opacity-40;
+  }
 
-.field {
-  @apply w-full rounded-lg border border-border bg-surface-inset px-3 py-2 text-[13px] leading-5 text-fg outline-none transition-colors placeholder:text-fg-muted;
-  @apply focus:border-border-strong focus-visible:ring-2 focus-visible:ring-border-strong/50;
+  /* 16px on phones, or iOS Safari zooms the page when a field takes focus. */
+  .field {
+    @apply w-full rounded-lg border border-border bg-surface-inset px-3 py-2 text-base md:text-[13px] leading-5 font-normal normal-case tracking-normal text-fg outline-none transition-colors placeholder:text-fg-muted;
+    @apply focus:border-border-strong focus-visible:ring-2 focus-visible:ring-border-strong/50;
+  }
 }
 
 input,
@@ -117,9 +120,34 @@ dialog::backdrop {
 }
 
 .section-label {
-  color: #737373;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Below lg the sidebar is a drawer over the page, opened by the menu button. */
+@media (width < 64rem) {
+  .nav-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+  }
+  .nav-drawer:not(.nav-open) {
+    display: none;
+  }
+  .nav-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+@media (width >= 64rem) {
+  .nav-drawer {
+    display: flex;
+    min-height: 0;
+  }
+  .nav-backdrop {
+    display: none;
+  }
 }

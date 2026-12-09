@@ -1,90 +1,61 @@
-/** What one subscriber is doing. */
-type SubscriberState =
-  /** Between reads: `pending` changes arrived that it has not rendered for yet. */
-  | { readonly _tag: "counting"; readonly pending: number }
-  /** Waiting for the next change; `wake` resumes it. */
-  | { readonly _tag: "waiting"; readonly wake: () => void }
-  /** Left, or the bus closed: it gets no more changes. */
-  | { readonly _tag: "closed" }
+import { DurableObject } from "cloudflare:workers"
 
-interface Subscriber {
-  state: SubscriberState
-}
+// Workers RPC streams carry bytes, so each change is one byte. Its value is unused.
+const CHANGE = new Uint8Array([10])
 
-const closeSubscriber = (subscriber: Subscriber): void => {
-  const before = subscriber.state
-  subscriber.state = { _tag: "closed" }
-  if (before._tag === "waiting") before.wake()
-}
+/**
+ * Tells open live streams that the workspace changed. Every Worker isolate reaches this one object
+ * by name, so a change made in any request reaches every open tab. It carries no rendered HTML:
+ * each stream renders the latest data itself.
+ */
+export class LiveRoom extends DurableObject<CloudflareBindings> {
+  readonly #listeners = new Set<ReadableStreamDefaultController<Uint8Array>>()
 
-export class InvalidationBus {
-  readonly #subscribers = new Set<Subscriber>()
-  #closed = false
+  /**
+   * A stream of changes. Its first byte arrives once the stream is listening, so a render after
+   * that byte cannot miss a change.
+   */
+  changes(): ReadableStream<Uint8Array> {
+    const listeners = this.#listeners
+    let listener: ReadableStreamDefaultController<Uint8Array> | undefined
 
-  publish() {
-    if (this.#closed) return
-
-    for (const subscriber of this.#subscribers) {
-      const { state } = subscriber
-      if (state._tag === "waiting") {
-        subscriber.state = { _tag: "counting", pending: 0 }
-        state.wake()
-      } else if (state._tag === "counting") {
-        subscriber.state = { _tag: "counting", pending: state.pending + 1 }
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        listener = controller
+        listeners.add(controller)
+        controller.enqueue(CHANGE)
+      },
+      cancel() {
+        if (listener !== undefined) listeners.delete(listener)
       }
-    }
+    })
   }
 
-  close() {
-    if (this.#closed) return
-    this.#closed = true
-
-    for (const subscriber of this.#subscribers) closeSubscriber(subscriber)
-  }
-
-  subscribe(signal?: AbortSignal): AsyncIterable<void> {
-    if (this.#closed || signal?.aborted === true) {
-      return {
-        async *[Symbol.asyncIterator]() {}
-      }
-    }
-
-    const subscriber: Subscriber = { state: { _tag: "counting", pending: 0 } }
-    const subscribers = this.#subscribers
-    const leave = () => closeSubscriber(subscriber)
-
-    signal?.addEventListener("abort", leave, { once: true })
-    subscribers.add(subscriber)
-
-    return {
-      async *[Symbol.asyncIterator]() {
-        try {
-          for (;;) {
-            const { state } = subscriber
-            if (state._tag === "closed") return
-
-            if (state._tag === "counting" && state.pending > 0) {
-              subscriber.state = { _tag: "counting", pending: state.pending - 1 }
-              yield
-              continue
-            }
-
-            // Whoever wakes this, publish() or a close, sets the next state first.
-            // oxlint-disable-next-line no-await-in-loop
-            await new Promise<void>((wake) => {
-              subscriber.state = { _tag: "waiting", wake }
-            })
-
-            if (subscriber.state._tag !== "closed") yield
-          }
-        } finally {
-          signal?.removeEventListener("abort", leave)
-          leave()
-          subscribers.delete(subscriber)
-        }
-      }
-    }
+  /** Tells every open stream to render again. */
+  publish(): void {
+    for (const listener of this.#listeners) listener.enqueue(CHANGE)
   }
 }
 
-export const invalidations = new InvalidationBus()
+// The whole workspace is one room: everyone signed in sees the same projects and issues.
+const room = (env: CloudflareBindings) => env.LIVE_ROOMS.getByName("workspace")
+
+export const publishChange = (env: CloudflareBindings) => room(env).publish()
+
+/** The room's changes, for `reply.live`, until the browser disconnects. */
+export async function* roomChanges(env: CloudflareBindings, signal: AbortSignal) {
+  const reader = (await room(env).changes()).getReader()
+  const stop = () => void reader.cancel()
+  signal.addEventListener("abort", stop, { once: true })
+  try {
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop
+      const { done } = await reader.read()
+      if (done) return
+      yield
+    }
+  } finally {
+    signal.removeEventListener("abort", stop)
+    stop()
+  }
+}

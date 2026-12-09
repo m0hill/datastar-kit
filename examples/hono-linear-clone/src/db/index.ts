@@ -1,8 +1,6 @@
-import { dirname, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-import { drizzle } from "drizzle-orm/better-sqlite3"
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
 import * as schema from "./schema.js"
 
-const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+export type Database = DrizzleD1Database<typeof schema>
 
-export const db = drizzle(resolve(rootDir, "data.sqlite"), { schema })
+export const database = (binding: D1Database): Database => drizzle(binding, { schema })
