@@ -10,15 +10,18 @@
  * The one rule: the function runs in the browser, so it cannot use variables from the server code
  * around it. Pass server values in through `args`, which are serialized as JSON. Nothing on the
  * server can see what a function captured, so one that breaks the rule fails in the browser, when
- * it runs, with a `ReferenceError` that names the variable and this fix. The lint rule
+ * it runs, with a `ReferenceError` that names the variable. The lint rule
  * `datastar-kit/no-server-capture` reports it while you type.
  *
- * The browser builds each function from its source with `Function(...)`, so a page that uses one
- * needs `'unsafe-eval'` in its Content-Security-Policy `script-src`, even in Datastar's CSP mode.
+ * The attribute holds the function's body, with what it destructures bound in front, and Datastar
+ * compiles it like any expression. So a page in Datastar's CSP mode needs no `'unsafe-eval'` for it.
+ * `$name` and `@name(` are written as the escapes `\u0024name` and `\u0040name(`, which mean the same
+ * everywhere except in the raw text a tagged template such as `String.raw` reads.
  */
 import type { SignalState, SignalValue } from "../types.js"
 import { isFunction } from "../values.js"
-import { ExprBase, type Expr } from "./expression.js"
+import type { RunsAs } from "./attribute-metadata.js"
+import { ExprBase, toJs, type Expr } from "./expression.js"
 import type { AnyState, ErrorsKey, IsBrowserOnly, State, StateErrorRefs } from "./state.js"
 
 type Writable<T> = T extends readonly (infer Item)[]
@@ -143,6 +146,9 @@ export class ClientFunctionError extends Error {}
 // adds, only sets a name, so the browser gets its own copy of that one.
 const bundlerHelper = /\b(?:__(?!name\b)[A-Za-z]\w*|_ts_\w+|cov_\w+)\s*\(/
 
+// The marker Datastar 1.0.0 to 1.0.2 swap text back in at, which no escape can hide.
+const datastarMarker = /\u{1F595}JS_|_DS\u{1F680}/u
+
 const sourceOf = (fn: (...args: never[]) => unknown): string => {
   const source = fn.toString().trim()
   if (!/^(?:async\s*)?(?:\([^]*?\)|[A-Za-z_$][\w$]*)\s*=>|^(?:async\s+)?function\b/.test(source)) {
@@ -155,6 +161,11 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
       "Pass the function itself. A bound or built-in function has no source to send to the browser."
     )
   }
+  if (datastarMarker.test(source)) {
+    throw new ClientFunctionError(
+      "Datastar 1.0.0 to 1.0.2 swap text back in where the source holds 🖕JS_ or _DS🚀. Build that text from parts instead."
+    )
+  }
   if (bundlerHelper.test(source)) {
     throw new ClientFunctionError(
       `The bundler added helper code to this function, which the browser does not have: ${source.slice(0, 120)}`
@@ -163,56 +174,153 @@ const sourceOf = (fn: (...args: never[]) => unknown): string => {
   return source
 }
 
+const eventOn = (runsAs: RunsAs): string => (runsAs === "signalPatch" ? "patch" : "evt")
+
+const isFetchMethod = (key: string): key is FetchMethod => Object.hasOwn(fetchActions, key)
+
+const fetchMethods = Object.keys(fetchActions).filter(isFetchMethod)
+
 // Datastar rewrites only literal `@name(` calls, so each method is spelled out.
-const actions = Object.entries(fetchActions)
-  .map(([method, action]) => `${method}: (url, options) => @${action}(url, options)`)
-  .join(", ")
+const action = (method: FetchMethod): string => `(u,o)=>@${fetchActions[method]}(u,o)`
 
-// Datastar rewrites `$name` and `@name(` in expression text, and before 1.0.5 it splits value
-// expressions at every semicolon. Text inside a string literal is left alone, so the function and
-// its args travel as URI-encoded strings, which hold no quote, backslash or semicolon. The browser
-// builds each function once, in global scope, so it can only reach what it is given.
-const encode = (text: string): string => JSON.stringify(encodeURIComponent(text))
-
-// A short stable name per function, so browser devtools list it as its own script.
-const sourceName = (source: string): string => {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < source.length; index += 1) {
-    hash = Math.imul(hash ^ source.charCodeAt(index), 0x01000193)
-  }
-  return `datastar-kit/client-${(hash >>> 0).toString(36)}.js`
+// What Datastar's code calls each context key, or undefined for a key client(...) does not pass.
+const contextValue = (key: string, runsAs: RunsAs): string | undefined => {
+  if (key === "$" || key === "el") return key
+  if (key === "evt") return eventOn(runsAs)
+  return isFetchMethod(key) ? action(key) : undefined
 }
 
-// Where Datastar puts what the function receives as `evt`. It hands data-on-signal-patch its patch
-// as `patch` and leaves `evt` undefined there. The attribute decides which one is read when it
-// renders: `patch` anywhere else would be a page global, such as an element with that id.
-type EventParameter = "evt" | "patch"
+// Datastar rewrites `$name` into a signal read and `@name(` into an action call, in some versions
+// even inside strings, templates and regexes. Written as escapes they mean the same to JavaScript,
+// in an identifier, string, template or regex alike, and give Datastar nothing to rewrite. A pair
+// starting with a backslash is consumed first, so an escaped `\$` becomes the escape `\x24`.
+const escaped = (source: string): string =>
+  source.replaceAll(/\\[^]|\$(?=\w)|@(?=[A-Za-z_$][\w$]*\()/g, (match) => {
+    if (match === "$") return "\\u0024"
+    if (match === "@") return "\\u0040"
+    return match === "\\$" ? "\\x24" : match
+  })
 
-// Keyed by a registered symbol, which no element id or global name can shadow.
-const cache = 'globalThis[Symbol.for("datastar-kit.client")] ??= new Map()'
+// A name in source escaped() has already run on, where `$` may be written `\u0024`.
+const identifier = String.raw`(?:[A-Za-z_$]|\\u0024)(?:[\w$]|\\u0024)*`
 
-// Appended to the browser's ReferenceError, which already names the variable.
-const captureHint =
-  ". If it is a variable from your server code: a client(...) function runs in the browser, so pass the value in its args object, as client((context, { value }) => ..., { value })."
+// `({ $, el: t, post }, { id }) =>`: a context pattern and an args pattern, each a flat object
+// pattern of plain names, which is what a function written for client(...) almost always has. The
+// whitespace and comments after `=>` go too, so the body starts at its first token.
+const arrowHead =
+  /^\(\s*(?:\{([^{}]*)\}\s*(?:,\s*\{([^{}]*)\}\s*)?)?\)\s*=>(?:\s|\/\/[^\n]*\n|\/\*[^]*?\*\/)*/
+const patternEntry = new RegExp(`^(${identifier})(?:\\s*:\\s*(${identifier}))?$`)
 
-// What the browser builds once per function. Nothing on the server can see which variables a
-// function captured, so a captured server variable fails here, when the function runs; the wrapper
-// makes that error say why. `__name` is the one bundler helper a function may call.
-const browserSource = (source: string): string =>
-  [
-    "const __name = (target) => target;",
-    `const __explain = (error) => { throw error instanceof ReferenceError ? new ReferenceError(error.message + ${JSON.stringify(captureHint)}, { cause: error }) : error };`,
-    `const __fn = ${source};`,
-    "return (...params) => { try { const result = __fn(...params); return result instanceof Promise ? result.catch(__explain) : result } catch (error) { return __explain(error) } }",
-    `//# sourceURL=${sourceName(source)}`
-  ].join("\n")
+// Each `key` or `key: alias` of a flat object pattern, or undefined when it holds anything else.
+const entriesOf = (pattern: string): Array<{ key: string; name: string }> | undefined => {
+  const entries: Array<{ key: string; name: string }> = []
+  for (const text of pattern.split(",")) {
+    if (text.trim() === "") continue
+    const match = patternEntry.exec(text.trim())
+    if (match === null) return undefined
+    const key = match[1] ?? ""
+    entries.push({ key, name: match[2] ?? key })
+  }
+  return entries
+}
 
-const call = (source: string, args: ClientArgs | undefined, event: EventParameter): string =>
-  `return ((fns, code) => fns.get(code) ?? fns.set(code, Function(decodeURIComponent(code))()).get(code))(${cache}, ${encode(
-    browserSource(source)
-  )})({ $, el, evt: ${event}, ${actions} }, JSON.parse(decodeURIComponent(${encode(
-    JSON.stringify(args ?? {})
-  )})))`
+// What a binding's value reads, an action's `evt` included, so no binding may take one of these.
+const datastarNames = (runsAs: RunsAs): ReadonlySet<string> =>
+  new Set(["$", "el", "evt", "__action", ...(runsAs === "signalPatch" ? ["patch"] : [])])
+
+// How Datastar splits the code of a value attribute, unless on 1.0.5 the code starts with
+// `return`: the regex in the compile function of every vendored 1.0 release, which calls
+// `__action`. It joins the parts back with semicolons and returns the last one. The split misreads
+// some strings, regexes and comments, but it never splits text it reads as `(() => {...})()`.
+const valueParts =
+  /(?:\/(?:\\\/|[^/])*\/|"(?:\\"|[^"])*"|'(?:\\'|[^'])*'|`(?:\\`|[^`])*`|\(\s*(?:(?:function)\s*\(\s*\)|(?:\(\s*\))\s*=>)\s*(?:\{[\s\S]*?\}|[^;){]*)\s*\)\s*\(\s*\)|[^;])+/gm
+
+// Whether Datastar, on a value attribute, runs `code` whole and returns its value. It returns a
+// part as written when the part starts with `return`, even as part of a longer name.
+const keptAsValue = (code: string): boolean => {
+  const parts = code.match(valueParts) ?? []
+  return parts.length === 1 && parts[0] === code && !code.startsWith("return")
+}
+
+/**
+ * What runs a function: names to bind, then a body that is either one expression or a `{ ... }`
+ * block of statements.
+ */
+type Code = { readonly bindings: readonly string[]; readonly body: string }
+
+/**
+ * The function's body with what it destructures bound in front, so the attribute holds the body
+ * Datastar runs instead of a call to the function: `({ el }) => el.focus()` becomes
+ * `el.focus()`, since Datastar names the element `el` too. Undefined when the function has another
+ * shape, or a binding would change what a name means.
+ */
+const inlined = (
+  source: string,
+  args: ClientArgs | undefined,
+  runsAs: RunsAs
+): Code | undefined => {
+  const head = arrowHead.exec(source)
+  if (head === null) return undefined
+  const context = entriesOf(head[1] ?? "")
+  const passed = entriesOf(head[2] ?? "")
+  if (context === undefined || passed === undefined) return undefined
+
+  const bindings: string[] = []
+  const names = passed.map(({ name }) => name)
+  for (const { key, name } of context) {
+    const value = contextValue(key, runsAs)
+    if (value === undefined) return undefined
+    if (name === value) continue
+    bindings.push(`${name}=${value}`)
+    names.push(name)
+  }
+  if (head[2] !== undefined) bindings.push(`{${head[2]}}=${toJs(args ?? {})}`)
+  const reserved = datastarNames(runsAs)
+  if (names.some((name) => reserved.has(name)) || new Set(names).size !== names.length) {
+    return undefined
+  }
+
+  const body = source.slice(head[0].length).trim()
+  // A `var` in the body hoists to the bindings' block, where one sharing a binding's name is a
+  // SyntaxError.
+  if (bindings.length > 0 && /\bvar\b/.test(body)) return undefined
+  // As a statement, an expression starting with one of these would read as a declaration.
+  if (/^(?:async\s+function|function|class|let)\b/.test(body)) return undefined
+  return { bindings, body }
+}
+
+// The whole function, called with what it may destructure. A function gets only the fetch actions
+// its source names, bound before the source: Datastar 1.0.4 and later skip text they read as a
+// string, and an odd quote in the source, such as in a regex, would hide an `@post(` after it.
+// The bindings take names Datastar's code does not use, so `patch` stays the applied patch.
+const called = (source: string, args: ClientArgs | undefined, runsAs: RunsAs): Code => {
+  const methods = fetchMethods.filter((method) => new RegExp(`\\b${method}\\b`).test(source))
+  const context = [
+    "$",
+    "el",
+    runsAs === "signalPatch" ? "evt:patch" : "evt",
+    ...methods.map((method) => `${method}:__${method}`)
+  ]
+  return {
+    bindings: methods.map((method) => `__${method}=${action(method)}`),
+    body: `(${source})({${context.join(",")}},${toJs(args ?? {})})`
+  }
+}
+
+// The code as statements, with its bindings in a block of their own: a body declaring a name a
+// binding reads, such as `$`, does not reach the binding's value.
+const asStatements = ({ bindings, body }: Code): string =>
+  bindings.length === 0 ? body : `{let ${bindings.join(",")};${body}}`
+
+// The code as a value: the expression itself where Datastar's split leaves it whole, else one call
+// the split cannot cut, returning what the body returns. The newline ends a line comment the
+// expression may end with.
+const asValue = ({ bindings, body }: Code): string => {
+  const block = body.startsWith("{")
+  if (bindings.length === 0 && !block && keptAsValue(body)) return body
+  const prelude = bindings.length === 0 ? "" : `let ${bindings.join(",")};`
+  return `(()=>{${prelude}${block ? body : `return (${body}\n)`}})()`
+}
 
 /** @internal A `client(...)` function, as the attribute it is placed on renders it. */
 export class ClientExpr<E = unknown, El = unknown, R = unknown>
@@ -231,12 +339,31 @@ export class ClientExpr<E = unknown, El = unknown, R = unknown>
   }
 
   toDatastarExpression(): string {
-    return call(this.source, this.args, "evt")
+    return this.renderOn("value")
   }
 
-  /** The expression for `data-on-signal-patch`, where `evt` is the patch Datastar applied. */
-  toSignalPatchExpression(): string {
-    return call(this.source, this.args, "patch")
+  /**
+   * The attribute value that runs this function, for an attribute that runs its code `runsAs`.
+   *
+   * @throws {@link ClientFunctionError} When Datastar would split the function's code, which holds
+   *   an immediately called function of its own, on a value attribute.
+   */
+  renderOn(runsAs: RunsAs): string {
+    const { bindings, body } =
+      inlined(this.source, this.args, runsAs) ?? called(this.source, this.args, runsAs)
+    // esbuild's `keepNames` calls `__name` to keep a function's name; the browser has none.
+    const code = {
+      bindings: this.source.includes("__name") ? ["__name=(f)=>f", ...bindings] : bindings,
+      body
+    }
+    if (runsAs === "statements") return asStatements(code)
+    const value = asValue(code)
+    if (!keptAsValue(value)) {
+      throw new ClientFunctionError(
+        `Datastar would split this function at its semicolons, since it holds an immediately called function of its own. Move that function out, or call it with an argument: ${this.source.slice(0, 120)}`
+      )
+    }
+    return value
   }
 }
 
@@ -311,7 +438,7 @@ const clientExpr = (
   args: ClientArgs | undefined
 ): AnyClientFn =>
   new ClientExpr(
-    sourceOf(fn),
+    escaped(sourceOf(fn)),
     args,
     states.map((item) => item.name)
   )

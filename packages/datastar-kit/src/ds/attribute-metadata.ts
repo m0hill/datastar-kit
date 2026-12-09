@@ -1,4 +1,13 @@
 type DatastarAttributeForm = "exact" | "key"
+
+/**
+ * How Datastar runs an expression attribute's code. It runs `data-on`, `data-init`, `data-effect`
+ * and the like as statements, and ignores their result. Every other expression attribute needs a
+ * value back, and Datastar splits its code at semicolons to return the last part, unless the code
+ * starts with `return` on 1.0.5.
+ * `data-on-signal-patch` is a value attribute that hands its code the patch as `patch`, not `evt`.
+ */
+export type RunsAs = "statements" | "value" | "signalPatch"
 type DatastarAttributeKeyPolicy = "forbidden" | "optional" | "required"
 
 export type DatastarModifierTarget =
@@ -21,6 +30,8 @@ type DatastarAttributeDefinition = {
   readonly keyedModifierTarget?: DatastarModifierTarget
   readonly signalNameValue?: boolean
   readonly signalFilterValue?: boolean
+  /** How Datastar runs the attribute's code, where it is not as a value. */
+  readonly runsAs?: Exclude<RunsAs, "value">
   /** Why the kit rejects the attribute in every form, with the typed fix. */
   readonly unsupported?: string
   /**
@@ -53,7 +64,7 @@ export const datastarAttributeDefinitions = [
     unsupported:
       "it creates signals no typed ref reads. Derive the value where it is read, such as data-text={client([cart], ({ $ }) => $.cart.items.length)}."
   },
-  { name: "data-effect", key: "forbidden", expression: ["exact"] },
+  { name: "data-effect", key: "forbidden", expression: ["exact"], runsAs: "statements" },
   {
     name: "data-ignore",
     key: "forbidden",
@@ -72,7 +83,8 @@ export const datastarAttributeDefinitions = [
     name: "data-init",
     key: "forbidden",
     expression: ["exact"],
-    exactModifierTarget: "init"
+    exactModifierTarget: "init",
+    runsAs: "statements"
   },
   {
     name: "data-json-signals",
@@ -85,25 +97,29 @@ export const datastarAttributeDefinitions = [
     name: "data-on",
     key: "required",
     expression: ["key"],
-    keyedModifierTarget: "on"
+    keyedModifierTarget: "on",
+    runsAs: "statements"
   },
   {
     name: "data-on-intersect",
     key: "forbidden",
     expression: ["exact"],
-    exactModifierTarget: "intersect"
+    exactModifierTarget: "intersect",
+    runsAs: "statements"
   },
   {
     name: "data-on-interval",
     key: "forbidden",
     expression: ["exact"],
-    exactModifierTarget: "interval"
+    exactModifierTarget: "interval",
+    runsAs: "statements"
   },
   {
     name: "data-on-signal-patch",
     key: "forbidden",
     expression: ["exact"],
-    exactModifierTarget: "signalPatch"
+    exactModifierTarget: "signalPatch",
+    runsAs: "signalPatch"
   },
   { name: "data-on-signal-patch-filter", key: "forbidden", signalFilterValue: true },
   {
@@ -187,6 +203,9 @@ const isPresenceForm = (resolved: ResolvedDatastarAttribute): boolean =>
 /** Whether primitive values are Datastar expression source to serialize. */
 export const isExpressionForm = (resolved: ResolvedDatastarAttribute): boolean =>
   appliesToForm(resolved.definition.expression, resolved.form)
+
+export const runsAsOf = (resolved: ResolvedDatastarAttribute): RunsAs =>
+  resolved.definition.runsAs ?? "value"
 
 export const takesSignalName = (resolved: ResolvedDatastarAttribute): boolean =>
   resolved.form === "exact" && resolved.definition.signalNameValue === true

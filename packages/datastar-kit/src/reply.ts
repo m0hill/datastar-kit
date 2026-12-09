@@ -296,6 +296,12 @@ type LiveFeed =
   | { readonly _tag: "ended" }
   | { readonly _tag: "failed"; readonly error: unknown }
 
+/** What the browser's read of a live stream is doing. */
+type LiveReader =
+  | { readonly _tag: "busy" }
+  /** Parked in next() until a change arrives or the feed ends; `wake` resumes it. */
+  | { readonly _tag: "waiting"; readonly wake: () => void }
+
 /** What a live stream does next. */
 type LiveStep =
   | { readonly _tag: "send"; readonly chunk: SseChunkInput }
@@ -317,13 +323,13 @@ const liveEvents = (
   let feed: LiveFeed = { _tag: "open" }
   // Whether the browser has the latest data. Nothing is rendered at first, so it starts stale.
   let view: "stale" | "current" = "stale"
-  // Set while next() waits for a change, or for the feed to end.
-  let wakeReader: (() => void) | undefined
+  let reader: LiveReader = { _tag: "busy" }
 
   const wake = () => {
-    const current = wakeReader
-    wakeReader = undefined
-    current?.()
+    if (reader._tag === "busy") return
+    const { wake: resume } = reader
+    reader = { _tag: "busy" }
+    resume()
   }
   // A failed feed stays failed, so ending it afterwards cannot hide the error.
   const endFeed = () => {
@@ -341,7 +347,9 @@ const liveEvents = (
         wake()
       }
     } catch (error) {
-      feed = { _tag: "failed", error }
+      // A feed that stops with the browser's signal, such as `events.on(..., { signal })`, ended
+      // because the browser left; anything else is a failure.
+      if (!signal.aborted) feed = { _tag: "failed", error }
     } finally {
       endFeed()
     }
@@ -379,7 +387,7 @@ const liveEvents = (
           case "wait":
             // oxlint-disable-next-line no-await-in-loop
             await new Promise<void>((resolve) => {
-              wakeReader = resolve
+              reader = { _tag: "waiting", wake: resolve }
             })
             break
         }

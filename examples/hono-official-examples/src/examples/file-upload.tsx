@@ -21,7 +21,7 @@ type UploadedFile = z.infer<typeof UploadedFile>
 
 const Upload = z.object({ files: z.array(UploadedFile) })
 
-const upload = state<{ files: UploadedFile[] }, "upload">("upload", { files: [] })
+const upload = state<{ files: UploadedFile[] }>()("upload", { files: [] })
 
 const UploadResult = ({ files = [] }: { files?: readonly UploadedFile[] }) => (
   <div

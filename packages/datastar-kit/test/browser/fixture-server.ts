@@ -54,13 +54,13 @@ const send = async (response: Response, target: ServerResponse): Promise<void> =
 const releaseHeld = new Map<string, () => void>()
 const holdKey = (request: Request): string => new URL(request.url).searchParams.get("key") ?? ""
 
-// A page under a real Content-Security-Policy that allows 'unsafe-eval', in Datastar's CSP mode:
+// A page under a real Content-Security-Policy without 'unsafe-eval', in Datastar's CSP mode:
 // `version` picks the vendored Datastar.
 const cspPage: Route = async (request) => {
   const url = new URL(request.url)
   const version = url.searchParams.get("version") ?? ""
   const nonce = crypto.randomUUID()
-  const policy = `script-src 'nonce-${nonce}' 'unsafe-eval'`
+  const policy = `script-src 'nonce-${nonce}'`
   return reply.page(
     [
       h("button", {
@@ -69,10 +69,25 @@ const cspPage: Route = async (request) => {
         "data-on:click": unsafeExpression<void>("el.dataset.clicked = 'yes'")
       }),
       h.button({
-        id: "client",
+        id: "expression-function",
         type: "button",
-        "data-on:click": client(({ el }) => {
-          el.setAttribute("data-clicked", "yes")
+        "data-on:click": client(({ el }) => el.setAttribute("data-clicked", "yes"))
+      }),
+      h.button({
+        id: "statement-function",
+        type: "button",
+        "data-on:click": client(
+          ({ el: button }, { value }) => {
+            button.setAttribute("data-clicked", value)
+          },
+          { value: "yes" }
+        )
+      }),
+      h.output({
+        id: "value-function",
+        "data-text": client(({ el }) => {
+          const tag = el.tagName.toLowerCase()
+          return `${tag} ran`
         })
       })
     ],

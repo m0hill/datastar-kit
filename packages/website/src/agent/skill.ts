@@ -104,13 +104,14 @@ Pick the smallest tool that does the job:
   \`form.refs.title.set("")\`.
 - A request: no function. \`post("/todos")\`, with \`mod(...)\` for debounce or
   \`prevent\`.
-- A few lines of glue: \`client(...)\`. A condition before a request, a key
-  check, focus, a derived value for \`data-show\` or \`data-text\`.
-- Anything longer than about ten lines, anything with its own setup and
-  cleanup, and anything that uses a library: a custom element, described below.
-  A \`client\` function's source is sent inside every attribute that uses it, so
-  a long one on each row of a list is sent once per row, and its mistakes show
-  only in the browser.
+- Browser logic: \`client(...)\`. A condition before a request, a key check,
+  focus, a derived value for \`data-show\` or \`data-text\`, a handler with a
+  few statements. It renders as short Datastar code, so in Datastar's CSP mode
+  (\`reply.page(..., { nonce })\`) it needs no \`'unsafe-eval'\`.
+- A browser library, setup and cleanup, or state kept between events: a custom
+  element, described below. A \`client\` function cannot import, is never told
+  when its element leaves, and starts fresh on every run. A long handler repeated
+  on every row of a list also fits better in an element, whose code is sent once.
 - If the server can decide it, let the server decide: send a request and patch
   the result, and write no browser logic.
 
@@ -125,8 +126,6 @@ Rules for a \`client\` function:
   shows only in the browser console, when the function runs.
 - It receives the fetch actions \`get\`, \`post\`, \`put\`, \`patch\`, \`del\` and
   \`query\`, with the same options as the top-level ones.
-- A page that uses \`client(...)\` needs \`'unsafe-eval'\` in its
-  Content-Security-Policy \`script-src\`.
 - \`ref(name, tag)\` names an element: \`const box = ref("searchBox", "input")\`,
   \`<input data-ref={box} />\`, then list \`box\` in \`client([box], ({ $ }) =>
   $.searchBox.focus())\`.
@@ -134,7 +133,9 @@ Rules for a \`client\` function:
   wrap it in a custom element in a browser module: set it up in
   \`connectedCallback\`, clean up in \`disconnectedCallback\`, and dispatch DOM
   events that \`data-on:<event>\` handles. Type it with \`CustomJsxElements\` and
-  \`CustomJsxEvents\`.
+  \`CustomJsxEvents\` in that same file. Keep the file in the feature's folder,
+  next to the routes and views that use the element, such as
+  \`wishlist/board.client.ts\` beside \`wishlist/routes.tsx\`.
 
 ## State: one named \`state(...)\` per piece of UI
 
@@ -191,8 +192,8 @@ const Signup = () => (
   the state's fields, minus the ones starting with \`_\`. A misspelled or local
   top-level schema key is a type error. Nested keys are not checked.
 - Field types come from the defaults. When a default cannot show the type, such as
-  an empty array, pass the fields and the name as type arguments:
-  \`state<{ tags: string[] }, "filters">("filters", { tags: [] })\`.
+  an empty array, give the field types first and call the result with the name:
+  \`state<{ tags: string[] }>()("filters", { tags: [] })\`.
 - A page with several pieces of UI lists their states: \`data-signals={[a, b]}\`.
   Two states on one page need different names; the same name twice throws at
   render. For UI repeated per row, put the row in the name:

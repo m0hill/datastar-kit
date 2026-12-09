@@ -18,6 +18,23 @@ export default {
 
 Core helpers use Web Standard primitives such as `Request`, `Response`, `Headers`, `URL`, and `ReadableStream`.
 
+### Headers and cookies
+
+Every `reply.*` helper returns a native `Response`. Frameworks that collect headers on a context, such as Hono's `c.header()` and `setCookie(c, ...)`, apply them only to responses the framework builds itself, so they never reach a `reply.*` response. Pass headers in the helper's last `init` argument instead:
+
+```ts
+return reply.navigate("/account", {}, { headers: { "set-cookie": sessionCookie } })
+```
+
+Middleware that sets a cookie on every response, such as a visitor id, appends it after the handler has run:
+
+```ts
+app.use(async (c, next) => {
+  await next()
+  c.res.headers.append("set-cookie", visitorCookie)
+})
+```
+
 ### Node `(req, res)` servers
 
 For `node:http`, Express, and other servers that use Node's `(req, res)` signature, wrap handlers with `getRequestListener` from [`@hono/node-server`](https://github.com/honojs/node-server). It accepts any `(request: Request) => Response` handler:

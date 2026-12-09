@@ -1,5 +1,12 @@
 // Type-only checks for client(...): the attribute it is placed on types the function.
-import { client, mod, ref, state, type DatastarSignalPatch } from "../src/index.js"
+import {
+  client,
+  mod,
+  ref,
+  state,
+  type DatastarFetchDetail,
+  type DatastarSignalPatch
+} from "../src/index.js"
 
 const form = state("form", { title: "", count: 0 })
 const menu = state("menu", { open: false })
@@ -43,6 +50,12 @@ export const placed = (
       data-on:picked={client([form], ({ evt, $ }) => {
         probe(evt).exact<CustomEvent<unknown>>()
         $.form.title = String(evt.detail)
+      })}
+    />
+    <section
+      data-on:datastar-fetch={client([menu], ({ evt, el, $ }) => {
+        probe(evt).exact<CustomEvent<DatastarFetchDetail>>()
+        if (evt.detail.el === el && evt.detail.type === "retrying") $.menu.open = false
       })}
     />
     <ul data-show={client([menu], ({ $ }) => $.menu.open)} />
