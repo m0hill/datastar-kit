@@ -1,12 +1,14 @@
 import { serve } from "@hono/node-server"
 import { Hono } from "hono"
 import { z } from "zod"
-import { event, read, reply, state, mod, post } from "datastar-kit"
+import { endpoint, event, reply, state, mod } from "datastar-kit"
 
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
 const signup = state("signup", { name: "", email: "" })
+
+const register = endpoint("POST", "/signup", signup)
 
 const Signup = z.object({
   name: z.string().trim().min(2, "Enter your name"),
@@ -21,7 +23,7 @@ app.get("/", () =>
       <h1>Signup</h1>
       <form
         data-signals={signup}
-        data-on:submit={mod(post("/signup"), { prevent: true })}
+        data-on:submit={mod(register.action(), { prevent: true })}
       >
         <p>
           <label>
@@ -78,8 +80,8 @@ app.get("/", () =>
   )
 )
 
-app.post("/signup", async (c) => {
-  const result = await read.validate(c.req.raw, signup, Signup)
+app.on(register.method, register.path, async (c) => {
+  const result = await register.validate(c.req.raw, Signup)
 
   if (result.issues) {
     return reply.stream([

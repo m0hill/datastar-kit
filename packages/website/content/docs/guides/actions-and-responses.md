@@ -68,6 +68,40 @@ import { mod, post } from "datastar-kit"
 const signupForm = <form data-on:submit={mod(post("/signup"), { prevent: true })}>...</form>
 ```
 
+## Share an endpoint
+
+When a view and a handler share a state, declare the method, path and state once. The router still matches the request. Here `app` is a Hono app and `Comment` is a Standard Schema validator for `{ body: string }`.
+
+```tsx
+import { endpoint, mod, reply, state } from "datastar-kit"
+
+const comment = state("comment", { body: "" })
+const add = endpoint("POST", "/issues/:id/comments", comment)
+
+const CommentForm = ({ id }: { id: number }) => (
+  <form
+    data-signals={comment}
+    data-on:submit={mod(add.action({ id }), { prevent: true })}
+  >
+    <textarea data-bind={comment.refs.body} />
+    <small data-text={comment.errors.body} />
+    <small data-text={comment.errors._form} />
+    <button type="submit">Comment</button>
+  </form>
+)
+
+app.on(add.method, add.path, async (c) => {
+  const result = await add.validate(c.req.raw, Comment)
+  if (result.issues) return reply.signals(comment.invalid(result.issues))
+  await saveComment(c.req.param("id"), result.value)
+  return reply.signals(comment.reset())
+})
+```
+
+`add.action({ id: 4 })` emits the same request as `post("/issues/4/comments")`. Datastar sends all the usual page signals, including other states. The page checks that you placed `comment`. The handler validates just that state, exactly as `read.validate(request, comment, Comment)` does. You can still read another state from the same request.
+
+Use `add.url({ id })` for the encoded path alone. Each `:name` takes one string or number. For a fixed path like `"/signup"`, call `.action()` without arguments. Keep route constraints, authorization and parameter validation in your app. For router-specific patterns or custom fetch options, use the ordinary action helpers. In particular, GET and DELETE put signals in the URL, so filter sensitive fields before using those methods.
+
 ## Handle a write
 
 A write is a fetch action in the view and an ordinary route on the server. The route validates the state it needs with `read.validate` and, when validation fails, sends the messages back with `state.invalid(issues)`:
