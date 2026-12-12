@@ -1,7 +1,6 @@
 /** Type-safe primitive custom `data-*` attribute helpers. */
 export { dataAttrs } from "./data-attributes.js"
 export type { DataAttributes } from "./data-attributes.js"
-export { endpoint } from "./endpoint.js"
 export { del, get, patch, post, put, query } from "./ds/actions.js"
 export type { FetchActionOptions } from "./ds/actions.js"
 

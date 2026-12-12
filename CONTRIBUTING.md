@@ -112,6 +112,13 @@ These keep the SDK small; please preserve them in new work:
 - Signals are browser-side input and feedback, not the durable state model for an application.
 - Framework concerns (routing, auth, sessions, databases, deployment) stay outside the package.
 
+### Before adding a public API
+
+Name the mistake the API prevents or the substantial complexity it removes. Show the smallest
+example using the existing SDK, ordinary TypeScript and the browser or app router. If that already
+solves the problem clearly, improve the example or test instead. Otherwise include the failing
+case and show how the proposed API handles it.
+
 ## Code style
 
 `pnpm lint` enforces most of these; the lint message names the fix.

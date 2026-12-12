@@ -11,6 +11,10 @@ interface Todo {
   completed: boolean
 }
 
+const todosPath = "/todos"
+const togglePath = (id: number | ":id") => `${todosPath}/${id}/toggle` as const
+const deletePath = (id: number | ":id") => `${todosPath}/${id}/delete` as const
+
 const todos: Todo[] = []
 let nextId = 1
 
@@ -42,13 +46,13 @@ const TodoList = (props: { todos: Todo[] }) => {
               <button
                 type="button"
                 aria-pressed={todo.completed}
-                data-on:click={post(`/todos/${todo.id}/toggle`)}
+                data-on:click={post(togglePath(todo.id))}
               >
                 {todo.completed ? "Reopen" : "Complete"}
               </button>{" "}
               <button
                 type="button"
-                data-on:click={post(`/todos/${todo.id}/delete`)}
+                data-on:click={post(deletePath(todo.id))}
               >
                 Delete
               </button>
@@ -69,7 +73,7 @@ const TodoPage = (props: { todos: Todo[] }) => (
     <form
       id="todo-form"
       data-signals={newTodo}
-      data-on:submit={mod(post("/todos"), { prevent: true })}
+      data-on:submit={mod(post(todosPath), { prevent: true })}
     >
       <label>
         New todo
@@ -111,7 +115,7 @@ app.get("/", () =>
   })
 )
 
-app.post("/todos", async (c) => {
+app.post(todosPath, async (c) => {
   const result = await read.validate(c.req.raw, newTodo, NewTodo)
   if (result.issues) return reply.signals(newTodo.invalid(result.issues))
 
@@ -121,8 +125,8 @@ app.post("/todos", async (c) => {
   return reply.stream([event.signals(newTodo.reset()), event.patch(<TodoList todos={todos} />)])
 })
 
-app.post("/todos/:id/toggle", (c) => {
-  const id = Number(c.req.param("id"))
+app.post(togglePath(":id"), (c) => {
+  const id = Number(c.req.param().id)
   const todo = todos.find((item) => item.id === id)
 
   if (todo === undefined) {
@@ -133,8 +137,8 @@ app.post("/todos/:id/toggle", (c) => {
   return reply.patch(<TodoList todos={todos} />)
 })
 
-app.post("/todos/:id/delete", (c) => {
-  const id = Number(c.req.param("id"))
+app.post(deletePath(":id"), (c) => {
+  const id = Number(c.req.param().id)
   const index = todos.findIndex((todo) => todo.id === id)
 
   if (index === -1) {

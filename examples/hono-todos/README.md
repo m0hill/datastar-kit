@@ -7,6 +7,7 @@ This example starts from the same shape as `examples/hono-counter`: Hono owns ro
 ## What it demonstrates
 
 - server-rendered TSX with `jsxImportSource: "datastar-kit"`;
+- shared paths for the views and Hono routes. `togglePath(":id")` registers the route, and `togglePath(todo.id)` builds a URL for one numeric ID. The literal return type lets Hono check `c.req.param().id`;
 - Hono route handlers returning native `Response` objects from Datastar Kit;
 - `read.validate(...)` for Datastar action payloads;
 - `reply.page(...)`, `reply.patch(...)`, `reply.signals(...)`, and `reply.stream(...)`;
@@ -38,4 +39,4 @@ From the repository root:
 pnpm --filter @datastar-kit/example-hono-todos test
 ```
 
-The tests create normal `Request` objects, call `app.fetch(...)`, and inspect native `Response` objects. Use that pattern for most Datastar Kit tests before reaching for a browser runner.
+The handler tests call `app.fetch(...)` directly. They can pass even when a button posts to the wrong route. The Chromium test adds two todos and clicks Complete and Delete on the second one, checking the requests, the resulting list and the unfinished draft left in the form. It uses the workspace’s vendored Datastar runtime. Install Chromium once with `pnpm exec playwright install chromium` from the repository root.

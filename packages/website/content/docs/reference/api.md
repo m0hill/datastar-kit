@@ -57,8 +57,6 @@ The root package exports typed signal state, browser functions, and fetch action
 
 Fetch action options include `headers`, `contentType`, `filterSignals`, `payload`, retry settings, and request cancellation behavior.
 
-Use [`endpoint(method, path, state)`](../guides/actions-and-responses.md#share-an-endpoint) to share an action and its validation input with a route.
-
 Use `mod(value, modifiers)` when a value-bearing Datastar attribute needs `__modifier` suffixes. For valueless presence attributes, such as `data-ignore__self`, use the one-argument form: `data-ignore={mod({ self: true })}`.
 
 ### Datastar attributes in TSX

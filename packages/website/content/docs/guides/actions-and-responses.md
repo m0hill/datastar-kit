@@ -68,40 +68,6 @@ import { mod, post } from "datastar-kit"
 const signupForm = <form data-on:submit={mod(post("/signup"), { prevent: true })}>...</form>
 ```
 
-## Share an endpoint
-
-When a view and a handler share a state, declare the method, path and state once. The router still matches the request. Here `app` is a Hono app and `Comment` is a Standard Schema validator for `{ body: string }`.
-
-```tsx
-import { endpoint, mod, reply, state } from "datastar-kit"
-
-const comment = state("comment", { body: "" })
-const add = endpoint("POST", "/issues/:id/comments", comment)
-
-const CommentForm = ({ id }: { id: number }) => (
-  <form
-    data-signals={comment}
-    data-on:submit={mod(add.action({ id }), { prevent: true })}
-  >
-    <textarea data-bind={comment.refs.body} />
-    <small data-text={comment.errors.body} />
-    <small data-text={comment.errors._form} />
-    <button type="submit">Comment</button>
-  </form>
-)
-
-app.on(add.method, add.path, async (c) => {
-  const result = await add.validate(c.req.raw, Comment)
-  if (result.issues) return reply.signals(comment.invalid(result.issues))
-  await saveComment(c.req.param("id"), result.value)
-  return reply.signals(comment.reset())
-})
-```
-
-`add.action({ id: 4 })` emits the same request as `post("/issues/4/comments")`. Datastar sends all the usual page signals, including other states. The page checks that you placed `comment`. The handler validates just that state, exactly as `read.validate(request, comment, Comment)` does. You can still read another state from the same request.
-
-Use `add.url({ id })` for the encoded path alone. Each `:name` takes one string or number. For a fixed path like `"/signup"`, call `.action()` without arguments. Keep route constraints, authorization and parameter validation in your app. For router-specific patterns or custom fetch options, use the ordinary action helpers. In particular, GET and DELETE put signals in the URL, so filter sensitive fields before using those methods.
-
 ## Handle a write
 
 A write is a fetch action in the view and an ordinary route on the server. The route validates the state it needs with `read.validate` and, when validation fails, sends the messages back with `state.invalid(issues)`:
@@ -112,17 +78,30 @@ import { z } from "zod"
 
 const titleForm = state("titleForm", { title: "" })
 const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
+const renamePath = (id: number | ":id") => `/issues/${id}/rename` as const
 
-<form data-on:submit={mod(post(`/issues/${issue.id}/rename`), { prevent: true })}>…</form>
+const RenameForm = ({ id }: { id: number }) => (
+  <form
+    data-signals={titleForm}
+    data-on:submit={mod(post(renamePath(id)), { prevent: true })}
+  >
+    <input data-bind={titleForm.refs.title} />
+    <small data-text={titleForm.errors.title} />
+    <small data-text={titleForm.errors._form} />
+    <button type="submit">Rename</button>
+  </form>
+)
 
-app.post("/issues/:id/rename", async (c) => {
+app.post(renamePath(":id"), async (c) => {
   const result = await read.validate(c.req.raw, titleForm, TitleSchema)
   if (result.issues) return reply.signals(titleForm.invalid(result.issues))
 
-  await issues.rename(Number(c.req.param("id")), result.value.title)
+  await issues.rename(Number(c.req.param().id), result.value.title)
   return reply.signals(titleForm.reset())
 })
 ```
+
+A fixed path can be a shared string. Here `renamePath` takes Hono’s `:id` for registration and a numeric ID in the view. `as const` lets Hono infer the key in `c.req.param().id`. Check the incoming ID and permissions before writing. For text segments, use your router’s URL builder or validate and encode the segment first.
 
 The request carries every signal on the page except those starting with `_`; `read.validate` reads only `titleForm`'s.
 
