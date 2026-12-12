@@ -172,7 +172,7 @@ describe("Datastar attributes rendered by JSX", () => {
   })
 
   it("filters signals with a state and a ref in data-json-signals", async () => {
-    const shown = state("shown", { a: 1, hidden: 2 })
+    const shown = state("shown", { a: 1, hidden: 2, _local: true })
     const shownOther = state("shownOther", { a: 3 })
 
     await mount(
@@ -187,7 +187,7 @@ describe("Datastar attributes rendered by JSX", () => {
     // Both states in the list reach the page, and the filter keeps only the one it names.
     expect(signalValue("shownOther.a")).toBe(3)
     const filtered: unknown = JSON.parse(text("#filtered-state") ?? "")
-    expect(filtered).toMatchObject({ shown: { a: 1 } })
+    expect(filtered).toMatchObject({ shown: { a: 1, _local: true } })
     expect(filtered).not.toHaveProperty("shown.hidden")
     expect(filtered).not.toHaveProperty("shownOther")
   })

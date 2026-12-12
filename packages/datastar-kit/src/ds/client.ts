@@ -74,6 +74,7 @@ export interface ClientFetchOptions {
   readonly contentType?: "json" | "form"
   readonly selector?: string | null
   readonly headers?: Readonly<Record<string, string>>
+  /** An explicit exclude pattern replaces the default exclusion of underscore paths. */
   readonly filterSignals?: { readonly include?: RegExp; readonly exclude?: RegExp }
   readonly payload?: Readonly<Record<string, SignalValue>>
   readonly openWhenHidden?: boolean
