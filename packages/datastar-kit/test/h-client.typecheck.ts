@@ -10,3 +10,8 @@ export const viaTagFunction = h.input({
     void key
   })
 })
+
+export const styled = h.input({
+  "data-style:color": client(({ el }) => el.value),
+  "data-attr": client(({ el }) => ({ title: el.value }))
+})
