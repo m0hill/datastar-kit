@@ -318,7 +318,16 @@ export interface BlockquoteHtmlAttributes extends HtmlGlobalAttributes {
 }
 
 export interface ButtonHtmlAttributes extends HtmlGlobalAttributes {
-  command?: string | undefined
+  command?:
+    | Loose<
+        | "show-modal"
+        | "close"
+        | "request-close"
+        | "show-popover"
+        | "hide-popover"
+        | "toggle-popover"
+      >
+    | undefined
   commandfor?: string | undefined
   disabled?: boolean | undefined
   form?: string | undefined

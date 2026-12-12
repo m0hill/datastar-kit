@@ -8,6 +8,7 @@
     "build:workspace-sdk": "if [ -f ../../packages/datastar-kit/package.json ]; then pnpm --filter datastar-kit build; fi",
     "check": "pnpm run typecheck && pnpm run build",
     "dev": "pnpm run build && node dist/index.js",
+    "test": "tsx --test test/modal.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
