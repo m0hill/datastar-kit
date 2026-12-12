@@ -109,7 +109,7 @@ const signalsAttribute = (
     return {
       name: "data-signals__ifmissing",
       value: normalizeDatastarValue("data-signals", resolved, initial),
-      use: { reads: [], places: Object.keys(initial) }
+      use: { reads: [], places: Object.entries(initial) }
     }
   }
   throw new DatastarAttributeError(
@@ -148,7 +148,7 @@ export const normalizeDatastarAttribute = (
 
   const use: SignalUse =
     name === "data-ref" && value instanceof Signal
-      ? { reads: [], places: [value.name] }
+      ? { reads: [], places: [[value.name, undefined]] }
       : { reads: signalReadsOf(value), places: [] }
 
   if (isDatastarModifiedValue(value)) {
