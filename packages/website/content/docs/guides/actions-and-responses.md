@@ -78,7 +78,7 @@ import { z } from "zod"
 
 const titleForm = state("titleForm", { title: "" })
 const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
-const renamePath = (id: number | ":id") => `/issues/${id}/rename` as const
+const renamePath = (id: number) => `/issues/${id}/rename`
 
 const RenameForm = ({ id }: { id: number }) => (
   <form
@@ -92,18 +92,20 @@ const RenameForm = ({ id }: { id: number }) => (
   </form>
 )
 
-app.post(renamePath(":id"), async (c) => {
-  const result = await read.validate(c.req.raw, titleForm, TitleSchema)
+async function rename(request: Request, id: number): Promise<Response> {
+  const result = await read.validate(request, titleForm, TitleSchema)
   if (result.issues) return reply.signals(titleForm.invalid(result.issues))
 
-  await issues.rename(Number(c.req.param().id), result.value.title)
+  await issues.rename(id, result.value.title)
   return reply.signals(titleForm.reset())
-})
+}
 ```
 
-A fixed path can be a shared string. Here `renamePath` takes Hono’s `:id` for registration and a numeric ID in the view. `as const` lets Hono infer the key in `c.req.param().id`. Check the incoming ID and permissions before writing. For text segments, use your router’s URL builder or validate and encode the segment first.
+Register the POST route in your app. Check the route parameter and permissions, then pass the original `Request` and validated ID to `rename`. Leave the body unread for `read.validate`. The view needs only a concrete URL. Keep route patterns and parameter inference in your router.
 
-The request carries every signal on the page except those starting with `_`; `read.validate` reads only `titleForm`'s.
+The [Hono and Elysia examples](examples.md) share path functions between the view and router. The Deno example matches requests with `URLPattern`. The Effect helpdesk uses `read.decode` on the current Effect request.
+
+By default, Datastar sends the page’s public signals. Here `read.validate` reads only `titleForm`.
 
 Use this order:
 

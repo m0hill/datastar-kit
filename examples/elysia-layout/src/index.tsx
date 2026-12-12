@@ -6,6 +6,9 @@ import { z } from "zod"
 const DATASTAR_RUNTIME =
   "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
 
+const projectsPath = "/projects"
+const projectPath = <Id extends number | ":id">(id: Id) => `${projectsPath}/${id}` as const
+
 const newProject = state("newProject", { title: "" })
 
 const NewProject = z.object({ title: z.string().trim() })
@@ -98,7 +101,7 @@ const ProjectList = (props: { projects: Project[] }) => (
           id={`project-${project.id}`}
         >
           <div>
-            <a href={`/projects/${project.id}`}>{project.title}</a>
+            <a href={projectPath(project.id)}>{project.title}</a>
             <p class="muted">{project.summary}</p>
           </div>
           <span class="muted">{project.status}</span>
@@ -118,7 +121,7 @@ export const app = new Elysia()
           <form
             class="toolbar"
             data-signals={newProject}
-            data-on:submit={mod(post("/projects"), { prevent: true })}
+            data-on:submit={mod(post(projectsPath), { prevent: true })}
           >
             <input
               placeholder="New project title"
@@ -133,7 +136,7 @@ export const app = new Elysia()
       pageOptions("Elysia layout example")
     )
   )
-  .get("/projects/:id", ({ params }) => {
+  .get(projectPath(":id"), ({ params }) => {
     const project = projects.find((item) => item.id === Number(params.id))
 
     if (project === undefined) {
@@ -167,7 +170,7 @@ export const app = new Elysia()
       pageOptions(project.title)
     )
   })
-  .post("/projects", async ({ request }) => {
+  .post(projectsPath, async ({ request }) => {
     const result = await read.validate(request, newProject, NewProject)
     if (result.issues) return new Response("Invalid signals", { status: 400 })
     const { title } = result.value

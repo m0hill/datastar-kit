@@ -119,6 +119,9 @@ example using the existing SDK, ordinary TypeScript and the browser or app route
 solves the problem clearly, improve the example or test instead. Otherwise include the failing
 case and show how the proposed API handles it.
 
+Keep shared examples portable. Show the core interaction with a plain `Request` and `Response`.
+Keep router syntax, parameter inference and adapter-specific helpers in integration examples.
+
 ## Code style
 
 `pnpm lint` enforces most of these; the lint message names the fix.

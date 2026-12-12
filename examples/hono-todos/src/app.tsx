@@ -12,8 +12,8 @@ interface Todo {
 }
 
 const todosPath = "/todos"
-const togglePath = (id: number | ":id") => `${todosPath}/${id}/toggle` as const
-const deletePath = (id: number | ":id") => `${todosPath}/${id}/delete` as const
+const togglePath = <Id extends number | ":id">(id: Id) => `${todosPath}/${id}/toggle` as const
+const deletePath = <Id extends number | ":id">(id: Id) => `${todosPath}/${id}/delete` as const
 
 const todos: Todo[] = []
 let nextId = 1
