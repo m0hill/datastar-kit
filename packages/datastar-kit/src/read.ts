@@ -122,34 +122,38 @@ type SentKeys<Value, InArray extends boolean> = Value extends SignalState
 
 type FieldValue<Value, Key> = Value extends SignalState ? Value[Key & keyof Value] : never
 
-type ObjectFields<Value, Input, Path extends string, InArray extends boolean> = {
+type ObjectFields<Value, Input, Path extends string, InArray extends boolean, Seen> = {
   [Key in keyof Input & string]-?: Key extends SentKeys<Value, InArray>
-    ? UnsentFields<FieldValue<Value, Key>, Input[Key], FieldPath<Path, Key>, InArray>
+    ? UnsentFields<FieldValue<Value, Key>, Input[Key], FieldPath<Path, Key>, InArray, Seen>
     : FieldPath<Path, Key>
 }[keyof Input & string]
 
 // Check overlap before distributing over schema alternatives. A validator can narrow a string
 // to an enum, accept either text or numbers, or take unknown input for coercion.
+// Recursive schemas revisit the same pair of types at ever longer paths. Check each pair once.
 type UnsentFields<
   Value,
   Input,
   Path extends string = "",
-  InArray extends boolean = false
-> = unknown extends Input
+  InArray extends boolean = false,
+  Seen = never
+> = [Value, Input] extends Seen
   ? never
-  : [Value & Input] extends [never]
-    ? Path
-    : Input extends readonly (infer Item)[]
-      ? Value extends readonly (infer Entry)[]
-        ? UnsentFields<Entry, Item, `${Path}[]`, true>
-        : never
-      : Input extends object
-        ? string extends keyof Input
-          ? never
-          : [NonNullable<Value>] extends [SignalState]
-            ? ObjectFields<Value, Input, Path, InArray>
-            : never
-        : never
+  : unknown extends Input
+    ? never
+    : [Value & Input] extends [never]
+      ? Path
+      : Input extends readonly (infer Item)[]
+        ? Value extends readonly (infer Entry)[]
+          ? UnsentFields<Entry, Item, `${Path}[]`, true, Seen | [Value, Input]>
+          : never
+        : Input extends object
+          ? string extends keyof Input
+            ? never
+            : [NonNullable<Value>] extends [SignalState]
+              ? ObjectFields<Value, Input, Path, InArray, Seen | [Value, Input]>
+              : never
+          : never
 
 /** Checks the schema's input paths against the signals sent for a state, before transforms. */
 export type SchemaFieldCheck<T extends SignalState, Input> = [UnsentFields<T, Input>] extends [

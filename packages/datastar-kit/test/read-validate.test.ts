@@ -58,6 +58,13 @@ if (false) {
   )
   void read.validate(request, checkout, z.object({ quantity: z.coerce.number() }))
 
+  type Tree = { name: string; children: Tree[] }
+  const tree: z.ZodType<Tree, Tree> = z.lazy(() =>
+    z.object({ name: z.string(), children: z.array(tree) })
+  )
+  const view = state<{ nodes: Tree[] }>()("view", { nodes: [] })
+  void read.validate(request, view, z.object({ nodes: z.array(tree) }))
+
   const line = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("book"), title: z.string() }),
     z.object({ kind: z.literal("gift"), amount: z.number() })
