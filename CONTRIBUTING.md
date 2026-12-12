@@ -33,6 +33,16 @@ Run these from the repository root:
 
 To work on a single package, filter to it, e.g. `pnpm --filter datastar-kit test` or `pnpm --filter datastar-kit typecheck`.
 
+## Evaluate a form implementation
+
+After building the SDK, run `pnpm eval:form` to compile the form in the package README against the public declarations and drive it in Chromium. This also runs in `pnpm check`. The browser loads the vendored Datastar 1.0.5 bundle and sends requests directly to the handler through Playwright. No CDN or listening port is needed.
+
+To evaluate a trusted submission, run `pnpm eval:form /path/to/app.tsx`. This executes the submitted code locally with Node. Give the author this task in a fresh project with the built package, Zod 4 and strict TypeScript configured for Datastar Kit JSX.
+
+> In a single TSX file export `handle(request: Request)` returning a Response or a promise of one. Use Datastar Kit and load the Datastar 1.0.5 module from the jsDelivr URL in the package README. GET / renders an input labeled Title, a Preview button, a local character count in #count, a validation message in #error and a result in #status. Start empty with count 0. Count the untrimmed text without requests. Each submit sends one POST to /notes without reloading. Trim the title on the server. For fewer than two characters show “Enter at least two characters”, retain the original input and clear the result. Otherwise show the trimmed title as plain text and clear the input, count and error. Use typed helpers throughout.
+
+Record first-pass compilation and each browser step separately. The runner stops at the first failure. Count a full pass only when the original file passes every step. Review the code for server validation and use of typed helpers, since a working UI alone cannot prove either. The README is a worked example, so this measures finding and applying the documented pattern. To compare agent runs, hold the model, time budget, prompt and available tools fixed, record whether it saw the README, and keep retries separate.
+
 ## Running examples and the docs site
 
 ```sh

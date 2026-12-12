@@ -10,6 +10,8 @@ It is not a framework. Bring your router, auth, database, validation, sessions, 
 
 [Documentation](https://datastar-kit.dev) · [Examples](examples) · [Datastar](https://data-star.dev/)
 
+For a complete form with live feedback, server validation and reset, see [Build a form](packages/datastar-kit/README.md#build-a-form).
+
 ## Example
 
 ```tsx

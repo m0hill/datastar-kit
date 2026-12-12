@@ -63,7 +63,92 @@ In `.oxlintrc.json` (the plugin also works in ESLint; see its README):
 }
 ```
 
-## Example
+## Build a form
+
+Start with one named state per form. Put it on the page once. Use its refs when you render, validate its fields on the server, and let the response update the page.
+
+| What the UI needs                | What to write                                                        |
+| -------------------------------- | -------------------------------------------------------------------- |
+| Display or edit a field          | `data-text={note.refs.title}` or `data-bind={note.refs.title}`       |
+| Change one field locally         | `note.refs.title.set("")` or a boolean ref's `.toggle()`             |
+| Calculate a value in the browser | `client([note], ({ $ }) => $.note.title.length)`                     |
+| Send a request                   | `post("/notes")`. Wrap the action in `mod(...)` for event modifiers. |
+| Replace one element              | `reply.patch(...)` with the same element ID                          |
+| Update fields and HTML together  | `reply.stream([event.signals(...), event.patch(...)])`               |
+
+This complete handler uses Zod 4 (`npm i zod`). Mount it in a server that accepts a Web `Request` and returns a `Response`. Try submitting a single space, then a title. The character count runs locally. The server trims and checks the title.
+
+```tsx
+import { client, event, mod, post, read, reply, state } from "datastar-kit"
+import { z } from "zod"
+
+const runtime = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
+const note = state("note", { title: "" })
+const Note = z.object({ title: z.string().trim().min(2, "Enter at least two characters") })
+
+const Status = ({ title = "" }: { title?: string }) => (
+  <p
+    id="status"
+    role="status"
+  >
+    {title}
+  </p>
+)
+
+const Form = () => (
+  <form
+    data-signals={note}
+    data-on:submit={mod(post("/notes"), { prevent: true })}
+  >
+    <label for="title">Title</label>
+    <input
+      id="title"
+      data-bind={note.refs.title}
+    />
+    <output
+      id="count"
+      data-text={client([note], ({ $ }) => $.note.title.length)}
+    />
+    <small
+      id="error"
+      data-text={note.errors.title}
+    />
+    <small data-text={note.errors._form} />
+    <button type="submit">Preview</button>
+    <Status />
+  </form>
+)
+
+export async function handle(request: Request): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  if (request.method === "GET" && pathname === "/") {
+    return reply.page(<Form />, {
+      title: "Preview a note",
+      head: (
+        <script
+          type="module"
+          src={runtime}
+        />
+      )
+    })
+  }
+  if (request.method === "POST" && pathname === "/notes") {
+    const result = await read.validate(request, note, Note)
+    if (result.issues) {
+      return reply.stream([event.signals(note.invalid(result.issues)), event.patch(<Status />)])
+    }
+    return reply.stream([
+      event.signals(note.reset()),
+      event.patch(<Status title={result.value.title} />)
+    ])
+  }
+  return new Response("Not Found", { status: 404 })
+}
+```
+
+`invalid` keeps the input and replaces all messages. Render `errors._form` as well as field errors so a form-wide issue always has somewhere to appear. `reset` clears both input and errors. Returning HTML alone leaves existing browser signals intact.
+
+## Patch a counter
 
 ```tsx
 import { post, reply } from "datastar-kit"
