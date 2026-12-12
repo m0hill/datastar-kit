@@ -78,12 +78,11 @@ import { z } from "zod"
 
 const titleForm = state("titleForm", { title: "" })
 const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
-const renamePath = (id: number) => `/issues/${id}/rename`
 
 const RenameForm = ({ id }: { id: number }) => (
   <form
     data-signals={titleForm}
-    data-on:submit={mod(post(renamePath(id)), { prevent: true })}
+    data-on:submit={mod(post(`/issues/${id}/rename`), { prevent: true })}
   >
     <input data-bind={titleForm.refs.title} />
     <small data-text={titleForm.errors.title} />
@@ -101,9 +100,7 @@ async function rename(request: Request, id: number): Promise<Response> {
 }
 ```
 
-Register the POST route in your app. Check the route parameter and permissions, then pass the original `Request` and validated ID to `rename`. Leave the body unread for `read.validate`. The view needs only a concrete URL. Keep route patterns and parameter inference in your router.
-
-The [Hono and Elysia examples](examples.md) share path functions between the view and router. The Deno example matches requests with `URLPattern`. The Effect helpdesk uses `read.decode` on the current Effect request.
+Register the POST route in your app. Check the route parameter and permissions, then pass the original `Request` and validated ID to `rename`. Leave the body unread for `read.validate`. See the [integration examples](examples.md) for route registration in each framework.
 
 By default, Datastar sends the page’s public signals. Here `read.validate` reads only `titleForm`.
 

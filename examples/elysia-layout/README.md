@@ -4,7 +4,7 @@ A small Bun/Elysia app showing how Datastar Kit JSX handles ordinary application
 
 - an app shell with sidebar and topbar regions;
 - named layout slots via normal JSX props (`title`, `toolbar`, `children`);
-- route-level data loading before rendering. The same function builds `projectPath(project.id)` for links and `projectPath(":id")` for the router. Its generic parameter keeps the route literal precise so Elysia can infer `params.id`;
+- route-level data loading before rendering;
 - a Datastar form action that patches only the stable `#project-list` region and clears the form with `newProject.reset()`.
 
 This example uses Datastar Kit's JSX runtime and `reply.*` helpers directly. It does not use `@elysia/html` because `reply.page(...)`, `reply.patch(...)`, and `reply.stream(...)` already return native `Response` objects with the correct Datastar/HTML headers.

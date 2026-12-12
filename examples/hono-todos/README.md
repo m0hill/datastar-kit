@@ -7,7 +7,6 @@ This example starts from the same shape as `examples/hono-counter`: Hono owns ro
 ## What it demonstrates
 
 - server-rendered TSX with `jsxImportSource: "datastar-kit"`;
-- shared paths for the views and Hono routes. `togglePath(":id")` registers the route, and `togglePath(todo.id)` builds a URL for one numeric ID. The literal return type lets Hono check `c.req.param().id`;
 - Hono route handlers returning native `Response` objects from Datastar Kit;
 - `read.validate(...)` for Datastar action payloads;
 - `reply.page(...)`, `reply.patch(...)`, `reply.signals(...)`, and `reply.stream(...)`;
