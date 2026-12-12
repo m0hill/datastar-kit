@@ -5,7 +5,7 @@ import {
   ref,
   state,
   type DatastarFetchDetail,
-  type DatastarSignalPatch
+  type SignalState
 } from "../src/index.js"
 
 const form = state("form", { title: "", count: 0 })
@@ -140,7 +140,7 @@ export const lifecycle = (
   <section
     data-on-intersect={client([form], ({ el }) => probe(el).exact<HTMLElement>())}
     data-on-signal-patch={client([form], ({ $, evt }) => {
-      probe(evt).exact<DatastarSignalPatch>()
+      probe(evt).exact<SignalState>()
       probe($.form._errors).exact<Record<"title" | "count" | "_form", string>>()
       $.form._errors.title = ""
     })}
@@ -189,7 +189,7 @@ export const modified = (
     )}
     data-on-signal-patch={mod(
       client(({ evt, el }) => {
-        probe(evt).exact<DatastarSignalPatch>()
+        probe(evt).exact<SignalState>()
         probe(el).exact<HTMLFormElement>()
       }),
       { debounce: "1s" }

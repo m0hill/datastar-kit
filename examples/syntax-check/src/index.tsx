@@ -1,4 +1,4 @@
-import { client, get, mod, post, preserve, ref, renderToString, state } from "datastar-kit"
+import { client, get, mod, post, ref, renderToString, state } from "datastar-kit"
 
 const signup = state("signup", { email: "", accepted: false })
 const search = state("search", { query: "" })
@@ -129,7 +129,7 @@ export const DatastarSyntaxCheck = () => (
 
     <details
       open
-      data-preserve-attr={preserve("open", "class")}
+      data-preserve-attr="open class"
     >
       <summary>Debug signals</summary>
       <DebugPanel />

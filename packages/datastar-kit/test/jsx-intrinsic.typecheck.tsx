@@ -8,7 +8,7 @@ import {
   unsafeExpression,
   type DatastarAttributes,
   type DatastarAttributeValue,
-  type DatastarSignalFilterInput,
+  type SignalFilter,
   type DatastarSignalReference,
   type Expr,
   type SignalTarget
@@ -450,10 +450,10 @@ typecheckOnly(() => {
 
 // restricts signal filters to static filter sources
 typecheckOnly(() => {
-  const filter: DatastarSignalFilterInput = { include: /^public\./ }
+  const filter: SignalFilter = { include: /^public\./ }
   const filterSource = "{include: /^public\\./}"
-  const expressionFilter = unsafeExpression<DatastarSignalFilterInput>(filterSource)
-  const reactiveFilter = signal<DatastarSignalFilterInput>("filter")
+  const expressionFilter = unsafeExpression<SignalFilter>(filterSource)
+  const reactiveFilter = signal<SignalFilter>("filter")
   const nodes = [
     <pre data-json-signals={filter} />,
     // @ts-expect-error A filter is an object, not source text.
