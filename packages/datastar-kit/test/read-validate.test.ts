@@ -22,6 +22,57 @@ if (false) {
   void read.validate(request, menu, z.object({ open: z.boolean() }))
 }
 
+if (false) {
+  const request = new Request("http://localhost/checkout")
+  const checkout = state("checkout", {
+    address: { city: "", _expanded: false },
+    items: [{ sku: "", _label: "" }],
+    quantity: "",
+    delivery: "pickup"
+  })
+  const city = z.object({ city: z.string() })
+  const typo = z.object({ address: z.object({ ctiy: z.string() }) })
+  // @ts-expect-error address.ctiy is misspelled
+  void read.validate(request, checkout, typo)
+  const local = z.object({ address: z.object({ _expanded: z.boolean() }).optional() })
+  // @ts-expect-error Datastar filters address._expanded out of the request
+  void read.validate(request, checkout, local)
+  const rows = z.object({ items: z.array(z.object({ code: z.string() })) })
+  // @ts-expect-error items[].code should be items[].sku
+  void read.validate(request, checkout, rows)
+  // @ts-expect-error only one branch of the union reads the missing field
+  void read.validate(request, checkout, z.union([typo, z.object({ address: city })]))
+  // @ts-expect-error quantity is sent as text, so use a transform or coerce it
+  void read.validate(request, checkout, z.object({ quantity: z.number() }))
+
+  // Subsets, refinements and transforms check the input, not the parsed result.
+  void read.validate(
+    request,
+    checkout,
+    z.object({
+      address: city.optional(),
+      items: z.array(z.object({ _label: z.string() })),
+      quantity: z.string().transform(Number),
+      delivery: z.enum(["pickup", "ship"])
+    })
+  )
+  void read.validate(request, checkout, z.object({ quantity: z.coerce.number() }))
+
+  type Tree = { name: string; children: Tree[] }
+  const tree: z.ZodType<Tree, Tree> = z.lazy(() =>
+    z.object({ name: z.string(), children: z.array(tree) })
+  )
+  const view = state<{ nodes: Tree[] }>()("view", { nodes: [] })
+  void read.validate(request, view, z.object({ nodes: z.array(tree) }))
+
+  const line = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("book"), title: z.string() }),
+    z.object({ kind: z.literal("gift"), amount: z.number() })
+  ])
+  const cart = state<{ lines: z.input<typeof line>[] }>()("cart", { lines: [] })
+  void read.validate(request, cart, z.object({ lines: z.array(line) }))
+}
+
 describe("read.validate", () => {
   it("validates decoded signals with any Standard Schema and infers the output type", async () => {
     const request = new Request("http://localhost/increment", {

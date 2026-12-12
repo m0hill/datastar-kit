@@ -190,7 +190,9 @@ const Signup = () => (
   pattern no list of refs can express, such as every underscore signal.
 - The schema you pass to \`read.validate\` may only read fields the browser sends:
   the state's fields, minus the ones starting with \`_\`. A misspelled or local
-  top-level schema key is a type error. Nested keys are not checked.
+  key is a type error even inside a nested object. Arrays travel whole, so an
+  underscore inside an array item does not hide that field. Match the schema
+  input to the signal, then transform it to the type the application needs.
 - Field types come from the defaults. When a default cannot show the type, such as
   an empty array, give the field types first and call the result with the name:
   \`state<{ tags: string[] }>()("filters", { tags: [] })\`.

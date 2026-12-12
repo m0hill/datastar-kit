@@ -111,16 +111,56 @@ export interface SchemaFieldsNotSent<Fields> {
   readonly fieldsNotSent: Fields
 }
 
-/**
- * Accepts a schema only when every top-level field it reads is one the browser sends: a field of
- * the state whose name does not start with `_`. A misspelled or local top-level key is a type
- * error instead of a validation that can never pass.
- */
-export type SchemaFieldCheck<T extends SignalState, Input> = [
-  Exclude<keyof Input, SentKey<T>>
-] extends [never]
+type FieldPath<Path extends string, Key extends string> = Path extends "" ? Key : `${Path}.${Key}`
+
+// Datastar filters object paths, but an array travels whole, including local-looking item keys.
+type SentKeys<Value, InArray extends boolean> = Value extends SignalState
+  ? InArray extends true
+    ? keyof Value
+    : SentKey<Value>
+  : never
+
+type FieldValue<Value, Key> = Value extends SignalState ? Value[Key & keyof Value] : never
+
+type ObjectFields<Value, Input, Path extends string, InArray extends boolean, Seen> = {
+  [Key in keyof Input & string]-?: Key extends SentKeys<Value, InArray>
+    ? UnsentFields<FieldValue<Value, Key>, Input[Key], FieldPath<Path, Key>, InArray, Seen>
+    : FieldPath<Path, Key>
+}[keyof Input & string]
+
+// Check overlap before distributing over schema alternatives. A validator can narrow a string
+// to an enum, accept either text or numbers, or take unknown input for coercion.
+// Recursive schemas revisit the same pair of types at ever longer paths. Check each pair once.
+type UnsentFields<
+  Value,
+  Input,
+  Path extends string = "",
+  InArray extends boolean = false,
+  Seen = never
+> = [Value, Input] extends Seen
+  ? never
+  : unknown extends Input
+    ? never
+    : [Value & Input] extends [never]
+      ? Path
+      : Input extends readonly (infer Item)[]
+        ? Value extends readonly (infer Entry)[]
+          ? UnsentFields<Entry, Item, `${Path}[]`, true, Seen | [Value, Input]>
+          : never
+        : Input extends object
+          ? string extends keyof Input
+            ? never
+            : [NonNullable<Value>] extends [SignalState]
+              ? ObjectFields<Value, Input, Path, InArray, Seen | [Value, Input]>
+              : never
+          : never
+
+/** Checks the schema's input paths against the signals sent for a state, before transforms. */
+export type SchemaFieldCheck<T extends SignalState, Input> = [UnsentFields<T, Input>] extends [
+  never
+]
   ? unknown
-  : SchemaFieldsNotSent<Exclude<keyof Input, SentKey<T>>>
+  : SchemaFieldsNotSent<UnsentFields<T, Input>>
 
 /**
  * Accepts a state only when the browser sends it: a state whose name starts with `_` stays in the
@@ -137,10 +177,9 @@ export type StateNameCheck<Name extends string> = Name extends `_${string}`
  * Decodes the signals of one `state(...)` from a request and validates them with any Standard
  * Schema validator. The schema describes the state's own fields, and issue paths are relative to
  * the state, so they line up with its keys. When the request sent none of the state's signals,
- * the schema receives `undefined` and reports that as an issue. The browser never sends a name
- * starting with `_`, so the state's name must not start with one, and every top-level field the
- * schema reads must be a field of the state that does not start with one either. Like
- * {@link signals}, it reads the request's body, so nothing else can read the body afterwards.
+ * the schema receives `undefined` and reports that as an issue. The default request excludes
+ * state and field names starting with `_`, including nested paths. Arrays travel as whole values.
+ * Like {@link signals}, it reads the request's body, so nothing else can read the body afterwards.
  *
  * @param request Native request received by a Datastar action handler.
  * @param state State whose signals to validate.
