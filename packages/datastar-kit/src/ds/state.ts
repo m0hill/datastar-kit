@@ -206,7 +206,7 @@ const errorMessages = (
   return Object.fromEntries(messages)
 }
 
-const isSignalObject = (value: SignalValue): value is SignalState =>
+export const isSignalObject = (value: SignalValue): value is SignalState =>
   isObject(value) && !Array.isArray(value)
 
 const mergeSignalValue = (base: SignalValue | undefined, override: SignalValue): SignalValue => {

@@ -88,6 +88,8 @@ A page with several pieces of UI lists their states:
 
 `reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a command or fetch action that sends it is bound. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. It also throws when the page puts one state or ref on itself twice, since both placements name one signal, and when it shows a state's field messages without `errors._form`. Fragments sent with `reply.patch(...)` get none of these checks, since they land on a page the server cannot see: a fragment that reads a state the page never placed reads `undefined` in the browser.
 
+If two views independently declare a state called `form`, a field ref from one can point at a missing field in the other. For example, if the page places `form.address.region` but binds an input to `form.address.city`, the error names `$form.address.city`. Use refs from the state you placed. A `client(...)` function lists whole states, so the page can only check their names.
+
 Two states on one page need different names, because states with the same name share signals. Listing two with the same name throws when the page renders. When the same piece of UI appears several times, such as an edit form per row, put the row in the name: ``state(`row${id}`, { ... })``.
 
 Change a state's signals only through its helpers. A signal name written by hand, such as `reply.signals({ email: "" })`, creates a separate top-level `$email` and leaves `$signup.email` as it was.
