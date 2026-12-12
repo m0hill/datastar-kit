@@ -38,4 +38,4 @@ From the repository root:
 pnpm --filter @datastar-kit/example-hono-todos test
 ```
 
-The tests create normal `Request` objects, call `app.fetch(...)`, and inspect native `Response` objects. Use that pattern for most Datastar Kit tests before reaching for a browser runner.
+The handler tests call `app.fetch(...)` directly. They can pass even when a button posts to the wrong route. The Chromium test adds two todos and clicks Complete and Delete on the second one, checking the requests, the resulting list and the unfinished draft left in the form. It uses the workspace’s vendored Datastar runtime. Install Chromium once with `pnpm exec playwright install chromium` from the repository root.

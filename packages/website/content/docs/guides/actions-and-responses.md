@@ -79,18 +79,30 @@ import { z } from "zod"
 const titleForm = state("titleForm", { title: "" })
 const TitleSchema = z.object({ title: z.string().trim().min(1, "Name the issue") })
 
-<form data-on:submit={mod(post(`/issues/${issue.id}/rename`), { prevent: true })}>…</form>
+const RenameForm = ({ id }: { id: number }) => (
+  <form
+    data-signals={titleForm}
+    data-on:submit={mod(post(`/issues/${id}/rename`), { prevent: true })}
+  >
+    <input data-bind={titleForm.refs.title} />
+    <small data-text={titleForm.errors.title} />
+    <small data-text={titleForm.errors._form} />
+    <button type="submit">Rename</button>
+  </form>
+)
 
-app.post("/issues/:id/rename", async (c) => {
-  const result = await read.validate(c.req.raw, titleForm, TitleSchema)
+async function rename(request: Request, id: number): Promise<Response> {
+  const result = await read.validate(request, titleForm, TitleSchema)
   if (result.issues) return reply.signals(titleForm.invalid(result.issues))
 
-  await issues.rename(Number(c.req.param("id")), result.value.title)
+  await issues.rename(id, result.value.title)
   return reply.signals(titleForm.reset())
-})
+}
 ```
 
-The request carries every signal on the page except those starting with `_`; `read.validate` reads only `titleForm`'s.
+Register the POST route in your app. Check the route parameter and permissions, then pass the original `Request` and validated ID to `rename`. Leave the body unread for `read.validate`. See the [integration examples](examples.md) for route registration in each framework.
+
+By default, Datastar sends the page’s public signals. Here `read.validate` reads only `titleForm`.
 
 Use this order:
 
