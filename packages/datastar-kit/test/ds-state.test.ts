@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { SignalNameError, state } from "../src/index.js"
+import {
+  SignalNameError,
+  state,
+  type SignalState,
+  type State,
+  type StatePatch
+} from "../src/index.js"
 import * as reply from "../src/reply.js"
 
 if (false) {
@@ -14,6 +20,41 @@ if (false) {
   form.patch({ subscribed: "yes" })
   // @ts-expect-error Nested object refs are not signal refs themselves.
   form.refs.errors.toDatastarExpression()
+
+  // @ts-expect-error An empty state declares no fields.
+  state("empty", {}).patch({ title: "Typo" })
+  const account = { name: "Ada", internalId: 17 }
+  // @ts-expect-error An extra column would become an undeclared browser signal.
+  form.from(account)
+  const overrides = { errors: { email: "", emali: "Taken" } }
+  // @ts-expect-error A nested typo should also fail when another key is correct.
+  form.reset(overrides)
+  // @ts-expect-error Spreading a record would send its undeclared fields too.
+  form.patch({ ...account, subscribed: true })
+
+  // @ts-expect-error Explicit defaults must also match the declared fields.
+  state<{ name: string }>()("profile", account)
+  const people = state<{ rows: { name: string }[] }>()("people", { rows: [] })
+  // @ts-expect-error Whole rows would include internalId in the browser.
+  people.patch({ rows: [account] })
+  people.patch({ rows: [{ name: account.name }] })
+
+  type Category = { title: string; children: Category[] }
+  const categories = state<{ roots: Category[] }>()("tree", { roots: [] })
+  const root: Category = { title: "All", children: [] }
+  categories.patch({ roots: [root] })
+  const settings = state<{ flags: Record<string, boolean> }>()("settings", { flags: {} })
+  settings.patch({ flags: { expanded: true } })
+
+  const partial: StatePatch<{ name: string; errors: { email: string } }> = {
+    errors: { email: "Taken" }
+  }
+  const forward = <T extends SignalState>(target: State<T>, input: StatePatch<T>) =>
+    target.patch(input)
+  forward(form, partial)
+  form.patch(partial)
+  form.reset({ ...partial, subscribed: true })
+  form.from({ name: account.name })
 
   // Singleton literal defaults widen, but explicit unions stay narrow.
   type ViewDefaults = {
