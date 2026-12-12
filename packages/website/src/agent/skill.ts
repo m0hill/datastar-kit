@@ -57,7 +57,7 @@ npm i -D @datastar-kit/oxlint-plugin
 Most code imports from the root package:
 
 \`\`\`tsx
-import { client, get, mod, post, read, ref, reply, state } from "datastar-kit"
+import { client, event, get, mod, post, read, ref, reply, state } from "datastar-kit"
 \`\`\`
 
 ## Mental model
@@ -247,6 +247,7 @@ result.value.email
 | --------------------------------- | -------------- | ------------------------------------------------ |
 | \`reply.page(body, options?)\`      | caller-defined | Full HTML document.                              |
 | \`reply.patch(elements, options?)\` | 200            | One SSE element patch.                           |
+| \`reply.remove(selector)\` | 200 | Remove elements matching a CSS selector. |
 | \`reply.signals(value, options?)\`  | 200            | One SSE signal patch.                            |
 | \`reply.stream(events, options?)\`  | 200            | SSE stream from (async) iterables of chunks. |
 | \`reply.live(changes, render)\`     | 200            | A page's long-lived stream: render now and after each change. |
@@ -256,6 +257,20 @@ result.value.email
 Action response helpers own their protocol status, so their \`init\` does not
 accept \`status\`/\`statusText\`. Use \`reply.page(...)\` or a plain \`Response\` for
 ordinary HTTP status semantics.
+
+## Update a form and the page together
+
+The installed package README includes a complete form handler with a character
+count, server validation, error recovery and reset. For a single update use
+\`reply.patch\` or \`reply.signals\`. To send both, return one stream of events.
+Keep the target ID stable across renders.
+
+\`\`\`tsx
+return reply.stream([
+  event.signals(signup.reset()),
+  event.patch(<p id="status">Thanks for joining</p>)
+])
+\`\`\`
 
 ## Minimal example (Hono)
 
@@ -272,7 +287,10 @@ app.get("/", () =>
   reply.page(
     <button data-on:click={post("/inc")}>
       Count: <Count />
-    </button>
+    </button>,
+    {
+      head: <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js" />
+    }
   )
 )
 

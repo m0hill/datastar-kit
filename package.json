@@ -6,7 +6,8 @@
   "packageManager": "pnpm@10.33.4",
   "scripts": {
     "build": "pnpm --filter datastar-kit build && pnpm -r --filter '!datastar-kit' --if-present run build:only && pnpm run check:deno-search-list",
-    "check": "pnpm run format:check && pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run test",
+    "check": "pnpm run format:check && pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run eval:form",
+    "eval:form": "node packages/datastar-kit/test/authoring/form.ts",
     "dev:website": "pnpm --filter @datastar-kit/website dev",
     "dev:hono-counter": "pnpm --filter @datastar-kit/example-hono-counter dev",
     "dev:hono-todos": "pnpm --filter @datastar-kit/example-hono-todos dev",
