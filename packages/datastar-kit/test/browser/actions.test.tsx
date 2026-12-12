@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { get, post } from "../../src/index.js"
+import { get, post, state } from "../../src/index.js"
 import { signal } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
@@ -45,6 +45,26 @@ describe("Datastar actions built by ds helpers", () => {
 
     query("#payload").click()
     await expect.poll(() => inspectedJson("body")).toEqual({ count: 4, note: "hi" })
+  })
+
+  it("filters nested local signals but sends an array as one value", async () => {
+    const checkout = state("checkout", {
+      address: { city: "Tokyo", _expanded: true },
+      items: [{ sku: "pen", _label: "Pen" }]
+    })
+    await mount(
+      <button
+        id="checkout"
+        data-signals={checkout}
+        data-on:click={post("/fixtures/inspect", { filterSignals: { include: checkout } })}
+      />
+    )
+    query("#checkout").click()
+    await expect
+      .poll(() => inspectedJson("body"))
+      .toEqual({
+        checkout: { address: { city: "Tokyo" }, items: [{ sku: "pen", _label: "Pen" }] }
+      })
   })
 
   it("sends no signals for an empty include list", async () => {
