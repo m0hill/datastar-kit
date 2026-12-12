@@ -218,3 +218,34 @@ export const writes = (
     <div data-show={menu.refs.open.toggle()} />
   </main>
 )
+
+export const values = (
+  <main>
+    <input data-style:color={client(({ el }) => el.value)} />
+    <input data-style={client(({ el }) => ({ opacity: el.value.length ? 1 : 0.5 }))} />
+    <input data-attr={client(({ el }) => ({ title: el.value }))} />
+    <input data-class={client(({ el }) => ({ empty: !el.value }))} />
+    <input data-style={{ opacity: client(({ el }) => el.value.length) }} />
+    <input data-class={{ empty: client(({ el }) => !el.value) }} />
+    <input data-attr={{ title: client(({ el }) => el.value) }} />
+    {/* @ts-expect-error a CSS value cannot be an object */}
+    <input data-style:color={client(() => ({ bad: true }))} />
+    {/* @ts-expect-error CSS property names use kebab-case in JSX and require CSS values */}
+    <div data-style:background-color={client(() => [1, 2])} />
+    {/* @ts-expect-error an action returns no attribute value */}
+    <button data-attr:disabled={menu.refs.open.toggle()} />
+    {/* @ts-expect-error a class expression must return a map */}
+    <input data-class={client(() => true)} />
+    {/* @ts-expect-error attributes cannot serialize bigint */}
+    <div data-attr:title={client(() => 12n)} />
+    {/* @ts-expect-error an async function would display [object Promise] */}
+    <output data-text={client(async () => "ok")} />
+    {/* @ts-expect-error a promise is always truthy */}
+    <div data-show={client(({ get }) => get("/items"))} />
+    <button
+      data-on:click={client(async ({ post }) => {
+        await post("/save")
+      })}
+    />
+  </main>
+)
