@@ -73,8 +73,9 @@ Write native Datastar attributes directly as TSX props. Attribute values are typ
 values, never strings. Build fetch actions with
 \`get\`/\`post\`/\`put\`/\`patch\`/\`del\`/\`query\`.
 
-- Every request sends every signal on the page except those whose name starts
-  with \`_\`. Do not list signals per request; the server reads the state it needs.
+- By default, requests send public signals. For GET requests, use
+  \`filterSignals: { include: search }\` to keep unrelated fields out of the URL.
+  A stream that needs no signals uses \`filterSignals: { include: [] }\`.
 - Wrap a value with \`mod(value, modifiers)\` when an attribute needs modifiers,
   e.g. \`data-on:input={mod(get("/search"), { debounce: "200ms" })}\`. Never write
   \`__modifier\` suffixes in the name.
@@ -173,8 +174,8 @@ const Signup = () => (
 - You pass \`patch\` and \`reset\` the state's own fields, without the name:
   \`signup.patch({ email: "" })\`.
 - \`signup.refs.email\` is the typed ref for attributes.
-- Names starting with \`_\` stay in the browser: the server can send them but never
-  receives them. Use that for UI state the server does not need, one field
+- Names starting with \`_\` stay in the browser by default. Use that for UI
+  state the server does not need, one field
   (\`state("search", { q: "", _open: false })\`) or a whole state
   (\`state("_menu", { open: false })\`). \`read.validate\` on a \`_\` state or
   field is a type error.
@@ -187,7 +188,9 @@ const Signup = () => (
 - Signal filters take refs and states:
   \`filterSignals: { include: [signup.refs.email] }\`, \`{ include: signup }\`.
   Each selects its own path and everything below it. Use a regex only for a
-  pattern no list of refs can express, such as every underscore signal.
+  pattern no list of refs can express. Typed exclusions preserve the default
+  underscore filter. A custom exclude regex replaces it. Explicit payloads bypass
+  the filter, and arrays travel whole, including any underscore keys inside items.
 - The schema you pass to \`read.validate\` may only read fields the browser sends:
   the state's fields, minus the ones starting with \`_\`. A misspelled or local
   top-level schema key is a type error. Nested keys are not checked.

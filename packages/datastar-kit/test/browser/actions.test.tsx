@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { get, post } from "../../src/index.js"
+import { get, post, state } from "../../src/index.js"
 import { signal } from "../expr.js"
 import { z } from "zod"
 import { mount, query, signalValue } from "./datastar.js"
@@ -61,5 +61,42 @@ describe("Datastar actions built by ds helpers", () => {
 
     query("#none").click()
     await expect.poll(() => inspectedJson("body")).toEqual({})
+  })
+
+  it("keeps local signals out of requests when excluding typed paths", async () => {
+    const search = state("search", {
+      term: "tea",
+      history: ["coffee"],
+      historySize: 1,
+      filters: { region: "east", _expanded: true }
+    })
+    const menu = state("_menu", { open: true })
+    const include = [search, menu]
+    await mount(
+      <main data-signals={include}>
+        <button
+          id="without-history"
+          data-on:click={get("/fixtures/inspect", {
+            filterSignals: { include, exclude: search.refs.history }
+          })}
+        />
+        <button
+          id="all-public"
+          data-on:click={post("/fixtures/inspect", {
+            filterSignals: { include, exclude: [] }
+          })}
+        />
+      </main>
+    )
+
+    const fields = { term: "tea", historySize: 1, filters: { region: "east" } }
+    query("#without-history").click()
+    await expect.poll(() => inspectedJson("body")).toEqual({ search: fields })
+    query("#all-public").click()
+    await expect
+      .poll(() => inspectedJson("body"))
+      .toEqual({
+        search: { ...fields, history: ["coffee"] }
+      })
   })
 })

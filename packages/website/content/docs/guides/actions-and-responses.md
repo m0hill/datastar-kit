@@ -60,6 +60,17 @@ A `get` sends the signals in its URL, where proxies and access logs keep them. W
 <main data-init={get("/todos/live", { filterSignals: { include: [] } })} />
 ```
 
+To omit one field, pass a ref. This sends the other public search fields while keeping `_menu`, `search._errors` and nested paths such as `search.filters._expanded` out of the URL.
+
+```tsx
+const search = state("search", { term: "", history: [""], filters: { _expanded: false } })
+const results = get("/search", {
+  filterSignals: { include: search, exclude: search.refs.history }
+})
+```
+
+An explicit `exclude` regular expression **replaces** Datastar's default, including inside `client(...)`. Include `/(^|\.)_/` in that pattern to keep underscore paths local. An explicit `payload` bypasses signal filtering. Arrays travel as a single value, so filters cannot hide individual fields inside array items.
+
 When an attribute needs Datastar modifiers, wrap the value with `mod(value, modifiers)`:
 
 ```tsx
