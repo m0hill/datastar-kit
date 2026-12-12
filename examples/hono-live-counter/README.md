@@ -30,3 +30,9 @@ pnpm run dev
 ```
 
 Open <http://127.0.0.1:3000> in two tabs and click increment in either tab.
+
+## Leave and return
+
+Follow **View a snapshot**. This is an ordinary link to a second document with no browser script. Increment in the other tab and press Back. The live counter should show the new value and keep updating. Both pages opt into cross-document transitions when the browser supports them and the user allows motion.
+
+Run `pnpm --filter @datastar-kit/example-hono-live-counter test` in the workspace. The Chromium check allows the back/forward cache and reports whether the browser used it. Either a fresh page or a restored one must catch up and stay live.

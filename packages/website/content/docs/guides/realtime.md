@@ -118,6 +118,12 @@ The first event on a live connection should render current state. If a tab disco
 
 This is what keeps multi-tab and multi-process behavior simple: the stream always asks the backend what is true now, rather than replaying history.
 
+## Back and Forward
+
+Follow a regular link away from the live page. The browser may restore it from the back/forward cache or load it again. A restored document already ran `data-init`. Keep Datastar’s default visibility handling for the live GET and render the latest values on every connection. Adding another fetch on `pageshow` risks opening a second subscription.
+
+Try `pnpm run dev:hono-live-counter` and open the counter in two tabs. Follow **View a snapshot** in one. Increment in the other, then go Back in the first. Check both that the missed increment appears and that the next increment arrives without a reload. The second check catches a page that looks current but lost its stream.
+
 ## Heartbeats
 
 Heartbeat comments keep long-lived SSE connections alive across proxies and platforms:
