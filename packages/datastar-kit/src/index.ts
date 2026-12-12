@@ -13,22 +13,18 @@ export type {
   DatastarEffectExpression,
   DatastarEventName,
   DatastarFetchDetail,
-  DatastarSignalPatch,
   DatastarFile,
   DatastarModifiable,
   DatastarReadableExpression,
   DatastarReadableValue,
-  DatastarSignalFilterInput,
   DatastarSignalReference,
   DatastarStyleExpression,
   DatastarStyleValue,
   DatastarTextExpression,
-  DatastarTextValue,
-  DatastarTruthyExpression
+  DatastarTextValue
 } from "./ds/attribute-types.js"
 export type { SignalFilter, SignalFilterPaths, SignalPath } from "./ds/signal-filter.js"
 
-export { preserve } from "./ds/attributes.js"
 export { DatastarAttributeError } from "./ds/attribute-authoring.js"
 
 export { ExpressionTextError, unsafeExpression } from "./ds/expression.js"

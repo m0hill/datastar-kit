@@ -1,3 +1,4 @@
+import { assertHtmlAttributeName } from "../html.js"
 import { classifyDatastarAttributeName } from "./attribute-names.js"
 import {
   datastarAttributeDefinitions,
@@ -72,6 +73,12 @@ const normalizeDatastarValue = (
   resolved: ResolvedDatastarAttribute | undefined,
   authored: unknown
 ): unknown => {
+  if (name === "data-preserve-attr" && isText(authored)) {
+    for (const part of authored.split(" ")) {
+      if (part) assertHtmlAttributeName(part)
+    }
+    return authored
+  }
   if (resolved !== undefined && isText(authored) && takesCode(resolved)) {
     throw new DatastarAttributeError(
       name,
