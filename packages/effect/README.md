@@ -10,7 +10,7 @@ It covers only the two edges of a request. Views, `state()`, `event.*`, and `dat
 npm i @datastar-kit/effect datastar-kit effect
 ```
 
-`effect/http` is marked unstable and can change in minor releases, so this package supports one Effect minor at a time: `effect ~4.1.0`. It needs datastar-kit 0.9.0 or newer, the first version with named `state(...)`.
+`effect/http` is marked unstable and can change in minor releases, so this package lists the Effect minors it is tested with: `effect ~4.1.0 || ~4.2.0`. It needs datastar-kit 0.9.0 or newer, the first version with named `state(...)`.
 
 ## Example
 

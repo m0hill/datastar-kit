@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-23
+
+### Added
+
+- Support for Effect 4.2, alongside 4.1.
+
 ## 0.2.0 - 2026-12-23
 
 ### Changed

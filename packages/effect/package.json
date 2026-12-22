@@ -1,6 +1,6 @@
 {
   "name": "@datastar-kit/effect",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Effect HTTP adapter for datastar-kit: decode Datastar signals with Effect Schema and return Datastar responses and streams",
   "homepage": "https://datastar-kit.dev",
   "repository": {
@@ -50,12 +50,12 @@
   "license": "MIT",
   "peerDependencies": {
     "datastar-kit": "^0.9.0",
-    "effect": "~4.1.0"
+    "effect": "~4.1.0 || ~4.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "datastar-kit": "workspace:*",
-    "effect": "~4.1.4",
+    "effect": "~4.2.1",
     "typescript": "^5.9.3",
     "vitest": "^4.0.14"
   }
