@@ -144,8 +144,9 @@ textareas write strings, file inputs write encoded file arrays, checkboxes write
 and multiple selects write string/number arrays. Custom elements remain loosely bound, and an
 explicit `mod(ref, { prop: "..." })` opts into looser custom-property binding semantics.
 
-Keyed Datastar attributes are typed through template patterns, so `data-on:click` and common event
-names are suggested while custom events such as `data-on:widget-loaded` still type-check.
+Event names and their types come from TypeScript's `HTMLElementEventMap`. For example, a
+`client(...)` handler on `data-on:formdata` can read `evt.formData`. Custom events such as
+`data-on:widget-loaded` still type-check.
 
 Datastar expression props are typed by what the browser will do with their result:
 
