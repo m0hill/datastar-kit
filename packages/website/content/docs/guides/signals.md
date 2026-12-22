@@ -74,7 +74,16 @@ When the starting values come from backend data, such as a form prefilled from t
 <form data-signals={profile.from({ name: user.name })} />
 ```
 
-Fields you leave out keep the values from the declaration.
+Fields you leave out keep the values from the declaration. Select the fields the browser needs when using a backend record.
+
+```ts
+const profile = state("profile", { name: "" })
+const account = { name: "Ada", internalId: 17 }
+
+profile.from({ name: account.name })
+```
+
+Passing `account` directly is a type error because `internalId` would also reach the browser. TypeScript checks known extra keys in `from`, `patch`, `reset` and explicitly typed defaults, including object spreads and array items. These helpers do not strip properties at runtime. If a type has already hidden extra fields, select the values explicitly before sending them.
 
 `from` sets starting values, so it follows the same rule: once the browser holds the state, a
 later `profile.from({ ... })` in a patched element changes nothing. To change a value after the

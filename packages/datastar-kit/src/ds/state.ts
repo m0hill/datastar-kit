@@ -66,6 +66,28 @@ export type StatePatch<T extends SignalState> = {
   readonly [Key in keyof T & string]?: StatePatchValue<T[Key]>
 }
 
+declare const undeclaredField: unique symbol
+type UndeclaredStateField<Key> = { readonly [undeclaredField]: Key }
+
+// A variable or spread skips TypeScript's excess property check. All of its fields would
+// reach the browser, even when just one field matched the state.
+type DeclaredFields<T, Values> = SignalValue extends T
+  ? Values
+  : T extends readonly (infer Item)[]
+    ? { [Index in keyof Values]: DeclaredFields<Item, Values[Index]> }
+    : T extends SignalState
+      ? {
+          [Key in keyof Values]: Key extends keyof T
+            ? DeclaredFields<T[Key], Values[Key]>
+            : UndeclaredStateField<Key>
+        }
+      : Values
+
+// A generic caller forwarding StatePatch<T> already has the declared keys. Avoid asking
+// TypeScript to prove the same thing through a recursive type with T still unresolved.
+type PatchInput<T extends SignalState, Values> = Values &
+  (StatePatch<T> extends Values ? Values : DeclaredFields<T, Values>)
+
 const stateDefaults: unique symbol = Symbol("datastar-kit.state-defaults")
 
 // Datastar leaves signals whose name starts with "_" out of requests: they stay in the browser.
@@ -111,20 +133,20 @@ export interface State<T extends SignalState, Name extends string = string> {
    * Returns a type-checked signal patch, under the state's name, for `event.signals(...)` or
    * `reply.signals(...)`.
    */
-  patch(values: StatePatch<T>): SignalState
+  patch<Values extends StatePatch<T>>(values: PatchInput<T, Values>): SignalState
   /**
    * Returns the state's starting values, under the state's name, optionally deep-merged with
    * overrides. It also clears validation messages. A state made with `from(values)` starts from
    * those values, so it resets to them.
    */
-  reset(overrides?: StatePatch<T>): SignalState
+  reset<Values extends StatePatch<T>>(overrides?: PatchInput<T, Values>): SignalState
   /**
    * Returns this state with other starting values, for `data-signals` on a page whose first
    * render depends on backend data: `data-signals={profile.from({ name: user.name })}`. Like any
    * starting value, they apply only where the browser has none, so they cannot change a value the
    * page already holds; send `reply.signals(profile.patch(values))` for that.
    */
-  from(values: StatePatch<T>): State<T, Name>
+  from<Values extends StatePatch<T>>(values: PatchInput<T, Values>): State<T, Name>
   /**
    * Validation message refs, filled by {@link State.invalid}:
    * `<small data-text={signup.errors.email} />`.
@@ -327,9 +349,9 @@ const buildState = <T extends SignalState, Name extends string>(
  * @throws {@link SignalNameError} When the name or a key in `defaults` is not a valid signal name.
  * @throws {TypeError} When `defaults` declares `_errors`, which every state already holds.
  */
-export function state<T extends SignalState>(): <const Name extends string>(
+export function state<T extends SignalState>(): <const Name extends string, Values extends T>(
   name: Name,
-  defaults: T & { readonly [errorsKey]?: never }
+  defaults: Values & DeclaredFields<T, Values> & { readonly [errorsKey]?: never }
 ) => State<T, Name>
 export function state<T extends SignalState, const Name extends string>(
   name: Name,
