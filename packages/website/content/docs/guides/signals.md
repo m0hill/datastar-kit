@@ -95,7 +95,7 @@ A page with several pieces of UI lists their states:
 <main data-signals={[signup, search]} />
 ```
 
-`reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a command or fetch action that sends it is bound. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. It also throws when the page puts one state or ref on itself twice, since both placements name one signal, and when it shows a state's field messages without `errors._form`. Fragments sent with `reply.patch(...)` get none of these checks, since they land on a page the server cannot see: a fragment that reads a state the page never placed reads `undefined` in the browser.
+`reply.page(...)` checks that the page puts every state it reads on itself, and every `ref(...)` it reads is set by a `data-ref`. A state counts as read when an attribute points at one of its refs, a `client(...)` function lists it, or a fetch action's `filterSignals` or `payload` names it. A page that reads one it never puts there throws `UnplacedSignalError`, naming it, instead of reading `undefined` in the browser. It also throws when the page puts one state or ref on itself twice, since both placements name one signal, and when it shows a state's field messages without `errors._form`. Fragments sent with `reply.patch(...)` get none of these checks, since they land on a page the server cannot see: a fragment that reads a state the page never placed reads `undefined` in the browser.
 
 If two views independently declare a state called `form`, a field ref from one can point at a missing field in the other. For example, if the page places `form.address.region` but binds an input to `form.address.city`, the error names `$form.address.city`. Use refs from the state you placed. A `client(...)` function lists whole states, so the page can only check their names.
 
@@ -179,7 +179,7 @@ const counter = state("counter", { count: 0 })
 
 Leave out the states when the function uses no signals: `data-init={client(({ el }) => el.focus())}`.
 
-The attribute types the function. `data-on:<event>` gives `evt` that event, every attribute gives `el` the element it sits on, and `data-show`, `data-text`, `data-attr:*`, and `data-class:*` check what it returns. `$` holds the states (and refs) you list, writable.
+The attribute types the function. `data-on:<event>` gives `evt` that event, every attribute gives `el` the element it sits on, and `data-show`, `data-text`, `data-attr:*`, `data-class:*`, and `data-style:*` check what it returns. `$` holds the states (and refs) you list, writable.
 
 The function runs in the browser, so it cannot use variables from the server code around it. Pass server values in through `args`, which are sent as JSON:
 
