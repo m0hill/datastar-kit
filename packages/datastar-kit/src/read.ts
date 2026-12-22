@@ -144,7 +144,7 @@ type UnsentFields<
     : [Value & Input] extends [never]
       ? Path
       : Input extends readonly (infer Item)[]
-        ? Value extends readonly (infer Entry)[]
+        ? [Extract<Value, readonly unknown[]>] extends [readonly (infer Entry)[]]
           ? UnsentFields<Entry, Item, `${Path}[]`, true, Seen | [Value, Input]>
           : never
         : Input extends object

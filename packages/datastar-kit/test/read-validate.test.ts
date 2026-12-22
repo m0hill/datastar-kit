@@ -71,6 +71,13 @@ if (false) {
   ])
   const cart = state<{ lines: z.input<typeof line>[] }>()("cart", { lines: [] })
   void read.validate(request, cart, z.object({ lines: z.array(line) }))
+
+  // Each array in a schema union only has to match one of the arrays the field can hold.
+  const table = state<{ rows: string[] | number[] }>()("table", { rows: [] })
+  const rowsOf = z.union([z.array(z.string()), z.array(z.number())])
+  void read.validate(request, table, z.object({ rows: rowsOf }))
+  // @ts-expect-error the field never holds booleans
+  void read.validate(request, table, z.object({ rows: z.array(z.boolean()) }))
 }
 
 describe("read.validate", () => {
