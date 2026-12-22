@@ -1,17 +1,11 @@
 # Hono modal example
 
-Minimal Hono + TSX example showing a server-rendered native `<dialog>` controlled by a Datastar signal.
+Run `pnpm run dev:hono-modal` from the repository root and open <http://localhost:3000> in a browser with HTML button command support.
 
-- `serveStatic` serves `static/styles.css`.
-- `get("/modal")` patches the dialog into `#modal-slot` and opens it by sending `_modal.open`.
-- `_modal.open` drives `showModal()` / `close()` with `data-effect`. Its name starts with `_`, so it stays in the browser: the server sends it but never reads it.
+The page includes the dialog. `command="show-modal"` opens it, Cancel has `command="close"`, and the browser handles focus and Escape. Browsers supporting `closedby="any"` also dismiss on a backdrop click.
 
-## Run
+Confirm submits a `method="dialog"` form. Listen for the submit event on the surrounding dialog so the form keeps its native close behavior. Starting the request on the button's click would disable it before it could submit.
 
-From the repository root:
+While the POST is in flight, `data-indicator` supplies the only local signal. Reopening the dialog shows Confirm disabled. The previous result stays visible until the server patches it.
 
-```sh
-pnpm run dev:hono-modal
-```
-
-Open <http://localhost:3000>.
+Run `pnpm --filter @datastar-kit/example-hono-modal test` in the workspace to check focus, dismissal and a delayed response in Chromium.

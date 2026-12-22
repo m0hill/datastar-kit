@@ -26,9 +26,18 @@ Think in these four handler shapes before reaching for individual APIs:
 | Page      | Renders the first document or a route-level page.  | `reply.page(...)`                 |
 | Command   | Accepts user intent and may mutate backend state.  | `reply.done()` or a focused patch |
 | Query     | Reads current backend state for a region.          | `reply.patch(...)`                |
-| Live view | Keeps a region aligned with current backend state. | `reply.stream(...)`               |
+| Live view | Keeps a region aligned with current backend state. | `reply.live(...)`                 |
 
-Commands should be small and explicit. Queries and live views should render from current backend state, not from assumptions about the browser's last known state.
+Give each region one writer. A standalone command can patch its result. When a live view already renders the list, a command saves the change, wakes the stream and returns `reply.done()` or feedback for its own form. The stream renders the updated list for every tab, including the sender.
+
+## Start with the browser
+
+1. Use the HTML control that already owns the interaction. A dialog handles focus and Escape. A popover handles dismissal. A link opens a document.
+2. For a local flag use a browser-only state and `.set(...)` or `.toggle()`. A `data-indicator` can show work in progress while the last confirmed result stays visible.
+3. Use [`client(...)`](../guides/actions-and-responses.md) when an element needs a few lines of browser code, such as reading a selection.
+4. For reusable behavior with setup and cleanup, wrap the browser code in a [custom element](../guides/actions-and-responses.md#browser-libraries) and emit typed DOM events.
+
+The [Hono modal](../guides/examples.md#example-catalog) uses HTML for the entire open and close cycle. Only confirming an action sends a request. Only the server response changes the displayed result.
 
 ## Signals are input, not authority
 

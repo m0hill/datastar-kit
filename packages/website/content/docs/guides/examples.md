@@ -22,7 +22,7 @@ Run commands from the repository root. Node, Bun, and Deno examples usually serv
 | `examples/hono-todos`                | Basic todo routes plus tests for HTML, signal requests, SSE patches, and `404` responses.  | `pnpm run dev:hono-todos`                |
 | `examples/hono-live-counter`         | Count state synced across tabs with SSE and an in-memory invalidation hub.                 | `pnpm run dev:hono-live-counter`         |
 | `examples/hono-live-counter-redis`   | Redis pub/sub as a cross-process invalidation bus for live streams.                        | `pnpm run dev:hono-live-counter-redis`   |
-| `examples/hono-modal`                | Native `<dialog>` controlled by Datastar signals and a small browser bridge.               | `pnpm run dev:hono-modal`                |
+| `examples/hono-modal`                | Native dialog commands, focus and pending feedback during a server write.                  | `pnpm run dev:hono-modal`                |
 | `examples/hono-form-validation`      | Bound inputs, Datastar signal decoding, Zod validation, and signal patches.                | `pnpm run dev:hono-form-validation`      |
 | `examples/hono-linear-clone`         | Authenticated Linear-style issue tracking with live views and signal-backed forms.         | `pnpm run dev:hono-linear-clone`         |
 | `examples/worker-hono-counter`       | Minimal Cloudflare Workers and Hono routes with page and patch responses.                  | `pnpm run dev:worker-hono-counter`       |
