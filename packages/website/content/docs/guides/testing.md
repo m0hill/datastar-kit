@@ -8,9 +8,8 @@ Prefer calling fetch-compatible handlers directly:
 
 ```ts
 const response = await app.fetch(
-  new Request("http://test.local/todos/add", {
-    method: "POST",
-    body: JSON.stringify({ title: "Ship docs" })
+  new Request("http://test.local/todos/1/delete", {
+    method: "POST"
   })
 )
 
@@ -19,14 +18,14 @@ expect(response.status).toBe(204)
 
 This keeps tests close to production behavior and avoids framework mocks for SDK-shaped code.
 
-For Datastar actions, build a normal request with the same JSON signal payload the browser sends:
+For Datastar actions, build a normal request with the same JSON signal payload the browser sends. A state's fields go under its name, so for `state("newTodo", { title: "" })`:
 
 ```ts
 const response = await app.fetch(
   new Request("http://test.local/todos", {
     method: "POST",
     headers: { "datastar-request": "true" },
-    body: JSON.stringify({ title: "Ship docs" })
+    body: JSON.stringify({ newTodo: { title: "Ship docs" } })
   })
 )
 
@@ -46,7 +45,10 @@ const events = await readEvents(response)
 
 expect(events).toEqual([
   expect.objectContaining({ type: "patch-elements", selector: "#todos", mode: "inner" }),
-  expect.objectContaining({ type: "patch-signals", signals: { title: "" } })
+  expect.objectContaining({
+    type: "patch-signals",
+    signals: { newTodo: { title: "", _errors: { title: "", _form: "" } } }
+  })
 ])
 ```
 

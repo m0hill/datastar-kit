@@ -42,6 +42,8 @@ The root package exports typed signal state, browser functions, and fetch action
 | `ClientFunctionError`            | Thrown at render when a `client(...)` function cannot run in the browser, such as a method shorthand or one with bundler helpers.                                           |
 | `UnplacedSignalError`            | Thrown by `reply.page(...)` when the page reads a state it never puts on itself with `data-signals`, or a `ref(...)` no element sets with `data-ref`.                       |
 | `ExpressionTextError`            | Thrown when an expression is turned into a string, such as in a template literal or as a child, since the page would show its source.                                       |
+| `DatastarAttributeError`         | Thrown at render for a Datastar attribute Datastar would ignore or misread, such as `data-on-click` or a plain string where it runs code. The message names the fix.        |
+| `SignalNameError`                | Thrown when a state, field or ref name is not a valid signal name. The message suggests one that is.                                                                        |
 
 ### Actions
 
@@ -101,6 +103,7 @@ raw Datastar source.
 | `read.validate(request, state, schema)`    | Decode the signals of one `state(...)`, then validate them with any Standard Schema.                                                                        |
 | `read.flattenIssues(issues)`               | Group validation issues into `{ form, fields }` by dot path, for every message and full nested paths. `state.invalid(issues)` covers one message per field. |
 | `read.parseSignals({ method, url, body })` | Parse signal state from a request the server already read.                                                                                                  |
+| `read.Issue`                               | Type of one validation problem, for building one by hand and passing it to `state.invalid`.                                                                 |
 | `read.SignalParseError`                    | Thrown when signal payload JSON cannot be parsed.                                                                                                           |
 | `read.SignalShapeError`                    | Thrown when parsed signals are not a JSON object signal tree.                                                                                               |
 
