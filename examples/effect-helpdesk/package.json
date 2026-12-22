@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@datastar-kit/effect": "workspace:*",
-    "@effect/platform-node": "~4.1.4",
+    "@effect/platform-node": "~4.2.1",
     "datastar-kit": "workspace:*",
-    "effect": "~4.1.4"
+    "effect": "~4.2.1"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

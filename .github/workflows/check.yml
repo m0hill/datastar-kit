@@ -34,3 +34,25 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm run check
+
+  # The workspace installs the newest Effect minor. This checks the oldest one the adapter supports.
+  effect-4-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter datastar-kit build
+
+      - run: pnpm --filter @datastar-kit/effect add --save-dev effect@~4.1.4
+
+      - run: pnpm --filter @datastar-kit/effect check
