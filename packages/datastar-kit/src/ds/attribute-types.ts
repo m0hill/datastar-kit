@@ -148,6 +148,7 @@ export type DatastarSignalFilterInput = SignalFilter
  */
 export type DatastarAttributeValue =
   | HtmlPropValue
+  | AnyClientFn
   | Expr
   | SignalTarget
   | DatastarModifiedValue
@@ -293,6 +294,19 @@ type EventFor<Name extends string> = Name extends keyof HTMLElementEventMap
 /** The signals a `data-on-signal-patch` handler receives as `evt`: the patch Datastar applied. */
 export type DatastarSignalPatch = SignalState
 
+// Value attributes run synchronously. A promise would display as "[object Promise]" or
+// make a condition permanently truthy. Event handlers can still do asynchronous work.
+type Immediate<Value> = Value extends object
+  ? Value & { readonly then?: SignalValue | undefined }
+  : Value
+
+type ClientValue<El, Value> = ClientSite<undefined, El, Immediate<Value>>
+
+type ValueMap<El, Expression, Value, Result> =
+  | Readonly<Record<string, Expression | ClientValue<El, Value>>>
+  | Expr<Readonly<Record<string, Result>>>
+  | ClientSite<undefined, El, Readonly<Record<string, Result>>>
+
 export type DatastarEventAttributes<El = never> = {
   [Event in DatastarEventName | Extract<keyof CustomJsxEvents, string> as `data-on:${Event}`]?:
     | DatastarModifiable<
@@ -318,15 +332,18 @@ export interface DatastarAttributes<
 > extends DatastarEventAttributes<RefElement> {
   /** Sets attributes from an object of attribute names to expressions. @see https://data-star.dev/reference/attributes#data-attr */
   "data-attr"?:
-    | Readonly<Record<string, DatastarAttributeExpression>>
-    | Expr<Readonly<Record<string, SignalValue | undefined>>>
+    | ValueMap<
+        RefElement,
+        DatastarAttributeExpression,
+        DatastarDynamicAttributeValue,
+        SignalValue | undefined
+      >
     | undefined
   /** Two-way binds an element value to a signal. @see https://data-star.dev/reference/attributes#data-bind */
   "data-bind"?: DatastarBindAttribute<DatastarSignalReference>
   /** Toggles classes from an object of class names to truthy expressions. @see https://data-star.dev/reference/attributes#data-class */
   "data-class"?:
-    | Readonly<Record<string, DatastarTruthyExpression>>
-    | Expr<Readonly<Record<string, boolean>>>
+    | ValueMap<RefElement, DatastarTruthyExpression, DatastarReadableValue, boolean>
     | undefined
   /**
    * Not supported: its signals have no typed ref. Derive the value where it is read, with
@@ -390,7 +407,7 @@ export interface DatastarAttributes<
   /** Shows or hides the element based on expression truthiness. @see https://data-star.dev/reference/attributes#data-show */
   "data-show"?:
     | DatastarTruthyExpression
-    | ClientSite<undefined, RefElement, DatastarReadableValue>
+    | ClientValue<RefElement, DatastarReadableValue>
     | undefined
   /**
    * Patches signals. Pass a `state(...)`, or a list of them, to set their initial values without
@@ -400,24 +417,20 @@ export interface DatastarAttributes<
   "data-signals"?: AnyState | readonly AnyState[] | undefined
   /** Sets inline styles from an object of style properties to expressions. @see https://data-star.dev/reference/attributes#data-style */
   "data-style"?:
-    | Readonly<Record<string, DatastarStyleExpression>>
-    | Expr<Readonly<Record<string, DatastarStyleValue>>>
+    | ValueMap<RefElement, DatastarStyleExpression, DatastarStyleValue, DatastarStyleValue>
     | undefined
   /** Sets text content from an interpolatable expression. @see https://data-star.dev/reference/attributes#data-text */
-  "data-text"?:
-    | DatastarTextExpression
-    | ClientSite<undefined, RefElement, DatastarTextValue>
-    | undefined
+  "data-text"?: DatastarTextExpression | ClientValue<RefElement, DatastarTextValue> | undefined
 
   /** Sets a single attribute from an expression, e.g. `data-attr:disabled`. */
   [name: `data-attr:${string}`]:
     | DatastarAttributeExpression
-    | ClientSite<undefined, RefElement, DatastarReadableValue>
+    | ClientValue<RefElement, DatastarDynamicAttributeValue>
     | undefined
   /** Toggles a single class from a truthy expression, e.g. `data-class:hidden`. */
   [name: `data-class:${string}`]:
     | DatastarModifiable<
-        DatastarTruthyExpression | ClientSite<undefined, RefElement, DatastarReadableValue>,
+        DatastarTruthyExpression | ClientValue<RefElement, DatastarReadableValue>,
         DatastarCaseModifierKey
       >
     | undefined
@@ -435,5 +448,8 @@ export interface DatastarAttributes<
   /** Persists matching signals under the storage key named by the attribute key. */
   [name: `data-persist:${string}`]: boolean | null | DatastarSignalFilterInput | undefined
   /** Sets a single style property from an expression, e.g. `data-style:opacity`. */
-  [name: `data-style:${string}`]: DatastarStyleExpression | undefined
+  [name: `data-style:${string}`]:
+    | DatastarStyleExpression
+    | ClientValue<RefElement, DatastarStyleValue>
+    | undefined
 }

@@ -7,7 +7,6 @@ import type {
   DatastarFile,
   DatastarSignalReference
 } from "./ds/attribute-types.js"
-import type { AnyClientFn } from "./ds/client.js"
 import type { HtmlChild, HtmlPropValue } from "./html.js"
 
 /**
@@ -15,12 +14,7 @@ import type { HtmlChild, HtmlPropValue } from "./html.js"
  */
 type Loose<Known extends string> = Known | (string & {})
 
-type HtmlAttributeValue =
-  | HtmlPropValue
-  | HtmlChild
-  | readonly HtmlChild[]
-  | DatastarAttributeValue
-  | AnyClientFn
+type HtmlAttributeValue = HtmlPropValue | HtmlChild | readonly HtmlChild[] | DatastarAttributeValue
 
 type AriaBoolean = boolean | "true" | "false" | undefined
 
@@ -1112,6 +1106,30 @@ type WithoutDatastarAttributes<T> = T extends unknown
     }
   : never
 
+// TypeScript ignores a bad hyphenated JSX prop if only an index signature covers it.
+// Give standard HTML attributes and CSS properties concrete names, sharing the value types
+// with custom keys and h().
+type CssName<Key extends string> =
+  Key extends Lowercase<Key>
+    ? Key
+    : Key extends `${infer First}${infer Rest}`
+      ? `${First extends Lowercase<First> ? First : `-${Lowercase<First>}`}${CssName<Rest>}`
+      : Key
+
+type CssProperty = Exclude<keyof CSSStyleDeclaration & string, "cssText" | "cssFloat">
+
+type StyleKey =
+  | "float"
+  | {
+      [Key in CssProperty]: CSSStyleDeclaration[Key] extends string ? CssName<Key> : never
+    }[CssProperty]
+
+type KeyedValues<El, Props> = {
+  [Name in `data-style:${StyleKey}`]?: DatastarAttributes<El>[`data-style:${string}`]
+} & {
+  [Name in `data-attr:${Exclude<keyof Props & string, `data-${string}` | "key" | "children">}`]?: DatastarAttributes<El>[`data-attr:${string}`]
+}
+
 type TypedHtmlElements = {
   [Tag in keyof HtmlElementAttributeDefinitions]: WithoutDatastarAttributes<
     Tag extends "input"
@@ -1122,7 +1140,8 @@ type TypedHtmlElements = {
           ? TypedTextareaHtmlAttributes
           : HtmlElementAttributeDefinitions[Tag]
   > &
-    DatastarAttributes<IntrinsicElementFor<Tag>>
+    DatastarAttributes<IntrinsicElementFor<Tag>> &
+    KeyedValues<IntrinsicElementFor<Tag>, HtmlElementAttributeDefinitions[Tag]>
 }
 
 /**

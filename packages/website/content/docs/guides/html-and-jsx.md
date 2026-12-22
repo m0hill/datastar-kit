@@ -138,7 +138,7 @@ const filters = (
 Intrinsic elements have typed common attributes. Your editor autocompletes HTML tag names,
 per-tag HTML attributes (`<input accept maxlength>`, `<form method enctype>`, ...), ARIA
 attributes, and every Datastar attribute. Known attribute values are checked too: `data-bind` expects a compatible signal ref,
-`data-show` expects an expression, `data-signals` expects a signal object, and
+`data-show` expects an expression, `data-signals` expects a named state or a list of states, and
 `<button type="...">` only accepts real button types. Native binding follows Datastar's adapters:
 textareas write strings, file inputs write encoded file arrays, checkboxes write booleans or strings,
 and multiple selects write string/number arrays. Custom elements remain loosely bound, and an
@@ -158,8 +158,33 @@ Datastar expression props are typed by what the browser will do with their resul
 - `data-signals` takes a state or a list of states. Signal filters take states, state refs, or a
   `RegExp`.
 
-A `client(...)` function takes its types from the attribute it is placed on, so a function written
-for `data-show` fails on `data-on:click`, and one that returns nothing fails on `data-text`.
+For one derived value, put `client(...)` on the keyed attribute. When several properties
+share a calculation, return a map from one function. To mix refs and calculations, use
+a map with a function only for the derived entry.
+
+```tsx
+const search = state("search", { term: "", _busy: false })
+
+const Search = () => (
+  <form data-signals={search}>
+    <input data-bind={search.refs.term} />
+    <button
+      data-attr={{ disabled: search.refs._busy, title: client([search], ({ $ }) => $.search.term) }}
+      data-style:opacity={client([search], ({ $ }) => ($.search._busy ? 0.5 : 1))}
+      data-class={client([search], ({ $ }) => ({ empty: !$.search.term, busy: $.search._busy }))}
+    >
+      Search
+    </button>
+  </form>
+)
+```
+
+Datastar uses the result immediately. A promise would be truthy even if it resolves to
+`false`. Keep asynchronous work in event handlers and derive display values from signals.
+TypeScript checks standard HTML and CSS keys directly in JSX. For arbitrary keys such as
+custom properties or class names, prefer the map form for full value checking. TypeScript
+can skip unknown hyphenated JSX attributes.
+
 `unsafeExpression("...")` is the one escape hatch for hand-written Datastar source, and nothing
 checks it. Primitive values such as `false` and `0` are not accepted at effect sites because they
 cannot perform an effect.

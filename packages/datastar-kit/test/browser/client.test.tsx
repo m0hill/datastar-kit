@@ -152,6 +152,44 @@ describe("client(...)", () => {
     expect(query("#shown").style.display).toBe("none")
   })
 
+  it("updates attributes, classes and styles derived from the same input", async () => {
+    const search = state("lookup", { term: "" })
+    await mount(
+      <main data-signals={search}>
+        <input
+          id="term"
+          data-bind={search.refs.term}
+        />
+        <button
+          id="submit"
+          data-attr={client([search], ({ $ }) => ({ disabled: !$.lookup.term }))}
+          data-class={{ ready: client([search], ({ $ }) => $.lookup.term.length > 0) }}
+          data-style:opacity={client([search], ({ $ }) => ($.lookup.term ? 1 : 0.5))}
+        />
+        <output
+          id="result"
+          data-style={client([search], ({ $ }) => ({ display: $.lookup.term ? "block" : "none" }))}
+          data-attr={{ title: client([search], ({ $ }) => $.lookup.term) }}
+          data-class={client([search], ({ $ }) => ({ empty: !$.lookup.term }))}
+        />
+      </main>
+    )
+    const button = query("#submit")
+    const result = query("#result")
+    expect(button.hasAttribute("disabled")).toBe(true)
+    expect(button.style.opacity).toBe("0.5")
+    expect(result.classList.contains("empty")).toBe(true)
+    expect(result.style.display).toBe("none")
+
+    typeInto("#term", "Tokyo")
+    await expect.poll(() => result.title).toBe("Tokyo")
+    expect(result.style.display).toBe("block")
+    expect(result.classList.contains("empty")).toBe(false)
+    expect(button.hasAttribute("disabled")).toBe(false)
+    expect(button.style.opacity).toBe("1")
+    expect(button.classList.contains("ready")).toBe(true)
+  })
+
   it("keeps the meaning of source Datastar's scanner misreads", async () => {
     // Source as tsc or Node's type stripping leave it, comments included, built from text so the
     // test's own bundler cannot change it.
