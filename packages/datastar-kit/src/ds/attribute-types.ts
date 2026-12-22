@@ -37,7 +37,7 @@ export type DatastarReadableExpression = Expr<DatastarReadableValue> | number | 
  * String and number signals are intentionally supported because Datastar uses normal JavaScript
  * truthiness rather than requiring a literal boolean result.
  */
-export type DatastarTruthyExpression = DatastarReadableExpression
+type DatastarTruthyExpression = DatastarReadableExpression
 
 /**
  * Side-effecting expression accepted by Datastar event and lifecycle attributes, such as a fetch
@@ -137,9 +137,6 @@ export type DatastarBindAttribute<Reference extends DatastarSignalReference> =
   | null
   | undefined
 
-/** Signal filter accepted by filter-valued Datastar attributes; the same type as {@link SignalFilter}. */
-export type DatastarSignalFilterInput = SignalFilter
-
 /**
  * Serializable Datastar value union used by loose JSX and SVG prop bags.
  *
@@ -191,7 +188,7 @@ type EventFor<Name extends string> = Name extends keyof HTMLElementEventMap
       : CustomEvent<unknown>
 
 /** The signals a `data-on-signal-patch` handler receives as `evt`: the patch Datastar applied. */
-export type DatastarSignalPatch = SignalState
+type DatastarSignalPatch = SignalState
 
 // Value attributes run synchronously. A promise would display as "[object Promise]" or
 // make a condition permanently truthy. Event handlers can still do asynchronous work.
@@ -266,7 +263,7 @@ export interface DatastarAttributes<
     | undefined
   /** Renders matching signals as JSON text content. @see https://data-star.dev/reference/attributes#data-json-signals */
   "data-json-signals"?:
-    | DatastarModifiable<boolean | null | DatastarSignalFilterInput, DatastarJsonSignalsModifierKey>
+    | DatastarModifiable<boolean | null | SignalFilter, DatastarJsonSignalsModifierKey>
     | undefined
   /** Runs an expression when the element intersects the viewport. @see https://data-star.dev/reference/attributes#data-on-intersect */
   "data-on-intersect"?:
@@ -290,13 +287,13 @@ export interface DatastarAttributes<
       >
     | undefined
   /** Filters which signal patches trigger `data-on-signal-patch`. @see https://data-star.dev/reference/attributes#data-on-signal-patch-filter */
-  "data-on-signal-patch-filter"?: DatastarSignalFilterInput | null | undefined
+  "data-on-signal-patch-filter"?: SignalFilter | null | undefined
   /** Persists matching signals in web storage. @see https://data-star.dev/reference/attributes#data-persist */
-  "data-persist"?: boolean | null | DatastarSignalFilterInput | undefined
+  "data-persist"?: boolean | null | SignalFilter | undefined
   /** Preserves listed attribute values when morphing. @see https://data-star.dev/reference/attributes#data-preserve-attr */
   "data-preserve-attr"?: string | null | undefined
   /** Syncs matching signals with the URL query string. @see https://data-star.dev/reference/attributes#data-query-string */
-  "data-query-string"?: boolean | null | DatastarSignalFilterInput | undefined
+  "data-query-string"?: boolean | null | SignalFilter | undefined
   /** Stores a reference to this element in a signal. @see https://data-star.dev/reference/attributes#data-ref */
   "data-ref"?: SignalTarget<RefElement> | null | undefined
   /** Scopes signals to this element's descendants. @see https://data-star.dev/reference/attributes#data-scope-children */
@@ -345,7 +342,7 @@ export interface DatastarAttributes<
       >
     | undefined
   /** Persists matching signals under the storage key named by the attribute key. */
-  [name: `data-persist:${string}`]: boolean | null | DatastarSignalFilterInput | undefined
+  [name: `data-persist:${string}`]: boolean | null | SignalFilter | undefined
   /** Sets a single style property from an expression, e.g. `data-style:opacity`. */
   [name: `data-style:${string}`]:
     | DatastarStyleExpression

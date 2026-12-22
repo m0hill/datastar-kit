@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { preserve, state } from "../src/index.js"
+import { state } from "../src/index.js"
 import { signal } from "./expr.js"
 import { HtmlNameError, renderToString } from "../src/html.js"
 import { jsx } from "../src/jsx-runtime.js"
@@ -49,12 +49,14 @@ describe("data-signals with states", () => {
   })
 })
 
-describe("preserve", () => {
-  it("joins attribute names for data-preserve-attr", () => {
-    expect(preserve("open", "class")).toBe("open class")
+describe("data-preserve-attr", () => {
+  it("keeps a space-separated list of attribute names as text", () => {
+    expect(renderToString(<details data-preserve-attr="open class" />)).toBe(
+      '<details data-preserve-attr="open class"></details>'
+    )
   })
 
-  it("rejects names that would corrupt the attribute list", () => {
-    expect(() => preserve("open", "bad name")).toThrow(HtmlNameError)
+  it("rejects an invalid name even when it follows a valid one", () => {
+    expect(() => renderAttribute("data-preserve-attr", "open bad=name")).toThrow(HtmlNameError)
   })
 })

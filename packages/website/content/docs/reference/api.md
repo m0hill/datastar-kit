@@ -45,15 +45,14 @@ The root package exports typed signal state, browser functions, and fetch action
 
 ### Actions
 
-| API                        | Use                                                               |
-| -------------------------- | ----------------------------------------------------------------- |
-| `get(url, options?)`       | Build `@get(...)`.                                                |
-| `post(url, options?)`      | Build `@post(...)`.                                               |
-| `put(url, options?)`       | Build `@put(...)`.                                                |
-| `patch(url, options?)`     | Build `@patch(...)`.                                              |
-| `query(url, options?)`     | Build `@query(...)`. Requires Datastar 1.0.4+.                    |
-| `del(url, options?)`       | Build `@delete(...)`.                                             |
-| `preserve(name, ...names)` | Build a `data-preserve-attr` space-separated attribute-name list. |
+| API                    | Use                                            |
+| ---------------------- | ---------------------------------------------- |
+| `get(url, options?)`   | Build `@get(...)`.                             |
+| `post(url, options?)`  | Build `@post(...)`.                            |
+| `put(url, options?)`   | Build `@put(...)`.                             |
+| `patch(url, options?)` | Build `@patch(...)`.                           |
+| `query(url, options?)` | Build `@query(...)`. Requires Datastar 1.0.4+. |
+| `del(url, options?)`   | Build `@delete(...)`.                          |
 
 Fetch action options include `headers`, `contentType`, `filterSignals`, `payload`, retry settings, and request cancellation behavior.
 
@@ -83,14 +82,11 @@ When a Datastar attribute needs modifiers, wrap the value with `mod(value, modif
 <input data-on:input={mod(get("/search"), { debounce: "200ms" })} />
 ```
 
-Use helpers for Datastar attributes that are defined as space-separated strings. For example,
-`data-preserve-attr={preserve("open", "class")}` builds the correct `"open class"` value.
-
 ### Expressions
 
 JSX attributes use semantic expression types rather than one universal expression union. Effect
 sites require `DatastarEffectExpression`; text sites use `DatastarTextExpression`; truthy sites use
-`DatastarTruthyExpression`; and dynamic attributes and styles use `DatastarAttributeExpression`
+`DatastarReadableExpression`; and dynamic attributes and styles use `DatastarAttributeExpression`
 and `DatastarStyleExpression`. A `client(...)` function is typed by the site it is placed on. Signal
 filters take states, state refs, or a `RegExp`. `unsafeExpression("...")` is the only way to pass
 raw Datastar source.
