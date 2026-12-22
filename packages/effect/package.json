@@ -1,6 +1,6 @@
 {
   "name": "@datastar-kit/effect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Effect HTTP adapter for datastar-kit: decode Datastar signals with Effect Schema and return Datastar responses and streams",
   "homepage": "https://datastar-kit.dev",
   "repository": {

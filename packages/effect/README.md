@@ -19,7 +19,7 @@ A todo list with validation and a live view. Views and state are plain datastar-
 ```tsx
 import { event, get, mod, post, state } from "datastar-kit"
 import { read, reply } from "@datastar-kit/effect"
-import { Context, Effect, Layer, PubSub, Ref, Schema, Stream } from "effect"
+import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from "effect"
 import { HttpRouter } from "effect/http"
 
 // State and schema
@@ -30,7 +30,7 @@ const TodoInput = Schema.Struct({
   title: Schema.Trim.check(Schema.isMinLength(1, { message: "Enter a todo title" }))
 })
 
-// A service: todo storage plus a feed of changes
+// A service: todo storage plus its changes, starting with the current list
 
 interface Todo {
   readonly id: number
@@ -49,16 +49,12 @@ class Todos extends Context.Service<
 const TodosLive = Layer.effect(
   Todos,
   Effect.gen(function* () {
-    const todos = yield* Ref.make<readonly Todo[]>([])
-    const updates = yield* PubSub.unbounded<readonly Todo[]>()
+    const todos = yield* SubscriptionRef.make<readonly Todo[]>([])
     return {
-      list: Ref.get(todos),
+      list: SubscriptionRef.get(todos),
       add: (title) =>
-        Ref.updateAndGet(todos, (list) => [...list, { id: list.length + 1, title }]).pipe(
-          Effect.flatMap((list) => PubSub.publish(updates, list)),
-          Effect.asVoid
-        ),
-      changes: Stream.fromPubSub(updates)
+        SubscriptionRef.update(todos, (list) => [...list, { id: list.length + 1, title }]),
+      changes: SubscriptionRef.changes(todos)
     }
   })
 )
