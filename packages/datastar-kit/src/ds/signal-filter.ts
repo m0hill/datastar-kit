@@ -1,4 +1,4 @@
-import { raw, toJs, type Expr } from "./expression.js"
+import type { Expr } from "./expression.js"
 import { Signal } from "./signals.js"
 import { isState, type AnyState } from "./state.js"
 
@@ -37,17 +37,22 @@ const isSignalPathList = (value: unknown): value is readonly SignalPath[] =>
 export const pathsSource = (paths: readonly SignalPath[]): string =>
   `^(?:${paths.map((path) => path.name.replaceAll(".", "\\.")).join("|")})(?:\\.|$)`
 
-const pathsPattern = (paths: readonly SignalPath[]): Expr<RegExp> =>
-  raw(toJs(new RegExp(pathsSource(paths))), [])
+// Datastar replaces its default exclude pattern when given one. Excluding a field by ref
+// must not also put local state and validation messages in the request.
+const localPath = /(^|\.)_/
 
-const resolvePaths = (paths: SignalFilterPaths | undefined) => {
-  if (isSignalPath(paths)) return pathsPattern([paths])
-  return isSignalPathList(paths) ? pathsPattern(paths) : paths
+const resolvePaths = (paths: SignalFilterPaths | undefined, keepLocal: boolean) => {
+  const list = isSignalPath(paths) ? [paths] : paths
+  if (!isSignalPathList(list)) return list
+  const source = pathsSource(list)
+  return new RegExp(keepLocal ? `${localPath.source}|${source}` : source)
 }
 
-/**
- * Replaces the signal refs and states in a signal filter's `include` and `exclude` with the
- * regular expression that matches their paths and every path below them.
- */
-export const resolveSignalFilter = (filter: SignalFilter) =>
-  Object.fromEntries(Object.entries(filter).map(([key, paths]) => [key, resolvePaths(paths)]))
+/** Attribute filters can observe local fields. Request filters omit them by default. */
+export const resolveSignalFilter = (filter: SignalFilter, target: "attribute" | "request") =>
+  Object.fromEntries(
+    Object.entries(filter).map(([key, paths]) => [
+      key,
+      resolvePaths(paths, target === "request" && key === "exclude")
+    ])
+  )

@@ -15,7 +15,10 @@ export interface FetchActionOptions {
   readonly headers?: Readonly<Record<string, string>>
   /** Request encoding used by Datastar. @defaultValue `"json"` */
   readonly contentType?: "json" | "form"
-  /** Signals included in JSON requests. */
+  /**
+   * Signals included in JSON requests. Excluding refs or states also keeps underscore paths
+   * local. An explicit exclude RegExp replaces Datastar's default pattern.
+   */
   readonly filterSignals?: SignalFilter
   /** Whether `GET` streams stay open while the page is hidden. */
   readonly openWhenHidden?: boolean
@@ -63,7 +66,7 @@ const fetchAction = (
   const rendered =
     options.filterSignals === undefined
       ? options
-      : { ...options, filterSignals: resolveSignalFilter(options.filterSignals) }
+      : { ...options, filterSignals: resolveSignalFilter(options.filterSignals, "request") }
   const entries = fetchOptionKeys
     .filter((key) => rendered[key] !== undefined)
     .map((key) => `${key}: ${toJs(rendered[key])}`)

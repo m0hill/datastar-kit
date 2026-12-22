@@ -89,7 +89,7 @@ const normalizeDatastarValue = (
 
   const value =
     resolved !== undefined && takesSignalFilter(resolved) && isSignalFilter(authored)
-      ? resolveSignalFilter(authored)
+      ? resolveSignalFilter(authored, "attribute")
       : authored
   const serializable =
     isObject(value) ||

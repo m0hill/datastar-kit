@@ -116,7 +116,7 @@ Signal patches are best for messages, validation, toggles, and UI flags. If visi
 
 ## Page-wide flags
 
-A flag shared by the whole page, such as whether a menu is open, is a state too. Start its name with an underscore and Datastar keeps it in the browser: it is never sent to the server.
+A flag shared by the whole page, such as whether a menu is open, is a state too. Start its name with an underscore and Datastar omits it from requests by default. Typed exclusions preserve this behavior. An explicit payload or a custom exclusion regex can override it. See [request filters](./actions-and-responses.md#author-actions-in-tsx).
 
 ```tsx
 const ui = state("_ui", { menuOpen: false })
