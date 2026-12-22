@@ -36,6 +36,9 @@ const decodeRoute = (method: "GET" | "POST") =>
 if (false) {
   // @ts-expect-error "emial" is not a field of the signup state.
   void read.decode(signup, Schema.Struct({ emial: Schema.String }))
+  const nested = Schema.Struct({ address: Schema.Struct({ ctiy: Schema.String }) })
+  // @ts-expect-error address.ctiy is misspelled
+  void read.decode(signup, nested)
   const draft = state("draft", { title: "", _local: "" })
   // @ts-expect-error Datastar never sends "_local", so this schema could never pass.
   void read.decode(draft, Schema.Struct({ title: Schema.String, _local: Schema.String }))

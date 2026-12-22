@@ -46,8 +46,8 @@ export const signals: Effect.Effect<
 /**
  * Reads the signals of one `state(...)` from the current request and decodes them with an Effect
  * schema. The schema describes the state's own fields, so issue paths line up with its keys, and
- * every top-level field it reads must be a field of the state that the browser sends, so not
- * one starting with `_`. The state's own name must not start with `_` either.
+ * its encoded fields must match the paths the browser sends. The default request excludes
+ * state and field names starting with `_`, including nested paths. Arrays travel as whole values.
  *
  * @param state State whose signals to decode.
  * @param schema Effect schema for the state's fields. Decoding reports every issue.

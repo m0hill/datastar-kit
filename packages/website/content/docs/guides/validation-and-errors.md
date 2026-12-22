@@ -36,6 +36,10 @@ async function submitContact(request: Request): Promise<Response> {
 
 The schema describes the state's own fields, so `ContactInput` and `contact` share field names, and issue paths are relative to the state: an issue on `email` shows in `contact.errors.email`.
 
+TypeScript checks the schema's **input** against the state. For a checkout with `address.city`, a schema that reads `address.ctiy` reports that path in `fieldsNotSent`. A text signal cannot satisfy `z.number()` directly. Use a numeric signal, or validate the text and transform it. The schema can read a subset of the fields and narrow a string to an enum. Validators with unknown input still check the value at runtime.
+
+By default, Datastar leaves out object paths such as `address._expanded`. Arrays travel as whole values, so `items[0]._label` **is sent**. The same checks apply to the encoded input of Effect's `read.decode`.
+
 `result.value` has the schema's output type. Validation failures are returned as `issues` instead of thrown, because they are expected input that usually becomes a UI patch.
 
 `read.validate(request, state, schema)` still throws when the Datastar payload is malformed or not a JSON object signal tree. Schema validation handles valid JSON with the wrong shape or unacceptable values.
