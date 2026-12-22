@@ -1,4 +1,3 @@
-import { serve } from "@hono/node-server"
 import { Hono } from "hono"
 import { event, reply, get, post } from "datastar-kit"
 import { invalidations } from "./realtime/hub.js"
@@ -8,7 +7,13 @@ const DATASTAR_RUNTIME =
 
 let count = 0
 
-const app = new Hono()
+export const app = new Hono()
+
+const transitions = (
+  <style>{`@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+  }`}</style>
+)
 
 const Count = () => (
   <output
@@ -33,6 +38,9 @@ const Counter = () => (
       Increment
     </button>{" "}
     <Count />
+    <p>
+      <a href="/snapshot">View a snapshot</a>
+    </p>
   </main>
 )
 
@@ -40,12 +48,27 @@ app.get("/", () =>
   reply.page(<Counter />, {
     title: "Hono live counter",
     head: [
+      transitions,
       <script
         type="module"
         src={DATASTAR_RUNTIME}
       />
     ]
   })
+)
+
+app.get("/snapshot", () =>
+  reply.page(
+    <main>
+      <h1>Counter snapshot</h1>
+      <p>
+        Count when this page loaded: <output>{count}</output>
+      </p>
+      <p>Increment in another tab, then press Back to see the current count.</p>
+      <a href="/">Live counter</a>
+    </main>,
+    { title: "Counter snapshot", head: transitions }
+  )
 )
 
 app.get("/live", () =>
@@ -64,7 +87,3 @@ app.post("/increment", () => {
 })
 
 app.notFound((c) => c.text("Not Found", 404))
-
-serve({ fetch: app.fetch, port: 3000 }, () => {
-  console.log("Hono live counter listening on http://localhost:3000")
-})
