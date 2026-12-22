@@ -1,13 +1,13 @@
 import { isHtmlNode, type HtmlChild, type HtmlNode } from "../html.js"
-import { rootOf } from "./signals.js"
-import { errorsKey, formErrorKey } from "./state.js"
+import type { SignalValue } from "../types.js"
+import { errorsKey, formErrorKey, isSignalObject } from "./state.js"
 
 /** What Datastar attributes read, and the signals they put on the page. */
 export type SignalUse = {
   /** Signals read, as a path such as `form.email` or a top-level name such as `form`. */
   readonly reads: readonly string[]
-  /** Top-level signals put on the page: states by `data-signals`, refs by `data-ref`. */
-  readonly places: readonly string[]
+  /** A state's initial fields, or undefined for an element ref. */
+  readonly places: readonly [name: string, initial: SignalValue | undefined][]
 }
 
 export const noSignalUse: SignalUse = { reads: [], places: [] }
@@ -37,10 +37,26 @@ const usesIn = (child: HtmlChild): readonly SignalUse[] => {
 export class UnplacedSignalError extends Error {
   constructor(readonly names: readonly string[]) {
     const listed = names.map((name) => `$${name}`).join(", ")
+    const fix = names.some((name) => name.includes("."))
+      ? "Check that the ref comes from the state placed with data-signals. Give unrelated states and element refs distinct names."
+      : "Put a state on the page with data-signals={state} on an element such as <main>, and a ref with data-ref={ref} on the element it names."
     super(
-      `The page reads ${listed}, but never puts ${names.length === 1 ? "it" : "them"} on itself, so Datastar would read undefined. Put a state on the page with data-signals={state} on an element such as <main>, and a ref with data-ref={ref} on the element it names.`
+      `The page reads ${listed}, but never puts ${names.length === 1 ? "it" : "them"} on itself, so Datastar would read undefined. ${fix}`
     )
   }
+}
+
+// A root name alone cannot distinguish two independently declared forms called "edit".
+// Walk only the paths the page reads. A client function can declare just its root.
+const missingSignal = (path: string, placed: ReadonlyMap<string, SignalValue | undefined>) => {
+  const [name, ...fields] = path.split(".")
+  if (name === undefined || !placed.has(name)) return name
+  let value = placed.get(name)
+  for (const field of fields) {
+    if (value === undefined || !isSignalObject(value) || !Object.hasOwn(value, field)) return path
+    value = value[field]
+  }
+  return undefined
 }
 
 // The states whose field messages a page shows without the message about the whole state.
@@ -64,17 +80,24 @@ const statesMissingFormMessage = (reads: readonly string[]): readonly string[] =
  */
 export const assertPagePlacesSignals = (page: HtmlChild): void => {
   const use = mergeSignalUses(usesIn(page))
-  const placed = new Set<string>()
+  const placed = new Map<string, SignalValue | undefined>()
   const repeated = new Set<string>()
-  for (const name of use.places) (placed.has(name) ? repeated : placed).add(name)
+  for (const [name, initial] of use.places) {
+    if (placed.has(name)) repeated.add(name)
+    placed.set(name, initial)
+  }
   if (repeated.size > 0) {
     const listed = [...repeated].map((name) => `$${name}`).join(", ")
     throw new TypeError(
       `The page puts ${listed} on itself more than once. Each placement names the same signal, so only one takes effect: a second data-signals sets no values, and a second data-ref replaces the first element. Put each state and ref on the page once. To change a state's values afterwards, send reply.signals(state.patch(values)).`
     )
   }
-  const unplaced = [...new Set(use.reads.map(rootOf))].filter((name) => !placed.has(name))
-  if (unplaced.length > 0) throw new UnplacedSignalError(unplaced)
+  const missing = new Set<string>()
+  for (const path of use.reads) {
+    const name = missingSignal(path, placed)
+    if (name !== undefined) missing.add(name)
+  }
+  if (missing.size > 0) throw new UnplacedSignalError([...missing])
   const [unshown] = statesMissingFormMessage(use.reads)
   if (unshown !== undefined) {
     throw new TypeError(

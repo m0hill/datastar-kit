@@ -39,6 +39,31 @@ describe("a page that reads a state or ref", () => {
     expect(page).toThrow("The page reads $form, $_menu")
   })
 
+  it("reports missing fields when different views reuse the same state name", () => {
+    const editor = state("form", { address: { city: "" }, title: "" })
+    const summary = state("form", { address: { region: "" }, title: "" })
+    const page = () =>
+      reply.page(
+        <main data-signals={summary.from({ title: "Preview" })}>
+          <input data-bind={editor.refs.address.city} />
+        </main>
+      )
+    expect(page).toThrow(UnplacedSignalError)
+    expect(page).toThrow("$form.address.city")
+  })
+
+  it("does not mistake an element ref for a state that has the same name", () => {
+    const input = ref("form", "input")
+    expect(() =>
+      reply.page(
+        <input
+          data-ref={input}
+          data-bind={form.refs.title}
+        />
+      )
+    ).toThrow("$form.title")
+  })
+
   it("throws for a ref no element sets", () => {
     expect(() =>
       reply.page(<button data-on:click={client([search], ({ $ }) => $.searchInput.focus())} />)
